@@ -54,9 +54,13 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 #cr-top{display:flex;align-items:center;gap:8px;margin-bottom:4px}
 #cr-online{background:#12241a;border:1px solid #1e4d30;color:#4cd137;border-radius:12px;padding:8px 10px;font-weight:bold;font-size:12px}
 #cr-bal{margin-left:auto;background:#242418;border:1px solid #4a4a2a;color:#f1c40f;border-radius:14px;padding:8px 12px;font-weight:bold;font-size:14px}
-#cr-cvwrap{position:relative;width:100%;height:32vh;min-height:200px;border-radius:16px;overflow:hidden}
+#cr-cvwrap{position:relative;width:100%;height:34vh;min-height:220px;border-radius:16px;overflow:hidden}
 #cr-canvas{width:100%;height:100%}
-#cr-mult{position:absolute;left:0;right:0;top:16%;text-align:center;font-size:46px;font-weight:900;color:#eafaea;text-shadow:0 0 30px rgba(130,255,150,.7);pointer-events:none;z-index:3}
+#cr-mult{position:absolute;left:0;right:0;top:14%;text-align:center;font-size:48px;font-weight:900;color:#eafaea;text-shadow:0 0 34px rgba(130,255,150,.75);pointer-events:none;z-index:3;transition:color .3s}
+#cr-mult.frozen{color:#f1c40f;text-shadow:0 0 30px rgba(241,196,15,.8)}
+#cr-mult.boom{color:#ff6b6b;text-shadow:0 0 30px rgba(255,80,60,.8)}
+#cr-mult.pulse{animation:multPulse .5s ease-in-out infinite}
+@keyframes multPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 #cr-chips{display:flex;gap:6px;justify-content:flex-start;overflow-x:auto;padding:4px 2px 6px;scrollbar-width:none}
 #cr-chips::-webkit-scrollbar{display:none}
 .cr-chip{background:#1c1c24;border:1px solid #2e2e3a;color:#dfe3ef;font-weight:bold;font-size:13px;padding:7px 12px;border-radius:12px;flex-shrink:0}
@@ -64,8 +68,8 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 .cr-chip.lo{color:#4cd137}.cr-chip.mid{color:#f1c40f}.cr-chip.hi{color:#ff6b6b}
 #cr-timerline{display:flex;align-items:center;gap:8px;color:#9fd9a0;font-size:13px;font-weight:bold;padding:2px 4px}
 #cr-timerbar{flex:1;height:6px;background:#1a2b14;border-radius:4px;overflow:hidden}
-#cr-timerfill{height:100%;background:linear-gradient(90deg,#f1c40f,#e74c3c);border-radius:4px;transition:width .15s linear}
-#cr-bets{background:rgba(8,16,6,.8);border:1px solid #223a1c;border-radius:14px;padding:8px 10px;margin:6px 0;max-height:24vh;overflow-y:auto}
+#cr-timerfill{height:100%;background:linear-gradient(90deg,#f1c40f,#e74c3c);border-radius:4px;transition:width .12s linear}
+#cr-bets{background:rgba(8,16,6,.8);border:1px solid #223a1c;border-radius:14px;padding:8px 10px;margin:6px 0;max-height:22vh;overflow-y:auto}
 .cb-head{display:flex;justify-content:space-between;color:#7a9a76;font-size:12px;font-weight:bold;padding:2px 4px 6px}
 .cb-row{display:flex;align-items:center;gap:8px;padding:5px 4px;border-top:1px solid rgba(255,255,255,.05)}
 .cb-ava{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
@@ -75,7 +79,7 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 .cb-mult{font-weight:900;font-size:13px;color:#cfe8cf;min-width:58px;text-align:right;flex-shrink:0}
 .cb-mult.ok{color:#4cd137}
 .cb-row.mine{background:rgba(241,196,15,.10);border-radius:10px}
-#cr-action{background:#fff;color:#111;border:none;padding:15px;border-radius:16px;font-size:17px;font-weight:900;width:100%;margin-top:4px;box-shadow:0 6px 20px rgba(255,255,255,.15);pointer-events:auto}
+#cr-action{background:#fff;color:#111;border:none;padding:15px;border-radius:16px;font-size:17px;font-weight:900;width:100%;margin-top:4px;box-shadow:0 6px 20px rgba(255,255,255,.15);pointer-events:auto;transition:transform .1s,background .2s}
 #cr-action:active{transform:scale(.97)}
 #cr-action.cash{background:#f1c40f;box-shadow:0 6px 20px rgba(241,196,15,.4)}
 #cr-action.cool{background:#26361f;color:#9fd9a0}
@@ -281,15 +285,26 @@ function sfx(k){try{if(!sound.on)return;
 if(k==='click'){tone(520,'sine',.10,.06);tone(780,'sine',.06,.05,.03)}
 else if(k==='jump'){toneSlide(300,540,'sine',.08,.18);toneSlide(150,260,'triangle',.05,.18)}
 else if(k==='moon'){tone(980,'triangle',.12,.07);tone(1470,'sine',.10,.12,.05);tone(1960,'sine',.06,.16,.10)}
-else if(k==='boom'){noise(.4,.7);tone(100,'sawtooth',.3,.5);tone(55,'sine',.3,.9);toneSlide(400,30,'sine',.2,.7)}
+else if(k==='boom'){noise(.55,.9);tone(90,'sawtooth',.4,.6);tone(48,'sine',.45,1.2);toneSlide(700,26,'sine',.3,.9);noise(.3,.35,.05)}
 else if(k==='thunder'){noise(.22,.9);tone(48,'sine',.22,1.3);tone(36,'sine',.15,1.8,.25)}
-else if(k==='launch'){toneSlide(120,600,'sawtooth',.14,.9);noise(.06,.5)}
-else if(k==='cash'){[523,659,784,1046].forEach((f,i)=>tone(f,'sine',.15,.18,i*.08))}
+else if(k==='launch'){noise(.2,.8);toneSlide(60,320,'sawtooth',.18,1.1);toneSlide(110,520,'triangle',.12,1.2);noise(.12,1.4,.1)}
+else if(k==='tick'){tone(880,'sine',.08,.05)}
+else if(k==='go'){[660,880,1320].forEach((f,i)=>tone(f,'square',.1,.09,i*.07))}
+else if(k==='cash'){[784,1046,1318,1568].forEach((f,i)=>tone(f,'sine',.16,.2,i*.07));tone(2093,'sine',.08,.3,.3)}
 else if(k==='shield'){tone(587,'sine',.13,.16);tone(880,'sine',.13,.2,.08)}
 else if(k==='win'){[523,659,784,1046,1318].forEach((f,i)=>tone(f,'triangle',.15,.2,i*.09))}
 else if(k==='gift'){[659,784,988,1318].forEach((f,i)=>tone(f,'sine',.14,.3,i*.12))}
 }catch(e){}}
 function haptic(k){try{if(k==='heavy')tg.HapticFeedback.impactOccurred('heavy');else if(k==='light')tg.HapticFeedback.impactOccurred('light');else tg.HapticFeedback.notificationOccurred('success')}catch(e){}}
+
+// ===== ГУЛ ДВИГАТЕЛЯ (полёт краша) =====
+let crEngine=null;
+function engineStart(){engineStop();if(!sound.on)return;const c=getAudio();if(!c)return;
+try{const o=c.createOscillator(),g=c.createGain(),f=c.createBiquadFilter();
+o.type='sawtooth';o.frequency.value=52;f.type='lowpass';f.frequency.value=230;
+g.gain.value=0;g.gain.setTargetAtTime(.05,c.currentTime,.35);
+o.connect(f);f.connect(g);g.connect(c.destination);o.start();crEngine={o,g}}catch(e){}}
+function engineStop(){if(!crEngine)return;try{if(audioCtx)crEngine.g.gain.setTargetAtTime(0,audioCtx.currentTime,.12);const o=crEngine.o;setTimeout(()=>{try{o.stop()}catch(e){}},450)}catch(e){}crEngine=null}
 
 // ===== ЗВУК ДОЖДЯ =====
 let rainNode=null;
@@ -324,10 +339,10 @@ music.step++}catch(e){}}
 function setMusic(m){if(music.mode===m)return;clearInterval(music.timer);music.timer=null;music.mode=m;music.step=0;if(m&&sound.on){getAudio();music.timer=setInterval(musicTick,MUSIC_CFG[m].step)}}
 function musicStop(){clearInterval(music.timer);music.timer=null;music.mode=null}
 function toggleSound(){sound.on=!sound.on;$('sound-btn').innerText=sound.on?'🔊':'🔇';state.musicOn=sound.on;saveState();
-if(!sound.on){musicStop();stopRainAudio()}
+if(!sound.on){musicStop();stopRainAudio();engineStop()}
 else{if(music.mode)setMusic(music.mode);if(isRunner)startRainAudio()}}
 ['touchstart','mousedown','keydown'].forEach(ev=>document.addEventListener(ev,()=>getAudio(),{passive:true}));
-document.addEventListener('visibilitychange',()=>{if(document.hidden){musicStop();stopRainAudio();if(isRunner&&!rOver)paused=true}else{if(isRunner&&!rOver){paused=false;if(sound.on){if(!music.mode)setMusic('runner');startRainAudio()}}else if(!isRunner&&sound.on){if(!music.mode)setMusic('menu')}}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){musicStop();stopRainAudio();engineStop();if(isRunner&&!rOver)paused=true}else{if(isRunner&&!rOver){paused=false;if(sound.on){if(!music.mode)setMusic('runner');startRainAudio()}}else if(!isRunner&&sound.on){if(!music.mode)setMusic('menu')}}});
 
 // ===== СОСТОЯНИЕ =====
 let state=null;
@@ -446,7 +461,7 @@ function sellGift(i){const it=state.inv[i];if(!it)return;const g=giftsData.find(
 state.inv.splice(i,1);state.stars+=g.stars;
 saveState();syncToServer();toast(`💰 Продано за ${g.stars} ⭐!`);sfx('cash');renderInventory()}
 
-// ===== ЗАЯВКИ АДМИНА (с именем и кнопкой «Написать») =====
+// ===== ЗАЯВКИ АДМИНА =====
 async function fetchRequests(manual){if(!isAdmin())return;
 const r=await apiGet('/api/requests?admin='+ADMIN_ID);
 const c=$('admin-container');c.innerHTML='';
@@ -477,7 +492,7 @@ if(onlineNames.length)c.innerHTML+=`<div style="color:#4cd137;font-size:12px;tex
 r.top.forEach((p,i)=>{
 const medal=i===0?'🥇':(i===1?'🥈':(i===2?'🥉':''));
 const me=String(p.id)===myUid(),online=!!p.online;
-c.innerHTML+=`<div class="card${me?' me':''}${online?'':''}" style="flex-direction:column;align-items:center;gap:4px">
+c.innerHTML+=`<div class="card${me?' me':''}" style="flex-direction:column;align-items:center;gap:4px">
 <div style="display:flex;align-items:center;gap:8px">${medal?`<span style="font-size:20px">${medal}</span>`:`<span style="font-size:16px;color:#8aa">${i+1}</span>`}
 <span style="font-size:15px">${online?'🟢 ':''}${escH(p.name)}${me?' <span style="color:#f1c40f">(ты)</span>':''}</span></div>
 <div style="color:#f1c40f;font-weight:bold;font-size:13px">Рекорд: ${p.best||0} · 🌙 ${p.wallet||0}</div></div>`})}
@@ -530,54 +545,60 @@ try{tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'
 catch(e){toast('Ссылка: '+link)}}
 
 // =========================================================
-// КРАШ — всё решает сервер. Клиент только показывает.
+// КРАШ — сервер решает всё, клиент показывает.
 // =========================================================
 const ccv=$('cr-canvas'),cctx=ccv.getContext('2d');
 let cW=340,cH=300;
-const CR_GROWTH=0.06;      // ОБЯЗАН совпадать с CRASH_GROWTH в bot.py (там уже 0.06)
+const CR_GROWTH=0.06;      // должно совпадать с CRASH_GROWTH в bot.py
 const BET_MIN=25,BET_MAX=5000;
 let isCrash=false,crS=null;
 let crPhase='bet',crIdx=-1,crMult=1;
-let crBet=0,crPlaced=false,crCashed=false;
+let crBet=0,crPlaced=false,crCashed=false,crFrozen=0;
 let crAutoOn=true,crAutoX=1.5;
-let crStars=[],crShake=0,crFlash=0,crShards=[];
-let crSyncLocal=0,crPollBusy=false,crBoomFx=false;
-let crRocketX=0,crRocketY=0;
+let crStars=[],crShake=0,crFlash=0;
+let crShards=[],crTrail=[],crSparks=[],crSmoke=[],crFloat=null;
+let crSyncLocal=0,crPollBusy=false,crBoomFx=false,crBoomT=0,crIgnite=0,crLastSec=-1;
+let crRocketX=0,crRocketY=0,crRocketTilt=-0.25;
 
 function resizeCrash(){cW=ccv.clientWidth||340;cH=ccv.clientHeight||300;
 ccv.width=cW*DPR;ccv.height=cH*DPR;cctx.setTransform(DPR,0,0,DPR,0,0);
-crStars=[];for(let i=0;i<60;i++)crStars.push({x:Math.random()*cW,y:Math.random()*cH,r:.3+Math.random()*1.3,p:Math.random()*6.28})}
+crStars=[];for(let i=0;i<70;i++)crStars.push({x:Math.random()*cW,y:Math.random()*cH,r:.3+Math.random()*1.3,p:Math.random()*6.28,z:.3+Math.random()*.9})}
 
 function openCrash(){sfx('click');
 $('menu').style.display='none';$('crash-screen').style.display='flex';
-isCrash=true;crS=null;crIdx=-1;crPhase='bet';crMult=1;crBoomFx=false;crPlaced=false;crCashed=false;
-crStars=[];crShards=[];crShake=0;crFlash=0;
+isCrash=true;crS=null;crIdx=-1;crPhase='bet';crMult=1;crBoomFx=false;crPlaced=false;crCashed=false;crFrozen=0;
+crStars=[];crShards=[];crTrail=[];crSparks=[];crSmoke=[];crShake=0;crFlash=0;crBoomT=0;crIgnite=0;crFloat=null;
 resizeCrash();
 $('bet-auto-check').className=crAutoOn?'on':'';
 $('bet-auto-check').innerText=crAutoOn?'✓':'';
 $('auto-x').innerText='x '+crAutoX.toFixed(2);
 setMusic('crash');updateHUD();crashPoll()}
-function exitCrash(){isCrash=false;
+function exitCrash(){isCrash=false;engineStop();
 $('crash-screen').style.display='none';$('menu').style.display='flex';
 setMusic('menu');updateHUD()}
 
 async function crashPoll(){if(crPollBusy||!isCrash)return;crPollBusy=true;
 try{const r=await apiPost('/api/crash/state',{initData:tg.initData||''});
 if(r&&r.ok){
-if(r.idx!==crIdx){crIdx=r.idx;crShards=[];crShake=0;crFlash=0;crBoomFx=false}
+if(r.idx!==crIdx){crIdx=r.idx;crShards=[];crTrail=[];crSmoke=[];crSparks=[];crShake=0;crFlash=0;crBoomFx=false;crBoomT=0;crFrozen=0;crCashed=false}
 const prev=crPhase;crPhase=r.phase;
 crMult=r.mult;
 crPlaced=!!r.me;
-if(r.me){crBet=r.me.amt;crCashed=!!r.me.cash}else{crCashed=false}
+if(r.me){crBet=r.me.amt;
+if(r.me.cash&&!crFrozen){crFrozen=r.me.mult;crCashed=true}}
+else crCashed=false;
 crS=r;crSyncLocal=Date.now();
 if(r.wallet!=null){state.wallet=r.wallet;saveState()}
 const oc=$('cr-online');if(oc)oc.innerText='🟢 Онлайн: '+(r.online||0)+' 👥';
 renderChips(r.hist||[]);
 renderFeed(r);
-if(crPhase==='fly'&&prev!=='fly'){sfx('launch');haptic('light')}
-if(crPhase==='boom'&&!crBoomFx){crBoomFx=true;crShake=14;crFlash=.6;sfx('boom');haptic('heavy');
-crShards=[];for(let i=0;i<26;i++){const a=Math.random()*6.28,sp=2+Math.random()*5;
-crShards.push({x:crRocketX,y:crRocketY,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2,l:40+Math.random()*30,c:i%2?'#ffd54a':'#ff8a3c'})}}
+if(crPhase==='fly'&&prev!=='fly'){sfx('launch');haptic('light');crIgnite=1;engineStart();crLastSec=-1}
+if(crPhase==='boom'&&prev!=='boom')engineStop();
+if(crPhase==='bet'&&prev!=='bet'&&prev!=='bet'){sfx('go')}
+if(crPhase==='boom'&&!crBoomFx){crBoomFx=true;crBoomT=0;crShake=16;crFlash=.75;engineStop();sfx('boom');haptic('heavy');
+crShards=[];for(let i=0;i<34;i++){const a=Math.random()*6.28,sp=2+Math.random()*6.5;
+crShards.push({x:crRocketX,y:crRocketY,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2.5,l:44+Math.random()*36,c:i%3===0?'#fff6cf':(i%3===1?'#ffd54a':'#ff8a3c')})}
+crSmoke=[];for(let i=0;i<10;i++){crSmoke.push({x:crRocketX+(Math.random()-.5)*20,y:crRocketY+(Math.random()-.5)*20,r:8+Math.random()*10,l:50+Math.random()*40})}}
 }}catch(e){}
 crPollBusy=false}
 
@@ -598,7 +619,7 @@ html+=`<div class="cb-row${x.mine?' mine':''}">
 <div class="cb-mult${x.cash?' ok':''}">${show}</div></div>`});
 l.innerHTML=html||'<div style="color:#5a7a58;font-size:12px;text-align:center;padding:8px">Ставок пока нет — будь первым! 🚀</div>'}
 
-// ===== МОДАЛКА СТАВКИ (с полем ввода) =====
+// ===== МОДАЛКА СТАВКИ =====
 const betInput=$('bet-input');
 betInput.addEventListener('change',()=>{
 let v=parseInt(betInput.value,10);if(isNaN(v))v=BET_MIN;
@@ -637,7 +658,11 @@ if(crPhase==='bet')openBetModal();
 else if(crPhase==='fly'&&crPlaced&&!crCashed)doCashout()}
 async function doCashout(){if(!crPlaced||crCashed||crPhase!=='fly')return;
 const r=await apiPost('/api/crash/cashout',{initData:tg.initData||'',idx:crIdx});
-if(r&&r.ok){state.wallet=r.wallet;saveState();crCashed=true;
+if(r&&r.ok){state.wallet=r.wallet;saveState();
+crCashed=true;crFrozen=r.mult;
+crSparks=[];for(let i=0;i<22;i++){const a=Math.random()*6.28,sp=1.5+Math.random()*4;
+crSparks.push({x:crRocketX,y:crRocketY,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-1.5,l:30+Math.random()*22,c:i%2?'#f1c40f':'#ffe9a8'})}
+crFloat={txt:'+'+r.win+' 🌙',x:crRocketX,y:crRocketY-46,l:60};
 toast(`✅ Забрал x${r.mult.toFixed(2)} → +${r.win} 🌙`);sfx('cash');haptic('success');updateHUD()}
 else toast('Не успел — раунд закончился',true)}
 
@@ -650,85 +675,169 @@ const btn=$('cr-action'),tf=$('cr-timerfill'),mEl=$('cr-mult');
 if(crPhase==='bet'){
 crMult=1;
 const left=Math.max(0,crS.left-el);
-$('cr-timer').innerText='⏱ Ставки открыты · '+Math.ceil(left/1000)+' с до взлёта';
+$('cr-timer').innerText='⏱ До взлёта осталось '+Math.ceil(left/1000)+' с';
 if(tf)tf.style.width=(left/10000*100)+'%';
 if(crPlaced){btn.className='cool';btn.innerText='🌙 Ставка '+crBet+' принята'}
 else{btn.className='';btn.innerText='Сделать ставку 🌙'}
+const sec=Math.ceil(left/1000);
+if(sec!==crLastSec&&sec<=5&&sec>0){crLastSec=sec;sfx('tick')}
+mEl.className=sec<=3?'pulse':'';
 mEl.textContent='x1.00';mEl.style.color='#9fd9a0'}
 else if(crPhase==='fly'){
-crMult=Math.max(1.01,crS.mult*Math.exp(CR_GROWTH*el/1000));
+crMult=Math.min(5,Math.max(1.01,crS.mult*Math.exp(CR_GROWTH*el/1000)));
 if(tf)tf.style.width='0%';
 $('cr-timer').innerText='🚀 Полёт · забирай до взрыва!';
 if(crPlaced&&!crCashed){btn.className='cash';btn.innerText='Забрать x'+crMult.toFixed(2)+' 🌙'}
-else if(crCashed){btn.className='cool';btn.innerText='✅ Забрано'}
+else if(crCashed){btn.className='cool';btn.innerText='✅ Забрано x'+crFrozen.toFixed(2)}
 else{btn.className='cool';btn.innerText='Ракета летит…'}
-mEl.textContent='x'+crMult.toFixed(2);mEl.style.color='#eafaea'}
+if(crCashed&&crFrozen>0){
+mEl.className='frozen';
+mEl.textContent='x'+crFrozen.toFixed(2)+' ✓'}
+else{mEl.className='';mEl.textContent='x'+crMult.toFixed(2);mEl.style.color='#eafaea'}
+// шлейф за ракетой
+if(crTrail.length>36)crTrail.shift();
+crTrail.push({x:crRocketX-30,y:crRocketY+16,l:36})}
 else{
 if(tf)tf.style.width='0%';
 const nxt=Math.max(0,crS.nextMs-el);
 $('cr-timer').innerText='💥 Взрыв на x'+(crS.crashAt!=null?crS.crashAt.toFixed(2):'—')+' · новый раунд через '+Math.ceil(nxt/1000)+' с';
 btn.className='cool';btn.innerText='Ждём следующий раунд…';
-mEl.textContent='💥 x'+(crS.crashAt!=null?crS.crashAt.toFixed(2):'—');mEl.style.color='#ff6b6b'}
-crShake*=.9;crFlash=Math.max(0,crFlash-.02);
+mEl.className='boom';
+mEl.textContent='💥 x'+(crS.crashAt!=null?crS.crashAt.toFixed(2):'—');
+crBoomT++}
+crShake*=.9;crFlash=Math.max(0,crFlash-.022);crIgnite=Math.max(0,crIgnite-.03);
 crShards.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.vy+=.15;s.l--});
-crShards=crShards.filter(s=>s.l>0)}
+crShards=crShards.filter(s=>s.l>0);
+crSparks.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.vy+=.06;s.l--});
+crSparks=crSparks.filter(s=>s.l>0);
+crSmoke.forEach(s=>{s.r+=.5;s.l--});
+crSmoke=crSmoke.filter(s=>s.l>0);
+crTrail.forEach(p=>p.l--);
+crTrail=crTrail.filter(p=>p.l>0);
+if(crFloat){crFloat.y-=.7;crFloat.l--;if(crFloat.l<=0)crFloat=null}}
 
-function updateCrashFx(){crStars.forEach(s=>s.p+=.03)}
+function updateCrashFx(){crStars.forEach(s=>s.p+=.02+s.z*.03)}
+
+// Рисуем ракету: корпус, нос, стабилизаторы, пламя, мишка ВНУТРИ иллюминатора
+function drawRocket(c,x,y,tilt,scale){
+c.save();c.translate(x,y);c.rotate(tilt);c.scale(scale,scale);
+// пламя двигателя (сзади, слева)
+const fl=1+Math.random()*.4;
+const fg2=c.createLinearGradient(-26,0,-52*fl,0);
+fg2.addColorStop(0,'rgba(255,240,160,.95)');
+fg2.addColorStop(.5,'rgba(255,140,40,.75)');
+fg2.addColorStop(1,'rgba(255,60,20,0)');
+c.fillStyle=fg2;
+c.beginPath();c.moveTo(-24,-4);c.quadraticCurveTo(-40,0,-52*fl,0);c.quadraticCurveTo(-40,4,-24,6);c.closePath();c.fill();
+c.fillStyle='rgba(255,255,230,.9)';
+c.beginPath();c.ellipse(-30,0,9*fl,3,0,0,6.28);c.fill();
+// корпус
+const bg2=c.createLinearGradient(0,-12,0,12);
+bg2.addColorStop(0,'#5aa7e8');bg2.addColorStop(.5,'#2f6fc0');bg2.addColorStop(1,'#1c4a92');
+c.fillStyle=bg2;
+c.beginPath();c.ellipse(0,0,30,13,0,0,6.28);c.fill();
+// полосы
+c.fillStyle='#eef4ff';
+c.beginPath();c.ellipse(12,0,5,12.4,0,0,6.28);c.fill();
+c.beginPath();c.ellipse(22,0,3.6,10.5,0,0,6.28);c.fill();
+// нос
+c.fillStyle='#e74c3c';
+c.beginPath();c.moveTo(28,-4);c.quadraticCurveTo(40,0,28,5);c.lineTo(28,-4);c.fill();
+// верхний стабилизатор
+c.fillStyle='#e74c3c';
+c.beginPath();c.moveTo(-4,-12);c.lineTo(-14,-24);c.lineTo(-18,-11);c.closePath();c.fill();
+// нижний стабилизатор
+c.beginPath();c.moveTo(-4,12);c.lineTo(-14,24);c.lineTo(-18,11);c.closePath();c.fill();
+// иллюминатор — мишка ВНУТРИ
+c.save();
+c.beginPath();c.arc(4,-2,10.5,0,6.28);c.clip();
+c.fillStyle='#0b1a2e';c.fillRect(-8,-14,26,26);
+c.font='18px serif';c.textAlign='center';c.textBaseline='middle';
+c.fillText('🐻',4,-1);
+c.restore();
+// рамка иллюминатора
+c.strokeStyle='#eef4ff';c.lineWidth=2.6;
+c.beginPath();c.arc(4,-2,10.5,0,6.28);c.stroke();
+c.restore()}
 
 function drawCrash(){const c=cctx;if(!c)return;
-const elc=Date.now()-crSyncLocal; // СВОЯ локальная переменная — баг «el» исправлен
 c.clearRect(0,0,cW,cH);
-const bg=c.createRadialGradient(cW/2,cH*.3,10,cW/2,cH*.3,cH);
-bg.addColorStop(0,'#152a10');bg.addColorStop(1,'#050b03');
+// небо: тёмно-зелёная глубина + туманность
+const bg=c.createRadialGradient(cW*.5,cH*.28,10,cW*.5,cH*.28,cH*1.25);
+bg.addColorStop(0,'#183512');bg.addColorStop(.55,'#0a1806');bg.addColorStop(1,'#040a02');
 c.fillStyle=bg;c.fillRect(0,0,cW,cH);
+const neb=c.createRadialGradient(cW*.75,cH*.6,0,cW*.75,cH*.6,cW*.5);
+neb.addColorStop(0,'rgba(90,220,120,.08)');neb.addColorStop(1,'rgba(90,220,120,0)');
+c.fillStyle=neb;c.fillRect(0,0,cW,cH);
 c.save();
 if(crShake>.4)c.translate((Math.random()-.5)*crShake,(Math.random()-.5)*crShake);
-crStars.forEach(s=>{c.globalAlpha=.3+.55*Math.abs(Math.sin(s.p));
+// звёзды с параллаксом (быстрее во время полёта)
+const sSpd=crPhase==='fly'?1+crMult:1;
+crStars.forEach(s=>{s.p+=.02;
+s.x-=s.z*sSpd*.55;if(s.x<-4)s.x=cW+4;
+c.globalAlpha=.25+.55*Math.abs(Math.sin(s.p));
 c.fillStyle='#dfffe0';c.beginPath();c.arc(s.x,s.y,s.r,0,6.28);c.fill()});
 c.globalAlpha=1;
-let rx=cW*.32,ry=cH*.68,tilt=-.25;
-if(crPhase==='fly'&&crS){
-const flyT=(crS.t+elc)/1000;
-rx=Math.min(cW-64,cW*.24+flyT*46);
-ry=cH*.68-Math.min(cH*.45,(crMult-1)*cH*.09)+Math.sin(Date.now()*.006)*4;
-tilt=-.32+Math.sin(Date.now()*.004)*.05;
-for(let i=0;i<9;i++){c.globalAlpha=.4-i*.042;
-c.strokeStyle=i%2?'#8fd48f':'#f1c40f';c.lineWidth=3;
-c.beginPath();c.moveTo(rx-24-i*11,ry+13+i*4);c.lineTo(rx-38-i*11,ry+16+i*4);c.stroke()}
-c.globalAlpha=1;
-c.fillStyle=Math.random()<.5?'#ffd54a':'#ff8a3c';
-c.beginPath();c.ellipse(rx-22,ry+15,8+Math.random()*5,4,0,0,6.28);c.fill()}
-crRocketX=rx;crRocketY=ry;
+let rx=cW*.3,ry=cH*.72,tilt=-.18;
+if(crPhase==='fly'){
+const flyT=(crS.t+el)/1000;
+const p=Math.min(1,flyT/22);
+rx=cW*.3+ (cW*.62)*(1-Math.pow(1-p,1.8));
+ry=cH*.72-(cH*.55)*(1-Math.pow(1-p,2.2))*(Math.min(4.2,crMult)/4.2+.25);
+ry+=Math.sin(Date.now()*.005)*4;
+tilt=-.42+Math.sin(Date.now()*.0038)*.05;
+// шлейф частиц
+crTrail.forEach(t=>{c.globalAlpha=t.l/50;
+c.fillStyle=t.l%3===0?'#ffd54a':'rgba(140,220,150,.8)';
+c.beginPath();c.arc(t.x-(36-t.l)*1.1,t.y+(36-t.l)*.55,3.2*(t.l/36)+.6,0,6.28);c.fill()});
+c.globalAlpha=1}
+crRocketX=rx;crRocketY=ry;crRocketTilt=tilt;
 if(crPhase==='boom'){
-const grow=1-crFlash/.6;
-const fr=30+grow*110;
+// огненный шар
+const grow=1-crFlash/.75;
+const fr=34+grow*130;
 const a=Math.max(0,crFlash*1.7);
-const fg=c.createRadialGradient(rx,ry,0,rx,ry,fr);
-fg.addColorStop(0,'rgba(255,255,220,'+a+')');
-fg.addColorStop(.5,'rgba(255,150,40,'+a*.8+')');
-fg.addColorStop(1,'rgba(255,60,20,0)');
-c.fillStyle=fg;c.beginPath();c.arc(rx,ry,fr,0,6.28);c.fill();
-c.strokeStyle='rgba(255,225,160,'+a*.7+')';c.lineWidth=3;
-c.beginPath();c.arc(rx,ry,fr*1.25,0,6.28);c.stroke();
-crShards.forEach(s=>{c.globalAlpha=Math.min(1,s.l/40);
-c.fillStyle=s.c;c.fillRect(s.x-2,s.y-2,4,4)});
+const fg3=c.createRadialGradient(rx,ry,0,rx,ry,fr);
+fg3.addColorStop(0,'rgba(255,255,220,'+a+')');
+fg3.addColorStop(.45,'rgba(255,150,40,'+a*.85+')');
+fg3.addColorStop(1,'rgba(255,60,20,0)');
+c.fillStyle=fg3;c.beginPath();c.arc(rx,ry,fr,0,6.28);c.fill();
+// три ударные волны
+for(let k=0;k<3;k++){const rr=fr*1.2+k*30+crBoomT*2.2;
+c.strokeStyle='rgba(255,225,160,'+Math.max(0,a*.6-k*.18)+')';c.lineWidth=3-k*.6;
+c.beginPath();c.arc(rx,ry,rr,0,6.28);c.stroke()}
+// искры
+crShards.forEach(s=>{c.globalAlpha=Math.min(1,s.l/44);
+c.fillStyle=s.c;c.fillRect(s.x-2.2,s.y-2.2,4.4,4.4)});
+// дым
+crSmoke.forEach(s=>{c.globalAlpha=Math.min(.4,s.l/120);
+c.fillStyle='#666';c.beginPath();c.arc(s.x,s.y-s.r*.4,s.r,0,6.28);c.fill()});
 c.globalAlpha=1;
 c.font='64px serif';c.textAlign='center';c.textBaseline='middle';
 c.fillText('💥',rx,ry)}
 else{
-c.save();c.translate(rx,ry);c.rotate(tilt);
-if(crPhase==='fly'){c.shadowColor='#8fd48f';c.shadowBlur=18}
-c.font='54px serif';c.textAlign='center';c.textBaseline='middle';
-c.fillText('🚀',0,4);c.shadowBlur=0;
-c.font='32px serif';
-c.fillText('🐻',2,-32);
-c.restore();
+// стартовая площадка: дым при зажигании
+if(crIgnite>0){
+c.globalAlpha=crIgnite*.6;
+const sg=c.createRadialGradient(rx-30,ry+16,0,rx-30,ry+16,55);
+sg.addColorStop(0,'rgba(255,220,150,.9)');sg.addColorStop(1,'rgba(200,200,200,0)');
+c.fillStyle=sg;c.beginPath();c.arc(rx-30,ry+16,55,0,6.28);c.fill();
+c.globalAlpha=1}
+drawRocket(c,rx,ry,tilt,crPhase==='fly'?1+.12*Math.min(1,(crMult-1)):1);
 if(crPhase==='bet'){c.fillStyle='#9fd9a0';c.font='bold 14px Segoe UI';c.textAlign='center';
-c.fillText('Ракета на старте',rx,ry+58)}}
+c.fillText('Ракета на старте',rx,ry+46)}}
+// золотые искры при выводе
+crSparks.forEach(s=>{c.globalAlpha=Math.min(1,s.l/28);
+c.fillStyle=s.c;c.fillRect(s.x-1.6,s.y-1.6,3.2,3.2)});
+c.globalAlpha=1;
+// всплывающий "+N 🌙"
+if(crFloat){c.globalAlpha=Math.min(1,crFloat.l/30);
+c.fillStyle='#f1c40f';c.font='900 20px Segoe UI';c.textAlign='center';
+c.fillText(crFloat.txt,crFloat.x,crFloat.y);c.globalAlpha=1}
 if(crFlash>.02){c.fillStyle='rgba(255,240,210,'+crFlash+')';c.fillRect(0,0,cW,cH)}
 c.restore()}
 
-// ===== РАННЕР: пасмурный дождь =====
+// ===== РАННЕР =====
 const cv=$('game'),ctx=cv.getContext('2d');
 let W=0,H=0;
 function resizeCv(){DPR=Math.min(2,window.devicePixelRatio||1);W=window.innerWidth;H=window.innerHeight;
