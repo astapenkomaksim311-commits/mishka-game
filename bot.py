@@ -166,19 +166,19 @@ def cr_phase(ms):
     m = cr_mult_of(idx)
     fly = cr_fly_ms(m)
     if off < CRASH_BET_MS:
-        return idx, "bet", off, CRASH_BET_MS - off
+        return idx, "bet", off, CRASH_BET_MS - off, idx
     if off < CRASH_BET_MS + fly:
-        return idx, "fly", off - CRASH_BET_MS, CRASH_BET_MS + fly - off
-    return idx, "boom", off - CRASH_BET_MS - fly, CRASH_ROUND_MS - off
+        return idx, "fly", off - CRASH_BET_MS, CRASH_BET_MS + fly - off, idx
+    off3 = off - CRASH_BET_MS - fly
+    return idx + 1, "bet", off3, CRASH_COOL_MS - off3, idx
 
 
 def cr_mult_at(ms):
-    idx, ph, t, left = cr_phase(ms)
+    idx, ph, t, left, _prev = cr_phase(ms)
     if ph == "bet":
         return 1.0
-    if ph == "boom":
-        return cr_mult_of(idx)
     return round(min(cr_mult_of(idx), math.exp(CRASH_GROWTH * t / 1000.0)), 2)
+
 
 
 def cr_settle_auto(idx, ms):
@@ -204,11 +204,18 @@ def cr_settle_auto(idx, ms):
 
 
 def cr_state_response(user, ms):
-    idx, ph, t, left = cr_phase(ms)
-    m = cr_mult_at(ms)
+    idx, ph, t, left, prev_idx = cr_phase(ms)
     if ph == "fly":
         cr_settle_auto(idx, ms)
-    cur = cr_round_idx(ms)
+        m = round(min(cr_mult_of(idx), math.exp(CRASH_GROWTH * t / 1000.0)), 2)
+        phase = "fly"
+        boom_happened = False
+        boom_x = cr_mult_of(idx)
+    else:
+        phase = "bet"
+        m = 1.0
+        boom_happened = (prev_idx == idx - 1) and (t < 2200)
+        boom_x = cr_mult_of(prev_idx) if prev_idx == idx - 1 else None
     with LOCK:
         rd = dict(CRASH_BETS.get(idx, {}))
         online = sum(1 for p in PLAYERS.values()
@@ -217,7 +224,7 @@ def cr_state_response(user, ms):
     for uid, b in rd.items():
         bets.append({"uid": uid, "name": b.get("name") or "Игрок", "amt": b["amt"],
                      "cash": bool(b.get("cash")),
-                     "mult": float(b["cash"]) if b.get("cash") else (m if ph != "bet" else 0.0)})
+                     "mult": float(b["cash"]) if b.get("cash") else (m if ph == "fly" else 0.0)})
     my = None
     my_wallet = None
     if user:
@@ -225,16 +232,17 @@ def cr_state_response(user, ms):
         b = rd.get(uid)
         if b:
             my = {"amt": b["amt"], "auto": b.get("auto"), "cash": bool(b.get("cash")),
-                  "mult": float(b["cash"]) if b.get("cash") else (m if ph != "bet" else 0.0)}
+                  "mult": float(b["cash"]) if b.get("cash") else (m if ph == "fly" else 0.0)}
         p = PLAYERS.get(uid)
         if p:
             my_wallet = int(p.get("wallet", 0) or 0)
-    hist = [cr_mult_of(cur - k) for k in range(1, 21) if cur - k >= 0]
-    next_ms = CRASH_ROUND_MS - ((ms - CRASH_EPOCH) % CRASH_ROUND_MS)
-    return {"ok": True, "now": ms, "idx": idx, "phase": ph, "t": t, "left": left,
+    hist = [cr_mult_of(idx - 1 - k) for k in range(20) if idx - 1 - k >= 0]
+    return {"ok": True, "now": ms, "idx": idx, "phase": phase, "t": t, "left": left,
             "mult": m, "crashAt": cr_mult_of(idx),
-            "nextMs": next_ms, "bets": bets, "me": my, "wallet": my_wallet,
+            "boomHappened": boom_happened, "boomX": boom_x,
+            "nextMs": left, "bets": bets, "me": my, "wallet": my_wallet,
             "hist": hist, "online": online}
+
 
 
 def player_level(p):
@@ -1016,7 +1024,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 ms = int(time.time() * 1000)
                 cur = cr_round_idx(ms)
                 with LOCK:
-                    for k in [k for k in CRASH_BETS if k < cur - 2]:
+                    for k in [k for k in CRASH_BETS if k < cur]:
                         CRASH_BETS.pop(k, None)
                 self._reply(200, json.dumps(cr_state_response(user, ms), ensure_ascii=False).encode("utf-8"))
 
@@ -1027,7 +1035,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     return
                 uid = str(user.get("id", ""))
                 ms = int(time.time() * 1000)
-                idx, ph, t, left = cr_phase(ms)
+                idx, ph, t, left, _prev = cr_phase(ms)
                 if ph != "bet":
                     self._reply(200, b'{"ok": false, "error": "closed"}')
                     return
@@ -1069,7 +1077,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     return
                 uid = str(user.get("id", ""))
                 ms = int(time.time() * 1000)
-                idx, ph, t, left = cr_phase(ms)
+                idx, ph, t, left, _prev = cr_phase(ms)
                 try:
                     ridx = int(data.get("idx") or 0)
                 except Exception:
