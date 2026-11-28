@@ -57,7 +57,6 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 #cr-cvwrap{position:relative;width:100%;height:34vh;min-height:220px;border-radius:16px;overflow:hidden}
 #cr-canvas{width:100%;height:100%}
 #cr-mult{position:absolute;left:0;right:0;top:12%;text-align:center;font-size:48px;font-weight:900;color:#eafaea;text-shadow:0 0 34px rgba(130,255,150,.75);pointer-events:none;z-index:3;transition:color .3s}
-#cr-mult.frozen{color:#f1c40f;text-shadow:0 0 30px rgba(241,196,15,.8)}
 #cr-mult.boom{color:#ff6b6b;text-shadow:0 0 30px rgba(255,80,60,.8)}
 #cr-mult.pulse{animation:multPulse .5s ease-in-out infinite}
 @keyframes multPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
@@ -375,8 +374,7 @@ const ab=$('admin-btn');if(ab)ab.style.display=isAdmin()?'block':'none'}
 async function apiPost(ep,body){try{const r=await fetch(API+ep,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return await r.json()}catch(e){return null}}
 async function apiGet(ep){try{const r=await fetch(API+ep);return await r.json()}catch(e){return null}}
 
-// ВАЖНО: во время краша баланс меняет ТОЛЬКО сервер.
-// Локальный кошелёк не отправляем, иначе перетираем списания/начисления ставок.
+// Во время краша баланс меняет ТОЛЬКО сервер — локальный не отправляем.
 async function syncToServer(){try{if(!tg.initData)return;
 if(isCrash)return;
 const res=await fetch(API+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,wallet:state.wallet,stars:state.stars,best:state.best,gifts:state.inv.map(x=>x.g),skins:['bear'],currentSkin:'bear',requests:state.pendingMine||[]})});const d=await res.json();
@@ -543,7 +541,7 @@ const rows=[['Забегов сыграно',s.games],['Лун собрано','
 c.innerHTML=rows.map(r=>`<div class="stat-row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
 $('stats').style.display='flex'}
 
-// ===== ПРИГЛАШЕНИЕ =====
+// ===== ПРИГЛАЩЕНИЕ =====
 function inviteFriend(){sfx('click');
 const link='https://t.me/'+BOT_USERNAME+'?start='+myUid();
 const txt='Заходи в Мишку 🐻 — собираем луны и ловим ракету!';
@@ -552,9 +550,10 @@ catch(e){toast('Ссылка: '+link)}}
 
 // =========================================================
 // КРАШ — сервер решает всё, клиент только показывает.
-// bet (окно ставок РОВНО 10 с, ракета на старте) → fly → сразу bet.
-// Взрыв мгновенный на телефоне при достижении точки, эффект один,
-// таймер отсчитывается от момента взрыва.
+// bet (окно ставок РОВНО 10 с) → fly → сразу bet.
+// Взрыв мгновенный на телефоне при достижении точки, эффект ОДИН
+// и ровно в точке, где взорвалась ракета. Окно ставки закрывается
+// само при взлёте. Икс после забора летит дальше до взрыва.
 // =========================================================
 const ccv=$('cr-canvas'),cctx=ccv.getContext('2d');
 let cW=340,cH=300;
@@ -568,6 +567,7 @@ let crStars=[],crShake=0,crFlash=0;
 let crShards=[],crTrail=[],crSparks=[],crSmoke=[],crFloat=null;
 let crSyncLocal=0,crPollBusy=false;
 let crSawFly=false,crBoomAnim=0,crBoomT=0,crBoomX=0,crBoomAt=0;
+let crBoomPX=0,crBoomPY=0;
 let crIgnite=0,crLastSec=-1;
 let crRows=[],crLastFeedT=0;
 let crRocketX=0,crRocketY=0;
@@ -592,11 +592,12 @@ setMusic('menu');updateHUD();syncToServer()}
 
 function triggerBoom(x){if(crBoomAnim)return;
 crBoomAnim=1;crBoomT=0;crBoomX=Number(x||0);
-crBoomAt=Date.now();  // отсчёт «до взлёта 10 с» начинается ровно с момента взрыва
+crBoomAt=Date.now();
+crBoomPX=crRocketX;crBoomPY=crRocketY;
 crShake=16;crFlash=.75;engineStop();sfx('boom');haptic('heavy');
 crShards=[];for(let i=0;i<34;i++){const a=Math.random()*6.28,sp=2+Math.random()*6.5;
-crShards.push({x:crRocketX,y:crRocketY,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2.5,l:44+Math.random()*36,c:i%3===0?'#fff6cf':(i%3===1?'#ffd54a':'#ff8a3c')})}
-crSmoke=[];for(let i=0;i<10;i++){crSmoke.push({x:crRocketX+(Math.random()-.5)*20,y:crRocketY+(Math.random()-.5)*20,r:8+Math.random()*10,l:50+Math.random()*40})}
+crShards.push({x:crBoomPX,y:crBoomPY,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2.5,l:44+Math.random()*36,c:i%3===0?'#fff6cf':(i%3===1?'#ffd54a':'#ff8a3c')})}
+crSmoke=[];for(let i=0;i<10;i++){crSmoke.push({x:crBoomPX+(Math.random()-.5)*20,y:crBoomPY+(Math.random()-.5)*20,r:8+Math.random()*10,l:50+Math.random()*40})}
 crTrail=[];
 if(crPlaced&&!crCashed){toast('💥 Ракета взорвалась на x'+crBoomX.toFixed(2)+' — ставка сгорела',true)}}
 
@@ -607,8 +608,6 @@ if(r.idx!==crIdx){crIdx=r.idx;crTrail=[];crIgnite=0;crFloat=null;crLastSec=-1}
 const prev=crPhase;
 crPhase=r.phase==='fly'?'fly':'bet';
 if(crPhase==='fly')crSawFly=true;
-// сервер перешёл из полёта в окно ставок — взрыв только что был:
-// эффект показываем только если мы видели полёт этого раунда (и ещё не показывали)
 if(prev==='fly'&&crPhase==='bet'&&!crBoomAnim)triggerBoom(r.crashAt!=null?r.crashAt:0);
 crMult=r.mult;
 crPlaced=!!r.me;
@@ -619,7 +618,8 @@ if(r.wallet!=null){state.wallet=r.wallet;saveState()}
 const oc=$('cr-online');if(oc)oc.innerText='🟢 Онлайн: '+(r.online||0)+' 👥';
 renderChips(r.hist||[]);
 crRows=(r.bets||[]).map(b=>({name:b.name,uid:b.uid,amt:b.amt,cash:b.cash,mlt:b.mult,mine:b.uid===myUid()}));
-if(crPhase==='fly'&&prev!=='fly'){sfx('launch');haptic('light');crIgnite=1;engineStart();crLastSec=-1}
+if(crPhase==='fly'&&prev!=='fly'){sfx('launch');haptic('light');crIgnite=1;engineStart();crLastSec=-1;
+if($('bet-modal').style.display==='flex')closeBetModal()}
 if(crPhase==='bet'&&prev==='fly')engineStop();
 if(crPhase==='bet'&&prev!=='bet'&&!crBoomAnim)sfx('go');
 }}catch(e){}
@@ -629,7 +629,6 @@ function renderChips(arr){const c=$('cr-chips');if(!c)return;
 c.innerHTML=arr.map((m,i)=>{const cls=m<2?'lo':(m<3.5?'mid':'hi');
 return`<span class="cr-chip ${cls}${i===0?' hot':''}">x${Number(m).toFixed(2)}</span>`}).join('')}
 
-// Лента: обновляется каждые 120 мс — икс в ней ползёт плавно вместе с ракетой
 function renderFeedLive(){
 if(Date.now()-crLastFeedT<120)return;crLastFeedT=Date.now();
 const l=$('cb-list');if(!l)return;
@@ -679,7 +678,7 @@ if(amt<BET_MIN||amt>BET_MAX){toast(`Ставка от ${BET_MIN} до ${BET_MAX}
 toast('Отправляю ставку…');
 const r=await apiPost('/api/crash/bet',{initData:tg.initData||'',amount:amt,auto:crAutoOn?crAutoX:null});
 if(r&&r.ok){state.wallet=r.wallet;saveState();
-crPlaced=true;crBet=amt;crCashed=false;
+crPlaced=true;crBet=amt;crCashed=false;closeBetModal();
 toast(`🌙 Ставка ${amt} принята${crAutoOn?' · авто x'+crAutoX.toFixed(2):''}`);
 renderFeedLive()}
 else{const er=r&&r.error;
@@ -706,8 +705,6 @@ const btn=$('cr-action'),tf=$('cr-timerfill'),mEl=$('cr-mult'),wEl=$('cr-win');
 if(crPhase==='bet'){
 crMult=1;
 const left=Math.max(0,crS.left-el);
-// таймер: во время анимации взрыва отсчитываем от момента взрыва (ровно 10 с),
-// в обычном окне ставок — от серверного остатка окна
 if(crBoomAnim>0){
 const bs=Math.max(1,Math.ceil(10-(now-crBoomAt)/1000));
 $('cr-timer').innerText='⏱ До взлёта осталось '+bs+' с';
@@ -720,7 +717,6 @@ else{btn.className='';btn.innerText='Сделать ставку 🌙'}
 const sec=Math.ceil(left/1000);
 if(sec!==crLastSec&&sec<=5&&sec>0){crLastSec=sec;sfx('tick')}
 if(crBoomAnim>0){
-// во время анимации взрыва показываем итог, окно ставок уже открыто
 mEl.className='boom';
 mEl.textContent='💥 x'+crBoomX.toFixed(2);
 wEl.textContent=''}
@@ -732,7 +728,6 @@ else if(crPhase==='fly'){
 const cap=(crS.crashAt!=null)?Number(crS.crashAt):999;
 crMult=Math.max(1.01,crS.mult*Math.exp(CR_GROWTH*el/1000));
 if(crMult>=cap-0.003){
-// ТОЧКА ВЗРЫВА ДОСТИГНУТА — мгновенный взрыв без ожидания сервера
 crMult=cap;
 crPhase='bet';
 triggerBoom(cap);
@@ -742,9 +737,8 @@ $('cr-timer').innerText='🚀 Полёт · забирай до взрыва!';
 if(crPlaced&&!crCashed){btn.className='cash';btn.innerText='Забрать x'+crMult.toFixed(2)+' 🌙'}
 else if(crCashed){btn.className='cool';btn.innerText='✅ Забрано x'+crFrozen.toFixed(2)}
 else{btn.className='cool';btn.innerText='Ракета летит…'}
-if(crCashed&&crFrozen>0){mEl.className='frozen';mEl.textContent='x'+crFrozen.toFixed(2)+' ✓'}
-else{mEl.className='';mEl.textContent='x'+crMult.toFixed(2);mEl.style.color='#eafaea'}
-wEl.textContent=crPlaced?('Можно забрать: '+Math.floor(crBet*(crCashed?crFrozen:crMult))+' 🌙'):'';
+mEl.className='';mEl.textContent='x'+crMult.toFixed(2);mEl.style.color='#eafaea';
+wEl.textContent=crPlaced?(crCashed?('Забрано: x'+crFrozen.toFixed(2)+' → +'+Math.floor(crBet*crFrozen)+' 🌙'):('Можно забрать: '+Math.floor(crBet*crMult)+' 🌙')):'';
 if(crTrail.length>36)crTrail.shift();
 crTrail.push({x:crRocketX-30,y:crRocketY+16,l:36})}}
 crShake*=.9;crFlash=Math.max(0,crFlash-.022);crIgnite=Math.max(0,crIgnite-.03);
@@ -825,20 +819,18 @@ c.beginPath();c.arc(t.x,t.y,3.2*(t.l/36)+.6,0,6.28);c.fill()});
 c.globalAlpha=1}
 crRocketX=rx;crRocketY=ry;
 if(crBoomAnim>0){
-// взрыв: шар + волны + осколки + дым на месте ракеты.
-// Итоговый «💥 x…» — только в тексте сверху, второго эффекта нет
 const grow=Math.min(1,crBoomT/40);
 const fade=crBoomT>60?Math.max(0,1-(crBoomT-60)/50):1;
 const fr=34+grow*130;
 const a=fade*.95;
-const fg3=c.createRadialGradient(crRocketX,crRocketY,0,crRocketX,crRocketY,fr);
+const fg3=c.createRadialGradient(crBoomPX,crBoomPY,0,crBoomPX,crBoomPY,fr);
 fg3.addColorStop(0,'rgba(255,255,220,'+a+')');
 fg3.addColorStop(.45,'rgba(255,150,40,'+a*.85+')');
 fg3.addColorStop(1,'rgba(255,60,20,0)');
-c.fillStyle=fg3;c.beginPath();c.arc(crRocketX,crRocketY,fr,0,6.28);c.fill();
+c.fillStyle=fg3;c.beginPath();c.arc(crBoomPX,crBoomPY,fr,0,6.28);c.fill();
 for(let k=0;k<3;k++){const rr=fr*1.2+k*30+crBoomT*2.2;
 c.strokeStyle='rgba(255,225,160,'+Math.max(0,a*.6-k*.18)+')';c.lineWidth=Math.max(.5,3-k*.6);
-c.beginPath();c.arc(crRocketX,crRocketY,rr,0,6.28);c.stroke()}
+c.beginPath();c.arc(crBoomPX,crBoomPY,rr,0,6.28);c.stroke()}
 crShards.forEach(s=>{c.globalAlpha=Math.min(1,s.l/44);
 c.fillStyle=s.c;c.fillRect(s.x-2.2,s.y-2.2,4.4,4.4)});
 crSmoke.forEach(s=>{c.globalAlpha=Math.min(.4,s.l/120);
