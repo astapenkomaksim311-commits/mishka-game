@@ -56,11 +56,12 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 #cr-bal{margin-left:auto;background:#242418;border:1px solid #4a4a2a;color:#f1c40f;border-radius:14px;padding:8px 12px;font-weight:bold;font-size:14px}
 #cr-cvwrap{position:relative;width:100%;height:34vh;min-height:220px;border-radius:16px;overflow:hidden}
 #cr-canvas{width:100%;height:100%}
-#cr-mult{position:absolute;left:0;right:0;top:14%;text-align:center;font-size:48px;font-weight:900;color:#eafaea;text-shadow:0 0 34px rgba(130,255,150,.75);pointer-events:none;z-index:3;transition:color .3s}
+#cr-mult{position:absolute;left:0;right:0;top:12%;text-align:center;font-size:48px;font-weight:900;color:#eafaea;text-shadow:0 0 34px rgba(130,255,150,.75);pointer-events:none;z-index:3;transition:color .3s}
 #cr-mult.frozen{color:#f1c40f;text-shadow:0 0 30px rgba(241,196,15,.8)}
 #cr-mult.boom{color:#ff6b6b;text-shadow:0 0 30px rgba(255,80,60,.8)}
 #cr-mult.pulse{animation:multPulse .5s ease-in-out infinite}
 @keyframes multPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+#cr-win{position:absolute;left:0;right:0;top:calc(12% + 58px);text-align:center;font-size:16px;font-weight:900;color:#f1c40f;text-shadow:0 2px 10px rgba(0,0,0,.7);pointer-events:none;z-index:3}
 #cr-chips{display:flex;gap:6px;justify-content:flex-start;overflow-x:auto;padding:4px 2px 6px;scrollbar-width:none}
 #cr-chips::-webkit-scrollbar{display:none}
 .cr-chip{background:#1c1c24;border:1px solid #2e2e3a;color:#dfe3ef;font-weight:bold;font-size:13px;padding:7px 12px;border-radius:12px;flex-shrink:0}
@@ -75,7 +76,8 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 .cb-ava{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
 .cb-info{flex:1;min-width:0}
 .cb-name{font-weight:bold;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cb-amt{color:#f1c40f;font-size:12px;font-weight:bold}
+.cb-amt{color:#f1c40f;font-size:11px;font-weight:bold}
+.cb-amt .pot{color:#8fd48f}
 .cb-mult{font-weight:900;font-size:13px;color:#cfe8cf;min-width:58px;text-align:right;flex-shrink:0}
 .cb-mult.ok{color:#4cd137}
 .cb-row.mine{background:rgba(241,196,15,.10);border-radius:10px}
@@ -152,6 +154,7 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
   <div id="cr-cvwrap">
     <canvas id="cr-canvas"></canvas>
     <div id="cr-mult">x1.00</div>
+    <div id="cr-win"></div>
   </div>
   <div id="cr-chips"></div>
   <div id="cr-timerline"><span id="cr-timer">—</span><div id="cr-timerbar"><div id="cr-timerfill" style="width:0%"></div></div></div>
@@ -162,14 +165,14 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 <div id="bet-modal">
   <div id="bet-card">
     <div id="bet-title"><span>Новая ставка</span><button id="bet-close" onclick="closeBetModal()">✕</button></div>
-    <div id="bet-amount"><input type="number" id="bet-input" inputmode="numeric" min="25" max="5000" value="25"><span id="bet-moon">🌙</span></div>
+    <div id="bet-amount"><input type="number" id="bet-input" inputmode="numeric" min="10" max="5000" value="10"><span id="bet-moon">🌙</span></div>
     <div id="bet-chips">
-      <button class="bet-chip" onclick="betSet(25)">25</button>
+      <button class="bet-chip" onclick="betSet(10)">10</button>
       <button class="bet-chip" onclick="betAdd(100)">+ 100</button>
       <button class="bet-chip" onclick="betAdd(500)">+ 500</button>
       <button class="bet-chip" onclick="betAdd(2500)">+ 2 500</button>
     </div>
-    <div id="bet-hint">от 25 лун · максимум 5 000 лун</div>
+    <div id="bet-hint">от 10 лун · максимум 5 000 лун</div>
     <div id="bet-auto">
       <div class="bet-auto-label"><div id="bet-auto-check" class="on" onclick="toggleAuto()">✓</div>Авто вывод</div>
       <div id="auto-stepper">
@@ -297,7 +300,7 @@ else if(k==='gift'){[659,784,988,1318].forEach((f,i)=>tone(f,'sine',.14,.3,i*.12
 }catch(e){}}
 function haptic(k){try{if(k==='heavy')tg.HapticFeedback.impactOccurred('heavy');else if(k==='light')tg.HapticFeedback.impactOccurred('light');else tg.HapticFeedback.notificationOccurred('success')}catch(e){}}
 
-// ===== ГУЛ ДВИГАТЕЛЯ (полёт краша) =====
+// ===== ГУЛ ДВИГАТЕЛЯ =====
 let crEngine=null;
 function engineStart(){engineStop();if(!sound.on)return;const c=getAudio();if(!c)return;
 try{const o=c.createOscillator(),g=c.createGain(),f=c.createBiquadFilter();
@@ -545,19 +548,20 @@ try{tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'
 catch(e){toast('Ссылка: '+link)}}
 
 // =========================================================
-// КРАШ — сервер решает всё, клиент показывает.
+// КРАШ — сервер решает всё. Клиент только показывает.
 // =========================================================
 const ccv=$('cr-canvas'),cctx=ccv.getContext('2d');
 let cW=340,cH=300;
 const CR_GROWTH=0.06;      // должно совпадать с CRASH_GROWTH в bot.py
-const BET_MIN=25,BET_MAX=5000;
+const BET_MIN=10,BET_MAX=5000;
 let isCrash=false,crS=null;
 let crPhase='bet',crIdx=-1,crMult=1;
 let crBet=0,crPlaced=false,crCashed=false,crFrozen=0;
 let crAutoOn=true,crAutoX=1.5;
 let crStars=[],crShake=0,crFlash=0;
 let crShards=[],crTrail=[],crSparks=[],crSmoke=[],crFloat=null;
-let crSyncLocal=0,crPollBusy=false,crBoomFx=false,crBoomT=0,crIgnite=0,crLastSec=-1;
+let crSyncLocal=0,crPollBusy=false,crBoomFx=false,crJustJoined=false,crBoomT=0,crIgnite=0,crLastSec=-1;
+let crRows=[],crLastFeedT=0;
 let crRocketX=0,crRocketY=0,crRocketTilt=-0.25;
 
 function resizeCrash(){cW=ccv.clientWidth||340;cH=ccv.clientHeight||300;
@@ -567,7 +571,8 @@ crStars=[];for(let i=0;i<70;i++)crStars.push({x:Math.random()*cW,y:Math.random()
 function openCrash(){sfx('click');
 $('menu').style.display='none';$('crash-screen').style.display='flex';
 isCrash=true;crS=null;crIdx=-1;crPhase='bet';crMult=1;crBoomFx=false;crPlaced=false;crCashed=false;crFrozen=0;
-crStars=[];crShards=[];crTrail=[];crSparks=[];crSmoke=[];crShake=0;crFlash=0;crBoomT=0;crIgnite=0;crFloat=null;
+crJustJoined=true;
+crStars=[];crShards=[];crTrail=[];crSparks=[];crSmoke=[];crShake=0;crFlash=0;crBoomT=0;crIgnite=0;crFloat=null;crRows=[];
 resizeCrash();
 $('bet-auto-check').className=crAutoOn?'on':'';
 $('bet-auto-check').innerText=crAutoOn?'✓':'';
@@ -584,21 +589,25 @@ if(r.idx!==crIdx){crIdx=r.idx;crShards=[];crTrail=[];crSmoke=[];crSparks=[];crSh
 const prev=crPhase;crPhase=r.phase;
 crMult=r.mult;
 crPlaced=!!r.me;
-if(r.me){crBet=r.me.amt;
-if(r.me.cash&&!crFrozen){crFrozen=r.me.mult;crCashed=true}}
-else crCashed=false;
+if(r.me&&r.me.cash){crCashed=true;crFrozen=r.me.mult}
+else{crCashed=false;crFrozen=0}
 crS=r;crSyncLocal=Date.now();
+crJustJoined=false;
 if(r.wallet!=null){state.wallet=r.wallet;saveState()}
 const oc=$('cr-online');if(oc)oc.innerText='🟢 Онлайн: '+(r.online||0)+' 👥';
 renderChips(r.hist||[]);
-renderFeed(r);
+crRows=(r.bets||[]).map(b=>({name:b.name,uid:b.uid,amt:b.amt,cash:b.cash,mlt:b.mult,mine:b.uid===myUid()}));
+renderFeedLive();
 if(crPhase==='fly'&&prev!=='fly'){sfx('launch');haptic('light');crIgnite=1;engineStart();crLastSec=-1}
 if(crPhase==='boom'&&prev!=='boom')engineStop();
-if(crPhase==='bet'&&prev!=='bet'&&prev!=='bet'){sfx('go')}
-if(crPhase==='boom'&&!crBoomFx){crBoomFx=true;crBoomT=0;crShake=16;crFlash=.75;engineStop();sfx('boom');haptic('heavy');
+if(crPhase==='bet'&&prev!=='bet')sfx('go');
+if(crPhase==='boom'&&!crBoomFx){
+if(crJustJoined){crBoomFx=true} // зашли во время паузы — без анимации, просто ждём
+else{crBoomFx=true;crBoomT=0;crShake=16;crFlash=.75;engineStop();sfx('boom');haptic('heavy');
 crShards=[];for(let i=0;i<34;i++){const a=Math.random()*6.28,sp=2+Math.random()*6.5;
 crShards.push({x:crRocketX,y:crRocketY,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2.5,l:44+Math.random()*36,c:i%3===0?'#fff6cf':(i%3===1?'#ffd54a':'#ff8a3c')})}
 crSmoke=[];for(let i=0;i<10;i++){crSmoke.push({x:crRocketX+(Math.random()-.5)*20,y:crRocketY+(Math.random()-.5)*20,r:8+Math.random()*10,l:50+Math.random()*40})}}
+}
 }}catch(e){}
 crPollBusy=false}
 
@@ -606,17 +615,25 @@ function renderChips(arr){const c=$('cr-chips');if(!c)return;
 c.innerHTML=arr.map((m,i)=>{const cls=m<2?'lo':(m<3.5?'mid':'hi');
 return`<span class="cr-chip ${cls}${i===0?' hot':''}">x${Number(m).toFixed(2)}</span>`}).join('')}
 
-function renderFeed(r){const l=$('cb-list');if(!l)return;
+// Лента: обновляется плавно, каждые 200 мс, с текущим иксом
+function renderFeedLive(){
+if(Date.now()-crLastFeedT<200)return;crLastFeedT=Date.now();
+const l=$('cb-list');if(!l)return;
 const my=myUid();
-const rows=(r.bets||[]).map(b=>({name:b.name,uid:b.uid,amt:b.amt,cash:b.cash,mlt:b.mult,mine:b.uid===my}));
-rows.sort((a,b)=>(b.mine?1:0)-(a.mine?1:0));
 let html='';
-rows.forEach(x=>{
-const show=crPhase==='bet'?'—':('x'+(x.cash?x.mlt:crMult).toFixed(2)+(x.cash?' ✓':''));
-html+=`<div class="cb-row${x.mine?' mine':''}">
-<div class="cb-ava" style="background:${x.mine?'#f1c40f':'#333'}">${x.mine?'🐻':'👤'}</div>
-<div class="cb-info"><div class="cb-name">${escH(x.name)}${x.mine?' (ты)':''}</div><div class="cb-amt">🌙 ${x.amt}</div></div>
-<div class="cb-mult${x.cash?' ok':''}">${show}</div></div>`});
+(crRows||[]).forEach(x=>{
+const isMe=x.uid===my;
+let mult;
+if(x.cash)mult='x'+Number(x.mlt).toFixed(2)+' ✓';
+else if(crPhase==='bet')mult='—';
+else mult='x'+crMult.toFixed(2);
+let pot;
+if(crPhase==='bet')pot='🌙 '+x.amt;
+else pot='🌙 '+x.amt+' → <span class="pot">'+Math.floor(x.amt*(x.cash?x.mlt:crMult))+' 🌙</span>';
+html+=`<div class="cb-row${isMe?' mine':''}">
+<div class="cb-ava" style="background:${isMe?'#f1c40f':'#333'}">${isMe?'🐻':'👤'}</div>
+<div class="cb-info"><div class="cb-name">${escH(x.name)}${isMe?' (ты)':''}</div><div class="cb-amt">${pot}</div></div>
+<div class="cb-mult${x.cash?' ok':''}">${mult}</div></div>`});
 l.innerHTML=html||'<div style="color:#5a7a58;font-size:12px;text-align:center;padding:8px">Ставок пока нет — будь первым! 🚀</div>'}
 
 // ===== МОДАЛКА СТАВКИ =====
@@ -628,7 +645,7 @@ function betSet(n){betInput.value=n;sfx('click')}
 function betAdd(n){let v=parseInt(betInput.value,10)||0;v=Math.min(BET_MAX,v+n);betInput.value=v;sfx('click')}
 function openBetModal(){if(crPhase!=='bet'){toast('Ставки принимаются только до взлёта',true);return}
 if(crPlaced){toast('Ставка на этот раунд уже принята',true);return}
-betInput.value=Math.max(BET_MIN,Math.min(BET_MAX,parseInt(betInput.value,10)||25));
+betInput.value=Math.max(BET_MIN,Math.min(BET_MAX,parseInt(betInput.value,10)||BET_MIN));
 $('bet-auto-check').className=crAutoOn?'on':'';
 $('bet-auto-check').innerText=crAutoOn?'✓':'';
 $('auto-x').innerText='x '+crAutoX.toFixed(2);
@@ -643,14 +660,14 @@ async function submitBet(){sfx('click');
 if(crPhase!=='bet'){toast('Окно ставок закрыто',true);return}
 if(crPlaced){toast('Ставка уже принята',true);return}
 let amt=parseInt(betInput.value,10);
-if(isNaN(amt)){toast('Впиши сумму ставки (25–5000 🌙)',true);haptic('heavy');return}
+if(isNaN(amt)){toast('Впиши сумму ставки (10–5000 🌙)',true);haptic('heavy');return}
 if(amt<BET_MIN||amt>BET_MAX){toast(`Ставка от ${BET_MIN} до ${BET_MAX} лун`,true);haptic('heavy');return}
 toast('Отправляю ставку…');
 const r=await apiPost('/api/crash/bet',{initData:tg.initData||'',amount:amt,auto:crAutoOn?crAutoX:null});
 if(r&&r.ok){state.wallet=r.wallet;saveState();
 crPlaced=true;crBet=amt;crCashed=false;closeBetModal();
 toast(`🌙 Ставка ${amt} принята${crAutoOn?' · авто x'+crAutoX.toFixed(2):''}`);
-if(crS)renderFeed(crS)}
+renderFeedLive()}
 else{const er=r&&r.error;
 toast(er==='closed'?'Окно ставок закрыто':(er==='already'?'Ставка уже принята':(er==='wallet'?'Не хватает лун (сервер)':'Сервер недоступен')),true);haptic('heavy')}}
 function crashAction(){sfx('click');
@@ -671,7 +688,7 @@ const now=Date.now();
 if(!crPollBusy&&now-crSyncLocal>700)crashPoll();
 if(!crS){$('cr-timer').innerText='Подключаюсь…';return}
 const el=now-crSyncLocal;
-const btn=$('cr-action'),tf=$('cr-timerfill'),mEl=$('cr-mult');
+const btn=$('cr-action'),tf=$('cr-timerfill'),mEl=$('cr-mult'),wEl=$('cr-win');
 if(crPhase==='bet'){
 crMult=1;
 const left=Math.max(0,crS.left-el);
@@ -682,19 +699,21 @@ else{btn.className='';btn.innerText='Сделать ставку 🌙'}
 const sec=Math.ceil(left/1000);
 if(sec!==crLastSec&&sec<=5&&sec>0){crLastSec=sec;sfx('tick')}
 mEl.className=sec<=3?'pulse':'';
-mEl.textContent='x1.00';mEl.style.color='#9fd9a0'}
+mEl.textContent='x1.00';mEl.style.color='#9fd9a0';
+wEl.textContent=''}
 else if(crPhase==='fly'){
-crMult=Math.min(5,Math.max(1.01,crS.mult*Math.exp(CR_GROWTH*el/1000)));
+const cap=(crS.crashAt!=null)?crS.crashAt:5;
+crMult=Math.min(cap,Math.max(1.01,crS.mult*Math.exp(CR_GROWTH*el/1000)));
 if(tf)tf.style.width='0%';
 $('cr-timer').innerText='🚀 Полёт · забирай до взрыва!';
 if(crPlaced&&!crCashed){btn.className='cash';btn.innerText='Забрать x'+crMult.toFixed(2)+' 🌙'}
 else if(crCashed){btn.className='cool';btn.innerText='✅ Забрано x'+crFrozen.toFixed(2)}
 else{btn.className='cool';btn.innerText='Ракета летит…'}
-if(crCashed&&crFrozen>0){
-mEl.className='frozen';
-mEl.textContent='x'+crFrozen.toFixed(2)+' ✓'}
+if(crCashed&&crFrozen>0){mEl.className='frozen';mEl.textContent='x'+crFrozen.toFixed(2)+' ✓'}
 else{mEl.className='';mEl.textContent='x'+crMult.toFixed(2);mEl.style.color='#eafaea'}
-// шлейф за ракетой
+if(crPlaced){const pot=Math.floor(crBet*(crCashed?crFrozen:crMult));
+wEl.textContent='Можно забрать: '+pot+' 🌙'}
+else wEl.textContent='';
 if(crTrail.length>36)crTrail.shift();
 crTrail.push({x:crRocketX-30,y:crRocketY+16,l:36})}
 else{
@@ -704,7 +723,9 @@ $('cr-timer').innerText='💥 Взрыв на x'+(crS.crashAt!=null?crS.crashAt.
 btn.className='cool';btn.innerText='Ждём следующий раунд…';
 mEl.className='boom';
 mEl.textContent='💥 x'+(crS.crashAt!=null?crS.crashAt.toFixed(2):'—');
+wEl.textContent='';
 crBoomT++}
+renderFeedLive();
 crShake*=.9;crFlash=Math.max(0,crFlash-.022);crIgnite=Math.max(0,crIgnite-.03);
 crShards.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.vy+=.15;s.l--});
 crShards=crShards.filter(s=>s.l>0);
@@ -718,10 +739,9 @@ if(crFloat){crFloat.y-=.7;crFloat.l--;if(crFloat.l<=0)crFloat=null}}
 
 function updateCrashFx(){crStars.forEach(s=>s.p+=.02+s.z*.03)}
 
-// Рисуем ракету: корпус, нос, стабилизаторы, пламя, мишка ВНУТРИ иллюминатора
+// Ракета: корпус, нос, стабилизаторы, пламя, мишка ВНУТРИ иллюминатора
 function drawRocket(c,x,y,tilt,scale){
 c.save();c.translate(x,y);c.rotate(tilt);c.scale(scale,scale);
-// пламя двигателя (сзади, слева)
 const fl=1+Math.random()*.4;
 const fg2=c.createLinearGradient(-26,0,-52*fl,0);
 fg2.addColorStop(0,'rgba(255,240,160,.95)');
@@ -731,38 +751,30 @@ c.fillStyle=fg2;
 c.beginPath();c.moveTo(-24,-4);c.quadraticCurveTo(-40,0,-52*fl,0);c.quadraticCurveTo(-40,4,-24,6);c.closePath();c.fill();
 c.fillStyle='rgba(255,255,230,.9)';
 c.beginPath();c.ellipse(-30,0,9*fl,3,0,0,6.28);c.fill();
-// корпус
 const bg2=c.createLinearGradient(0,-12,0,12);
 bg2.addColorStop(0,'#5aa7e8');bg2.addColorStop(.5,'#2f6fc0');bg2.addColorStop(1,'#1c4a92');
 c.fillStyle=bg2;
 c.beginPath();c.ellipse(0,0,30,13,0,0,6.28);c.fill();
-// полосы
 c.fillStyle='#eef4ff';
 c.beginPath();c.ellipse(12,0,5,12.4,0,0,6.28);c.fill();
 c.beginPath();c.ellipse(22,0,3.6,10.5,0,0,6.28);c.fill();
-// нос
 c.fillStyle='#e74c3c';
 c.beginPath();c.moveTo(28,-4);c.quadraticCurveTo(40,0,28,5);c.lineTo(28,-4);c.fill();
-// верхний стабилизатор
-c.fillStyle='#e74c3c';
 c.beginPath();c.moveTo(-4,-12);c.lineTo(-14,-24);c.lineTo(-18,-11);c.closePath();c.fill();
-// нижний стабилизатор
 c.beginPath();c.moveTo(-4,12);c.lineTo(-14,24);c.lineTo(-18,11);c.closePath();c.fill();
-// иллюминатор — мишка ВНУТРИ
 c.save();
 c.beginPath();c.arc(4,-2,10.5,0,6.28);c.clip();
 c.fillStyle='#0b1a2e';c.fillRect(-8,-14,26,26);
 c.font='18px serif';c.textAlign='center';c.textBaseline='middle';
 c.fillText('🐻',4,-1);
 c.restore();
-// рамка иллюминатора
 c.strokeStyle='#eef4ff';c.lineWidth=2.6;
 c.beginPath();c.arc(4,-2,10.5,0,6.28);c.stroke();
 c.restore()}
 
 function drawCrash(){const c=cctx;if(!c)return;
+const elc=Date.now()-crSyncLocal; // локальная переменная времени (не путать с el)
 c.clearRect(0,0,cW,cH);
-// небо: тёмно-зелёная глубина + туманность
 const bg=c.createRadialGradient(cW*.5,cH*.28,10,cW*.5,cH*.28,cH*1.25);
 bg.addColorStop(0,'#183512');bg.addColorStop(.55,'#0a1806');bg.addColorStop(1,'#040a02');
 c.fillStyle=bg;c.fillRect(0,0,cW,cH);
@@ -771,52 +783,47 @@ neb.addColorStop(0,'rgba(90,220,120,.08)');neb.addColorStop(1,'rgba(90,220,120,0
 c.fillStyle=neb;c.fillRect(0,0,cW,cH);
 c.save();
 if(crShake>.4)c.translate((Math.random()-.5)*crShake,(Math.random()-.5)*crShake);
-// звёзды с параллаксом (быстрее во время полёта)
-const sSpd=crPhase==='fly'?1+crMult:1;
+const sSpd=crPhase==='fly'?1+Math.min(3,crMult):1;
 crStars.forEach(s=>{s.p+=.02;
 s.x-=s.z*sSpd*.55;if(s.x<-4)s.x=cW+4;
 c.globalAlpha=.25+.55*Math.abs(Math.sin(s.p));
 c.fillStyle='#dfffe0';c.beginPath();c.arc(s.x,s.y,s.r,0,6.28);c.fill()});
 c.globalAlpha=1;
 let rx=cW*.3,ry=cH*.72,tilt=-.18;
-if(crPhase==='fly'){
-const flyT=(crS.t+el)/1000;
+if(crPhase==='fly'&&crS){
+const flyT=(crS.t+elc)/1000;
 const p=Math.min(1,flyT/22);
-rx=cW*.3+ (cW*.62)*(1-Math.pow(1-p,1.8));
-ry=cH*.72-(cH*.55)*(1-Math.pow(1-p,2.2))*(Math.min(4.2,crMult)/4.2+.25);
-ry+=Math.sin(Date.now()*.005)*4;
+rx=cW*.3+(cW*.62)*(1-Math.pow(1-p,1.8));
+ry=cH*.72-Math.min(cH*.45,(crMult-1)*cH*.09)+Math.sin(Date.now()*.005)*4;
+ry=Math.max(cH*.14,ry);
 tilt=-.42+Math.sin(Date.now()*.0038)*.05;
-// шлейф частиц
 crTrail.forEach(t=>{c.globalAlpha=t.l/50;
 c.fillStyle=t.l%3===0?'#ffd54a':'rgba(140,220,150,.8)';
 c.beginPath();c.arc(t.x-(36-t.l)*1.1,t.y+(36-t.l)*.55,3.2*(t.l/36)+.6,0,6.28);c.fill()});
-c.globalAlpha=1}
+c.globalAlpha=1;
+crTrail.forEach(t=>{t.x-=1.1;t.y+=.5})}
 crRocketX=rx;crRocketY=ry;crRocketTilt=tilt;
 if(crPhase==='boom'){
-// огненный шар
 const grow=1-crFlash/.75;
-const fr=34+grow*130;
+const fr=34+Math.max(0,grow)*130;
 const a=Math.max(0,crFlash*1.7);
+if(a>0){
 const fg3=c.createRadialGradient(rx,ry,0,rx,ry,fr);
 fg3.addColorStop(0,'rgba(255,255,220,'+a+')');
 fg3.addColorStop(.45,'rgba(255,150,40,'+a*.85+')');
 fg3.addColorStop(1,'rgba(255,60,20,0)');
 c.fillStyle=fg3;c.beginPath();c.arc(rx,ry,fr,0,6.28);c.fill();
-// три ударные волны
 for(let k=0;k<3;k++){const rr=fr*1.2+k*30+crBoomT*2.2;
-c.strokeStyle='rgba(255,225,160,'+Math.max(0,a*.6-k*.18)+')';c.lineWidth=3-k*.6;
+c.strokeStyle='rgba(255,225,160,'+Math.max(0,a*.6-k*.18)+')';c.lineWidth=Math.max(.5,3-k*.6);
 c.beginPath();c.arc(rx,ry,rr,0,6.28);c.stroke()}
-// искры
 crShards.forEach(s=>{c.globalAlpha=Math.min(1,s.l/44);
 c.fillStyle=s.c;c.fillRect(s.x-2.2,s.y-2.2,4.4,4.4)});
-// дым
 crSmoke.forEach(s=>{c.globalAlpha=Math.min(.4,s.l/120);
 c.fillStyle='#666';c.beginPath();c.arc(s.x,s.y-s.r*.4,s.r,0,6.28);c.fill()});
-c.globalAlpha=1;
+c.globalAlpha=1}
 c.font='64px serif';c.textAlign='center';c.textBaseline='middle';
 c.fillText('💥',rx,ry)}
 else{
-// стартовая площадка: дым при зажигании
 if(crIgnite>0){
 c.globalAlpha=crIgnite*.6;
 const sg=c.createRadialGradient(rx-30,ry+16,0,rx-30,ry+16,55);
@@ -826,11 +833,9 @@ c.globalAlpha=1}
 drawRocket(c,rx,ry,tilt,crPhase==='fly'?1+.12*Math.min(1,(crMult-1)):1);
 if(crPhase==='bet'){c.fillStyle='#9fd9a0';c.font='bold 14px Segoe UI';c.textAlign='center';
 c.fillText('Ракета на старте',rx,ry+46)}}
-// золотые искры при выводе
 crSparks.forEach(s=>{c.globalAlpha=Math.min(1,s.l/28);
 c.fillStyle=s.c;c.fillRect(s.x-1.6,s.y-1.6,3.2,3.2)});
 c.globalAlpha=1;
-// всплывающий "+N 🌙"
 if(crFloat){c.globalAlpha=Math.min(1,crFloat.l/30);
 c.fillStyle='#f1c40f';c.font='900 20px Segoe UI';c.textAlign='center';
 c.fillText(crFloat.txt,crFloat.x,crFloat.y);c.globalAlpha=1}
