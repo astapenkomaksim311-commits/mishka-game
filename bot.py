@@ -144,10 +144,11 @@ def cr_hash(n):
 
 
 def cr_mult_of(idx):
+    # Куб распределения: ~50% раундов до x1.40, ~68% до x2.00,
+    # только ~13% выше x3.00 и ~1% до x4.00 — высокие иксы редки.
     r = cr_hash((idx * 2654435761) % 4294967296)
-    m = 1.01 + r * (CRASH_MAXX - 1.01)
+    m = 1.01 + (r ** 3) * (CRASH_MAXX - 1.01)
     return round(max(1.01, min(CRASH_MAXX, m)), 2)
-
 
 
 def cr_round_idx(ms):
