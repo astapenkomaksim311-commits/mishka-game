@@ -46,17 +46,19 @@ ONLINE_SEC = 180
 
 # ============================================================
 # КРАШ: серверные раунды с реальными ставками игроков
+# bet = окно ставок РОВНО 10 секунд, fly = полёт под икс раунда.
+# После взрыва сразу начинается окно ставок следующего раунда.
 # ============================================================
 CRASH_EPOCH = 1767225600000
-CRASH_BET_MS = 10000      # окно приёма ставок, мс
-CRASH_COOL_MS = 5000      # пауза после взрыва, мс
-CRASH_GROWTH = 0.06        # множитель = exp(0.2 * секунды)
-CRASH_MAXX = 4.1          # максимальный коэффициент
-CRASH_FLY_MS = int(math.log(CRASH_MAXX) / CRASH_GROWTH * 1000)  # 8047 мс
-CRASH_ROUND_MS = CRASH_BET_MS + CRASH_FLY_MS + CRASH_COOL_MS
+CRASH_BET_MS = 10000      # окно ставок: ровно 10 секунд
+CRASH_COOL_MS = 10000     # не используется в расчётах, оставлен для совместимости
+CRASH_GROWTH = 0.06
+CRASH_MAXX = 4.1
+CRASH_FLY_MS = int(math.log(CRASH_MAXX) / CRASH_GROWTH * 1000)
+CRASH_ROUND_MS = CRASH_BET_MS + CRASH_FLY_MS  # шаг якоря для старта отсчёта
 CRASH_MIN_AMT = 10
 CRASH_MAX_AMT = 5000
-CRASH_BETS = {}  # idx раунда -> {uid: {"name","amt","auto","cash"}}
+CRASH_BETS = {}
 
 
 def load_json(path, default):
@@ -160,17 +162,34 @@ def cr_fly_ms(m):
     return int(math.log(m) / CRASH_GROWTH * 1000) if m > 1.0 else 0
 
 
+# --- КРАШ: живой якорь раундов (длительность раунда зависит от его икса) ---
+CRASH_ANCHOR = {"idx": None, "start": 0}
+
+
+def cr_anchor(ms):
+    if CRASH_ANCHOR["idx"] is None or ms < CRASH_ANCHOR["start"] - 2000:
+        idx = int((ms - CRASH_EPOCH) // CRASH_ROUND_MS)
+        CRASH_ANCHOR["idx"] = idx
+        CRASH_ANCHOR["start"] = CRASH_EPOCH + idx * CRASH_ROUND_MS
+    while True:
+        m = cr_mult_of(CRASH_ANCHOR["idx"])
+        dur = CRASH_BET_MS + cr_fly_ms(m)
+        if ms >= CRASH_ANCHOR["start"] + dur:
+            CRASH_ANCHOR["idx"] += 1
+            CRASH_ANCHOR["start"] += dur
+        else:
+            break
+    return CRASH_ANCHOR["idx"], CRASH_ANCHOR["start"]
+
+
 def cr_phase(ms):
-    idx = cr_round_idx(ms)
-    off = (ms - CRASH_EPOCH) % CRASH_ROUND_MS
+    idx, start = cr_anchor(ms)
+    off = ms - start
     m = cr_mult_of(idx)
     fly = cr_fly_ms(m)
     if off < CRASH_BET_MS:
         return idx, "bet", off, CRASH_BET_MS - off, idx
-    if off < CRASH_BET_MS + fly:
-        return idx, "fly", off - CRASH_BET_MS, CRASH_BET_MS + fly - off, idx
-    off3 = off - CRASH_BET_MS - fly
-    return idx + 1, "bet", off3, CRASH_COOL_MS - off3, idx
+    return idx, "fly", off - CRASH_BET_MS, CRASH_BET_MS + fly - off, idx
 
 
 def cr_mult_at(ms):
@@ -178,7 +197,6 @@ def cr_mult_at(ms):
     if ph == "bet":
         return 1.0
     return round(min(cr_mult_of(idx), math.exp(CRASH_GROWTH * t / 1000.0)), 2)
-
 
 
 def cr_settle_auto(idx, ms):
@@ -209,13 +227,11 @@ def cr_state_response(user, ms):
         cr_settle_auto(idx, ms)
         m = round(min(cr_mult_of(idx), math.exp(CRASH_GROWTH * t / 1000.0)), 2)
         phase = "fly"
-        boom_happened = False
-        boom_x = cr_mult_of(idx)
     else:
         phase = "bet"
         m = 1.0
-        boom_happened = (prev_idx == idx - 1) and (t < 2200)
-        boom_x = cr_mult_of(prev_idx) if prev_idx == idx - 1 else None
+    boom_happened = (ph == "bet") and (t < 3000)
+    boom_x = cr_mult_of(idx - 1) if (ph == "bet" and idx > 0) else None
     with LOCK:
         rd = dict(CRASH_BETS.get(idx, {}))
         online = sum(1 for p in PLAYERS.values()
@@ -242,7 +258,6 @@ def cr_state_response(user, ms):
             "boomHappened": boom_happened, "boomX": boom_x,
             "nextMs": left, "bets": bets, "me": my, "wallet": my_wallet,
             "hist": hist, "online": online}
-
 
 
 def player_level(p):
@@ -275,7 +290,6 @@ def ensure_season():
                     bot.send_message(ADMIN_ID, f"🏆 Сезон {prev} завершён! Победитель: {winner}. Топ-10 получил звёзды.")
                 except Exception:
                     pass
-            # Война кланов за прошлую неделю
             if CLANS:
                 powers = {}
                 for name, cl in CLANS.items():
@@ -370,7 +384,6 @@ def merge_user(user, data):
             grants = []
         best_new = max(int(old.get("best", 0) or 0), int(data.get("best", 0) or 0))
         inv = list(data.get("gifts", []) or []) if isinstance(data.get("gifts"), list) else list(old.get("inv", []) or [])
-        # Сезон: старт недели фиксируем на рекорде игрока на момент смены недели
         if old.get("seasonNum") == wk:
             season_start = int(old.get("seasonStart", 0) or 0)
             if season_start <= 0:
@@ -405,7 +418,6 @@ def merge_user(user, data):
 
 
 def grant_or_create(uid, kind, n):
-    """Начисление звёзд/монет/буста, даже если игрок ещё ни разу не синхронизировался."""
     with LOCK:
         p = PLAYERS.get(uid)
         if not p:
@@ -595,7 +607,6 @@ def cb_requests(c):
 
 
 def grant_to(uid, kind, n, note=""):
-    """Начисление между заходами: монеты/звёзды/скин/подарок."""
     with LOCK:
         p = PLAYERS.get(uid)
         if not p:
@@ -1016,13 +1027,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                 notify_admin(f"🪙 Подарок монет: {display_name(user)} → {PLAYERS.get(to, {}).get('name')}: {n} 🪙")
                 self._reply(200, b'{"ok": true}')
 
-            # ============================================================
-            # КРАШ: состояние раунда / ставка / забрать
-            # ============================================================
             elif self.path.startswith("/api/crash/state"):
                 user = validate_init_data(data.get("initData", ""))
                 ms = int(time.time() * 1000)
-                cur = cr_round_idx(ms)
+                cur, _start = cr_anchor(ms)
                 with LOCK:
                     for k in [k for k in CRASH_BETS if k < cur]:
                         CRASH_BETS.pop(k, None)
