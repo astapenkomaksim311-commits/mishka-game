@@ -145,13 +145,9 @@ def cr_hash(n):
 
 def cr_mult_of(idx):
     r = cr_hash((idx * 2654435761) % 4294967296)
-    if r < 0.45:
-        m = 1.01 + (r / 0.45) * 0.59
-    elif r < 0.85:
-        m = 1.60 + ((r - 0.45) / 0.40) * 1.40
-    else:
-        m = 3.00 + ((r - 0.85) / 0.15) * 2.00
+    m = 1.01 + r * (CRASH_MAXX - 1.01)
     return round(max(1.01, min(CRASH_MAXX, m)), 2)
+
 
 
 def cr_round_idx(ms):
