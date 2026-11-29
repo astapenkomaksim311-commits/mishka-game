@@ -144,7 +144,7 @@ h1{color:#9fe8ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 
 <div id="menu">
   <h1>🐻 Mishka</h1>
-  <div class="tagline">🎄 Новый год · снегопад · Санта · v22</div>
+  <div class="tagline">🎄 Новый год · снегопад · Санта · v23</div>
   <div class="rec-line" id="rec-line">🌙 Рекорд забега: 0</div>
   <div class="bal-line" id="bal-line">🐻 🌙 0 · ⭐ 0</div>
   <button class="btn btn-red" onclick="startRunner()">🏃‍♂️ Раннер</button>
@@ -154,1105 +154,287 @@ h1{color:#9fe8ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
     <button class="btn btn-teal" onclick="renderQuests()">📜 Квесты</button>
   </div>
   <div class="btn-row">
-    <button class="btn btn-gold" onclick="openLeaderboard()">🏆 Лидеры</button>
-    <button class="btn btn-stars" onclick="dailyBonus()">🎁 Бонус дня</button>
+    <button class="btn btn-gold" onclick="showLeaders()">🏆 Лидеры</button>
+    <button class="btn btn-orange" onclick="claimDailyBonus()">🎁 Бонус дня</button>
   </div>
   <div class="btn-row">
-    <button class="btn btn-pink" onclick="renderGifts()">🎁 Подарки и вывод</button>
-    <button class="btn btn-green" onclick="renderInventory()">🎒 Инвентарь</button>
+    <button class="btn btn-pink" onclick="openGifts()">🎁 Подарки и вывод</button>
+    <button class="btn btn-green" onclick="openInventory()">🎒 Инвентарь</button>
   </div>
   <div class="btn-row">
     <button class="btn btn-stars" onclick="topUpStars()">⭐ Пополнить</button>
-    <button class="btn btn-blue" onclick="renderStats()">📊 Статистика</button>
+    <button class="btn btn-blue" onclick="showStats()">📊 Статистика</button>
   </div>
-  <div class="btn-row">
-    <button class="btn btn-teal" onclick="renderAvatars()">🧑‍🎄 Аватарки</button>
-    <button class="btn btn-ink" id="admin-btn" style="display:none" onclick="renderAdmin()">🔔 Заявки</button>
-  </div>
+  <div id="ava-panel"></div>
   <button class="btn btn-blue" onclick="inviteFriend()">🤝 Пригласить друга</button>
-  <button class="btn btn-ghost" id="sound-menu" onclick="toggleSound()">🔊 Звук: вкл</button>
+  <button class="btn btn-ghost" onclick="toggleSound()" id="sound-btn">🔊 Звук: вкл</button>
 </div>
 
-<div id="crash-screen" class="modal">
-  <button class="close-modal" onclick="exitCrash()">✕</button>
+<div id="runner-hud" style="display:none">
+  <div class="rh-line rh-score">Счёт: <b id="r-score">0</b></div>
+  <div class="rh-line rh-best">Рекорд: <b id="r-best">0</b></div>
+  <div class="rh-line rh-moons">🌙 <b id="r-moons">0</b></div>
+</div>
+<canvas id="game"></canvas>
+
+<div id="crash-screen" style="display:none">
   <div id="cr-top">
-    <div id="cr-online">🟢 …</div>
-    <div id="cr-bal">🌙 <span id="cb-wallet">0</span></div>
+    <span id="cr-online">Онлайн: 0</span>
+    <span id="cr-bal">Баланс: 0</span>
   </div>
   <div id="cr-cvwrap">
     <canvas id="cr-canvas"></canvas>
     <div id="cr-mult">x1.00</div>
-    <div id="cr-win"></div>
+    <div id="cr-win" style="display:none">Выигрыш!</div>
   </div>
-  <div id="cr-chips"></div>
-  <div id="cr-timerline"><span id="cr-timer">—</span><div id="cr-timerbar"><div id="cr-timerfill" style="width:0%"></div></div></div>
-  <div id="cr-bets"><div class="cb-head"><span>Пользователь</span><span>Коэффициент</span></div><div id="cb-list"></div></div>
-  <button id="cr-action" onclick="crashAction()">Отправить ставку</button>
+  <div id="cr-chips">
+    <div class="cr-chip lo">10</div>
+    <div class="cr-chip lo">50</div>
+    <div class="cr-chip mid">100</div>
+    <div class="cr-chip mid">500</div>
+    <div class="cr-chip hi">1000</div>
+    <div class="cr-chip hi">5000</div>
+  </div>
+  <div id="cr-timerline">
+    <span>Таймер:</span>
+    <div id="cr-timerbar"><div id="cr-timerfill" style="width:0%"></div></div>
+  </div>
+  <div id="cr-bets">
+    <div class="cb-head">Ставки игроков</div>
+    <!-- Сюда JS будет вставлять ставки -->
+  </div>
+  <button id="cr-action" class="btn" onclick="cashOut()">Забрать выигрыш</button>
 </div>
 
 <div id="bet-modal">
   <div id="bet-card">
-    <div id="bet-title"><span>Новая ставка</span><button id="bet-close" onclick="closeBetModal()">✕</button></div>
-    <div id="bet-amount"><input type="number" id="bet-input" inputmode="numeric" min="10" max="5000" value="10"><span id="bet-moon">🌙</span></div>
+    <div id="bet-title">
+      <span>Ставка</span>
+      <button id="bet-close" onclick="closeBetModal()">✕</button>
+    </div>
+    <div id="bet-amount">
+      <span id="bet-moon">🌙</span>
+      <input type="text" id="bet-input" value="100" maxlength="7">
+    </div>
     <div id="bet-chips">
-      <button class="bet-chip" onclick="betSet(10)">10</button>
-      <button class="bet-chip" onclick="betAdd(100)">+ 100</button>
-      <button class="bet-chip" onclick="betAdd(500)">+ 500</button>
-      <button class="bet-chip" onclick="betAdd(2500)">+ 2 500</button>
+      <button class="bet-chip" onclick="setBet(10)">10</button>
+      <button class="bet-chip" onclick="setBet(50)">50</button>
+      <button class="bet-chip" onclick="setBet(100)">100</button>
+      <button class="bet-chip" onclick="setBet(500)">500</button>
+      <button class="bet-chip" onclick="setBet(1000)">1000</button>
     </div>
-    <div id="bet-hint">от 10 лун · максимум 5 000 лун</div>
+    <div id="bet-hint">Минимальная ставка: 10</div>
     <div id="bet-auto">
-      <div class="bet-auto-label"><div id="bet-auto-check" class="on" onclick="toggleAuto()">✓</div>Авто вывод</div>
-      <div id="auto-stepper">
-        <button class="stepper-btn" onclick="autoStep(-1)">−</button>
-        <span id="auto-x">x 1.50</span>
-        <button class="stepper-btn" onclick="autoStep(1)">+</button>
-      </div>
+      <div class="bet-auto-label">Авто-ставка</div>
+      <div id="bet-auto-check" onclick="toggleAutoBet()">✓</div>
     </div>
-    <button id="bet-submit" onclick="submitBet()">Отправить ставку</button>
+    <div id="auto-stepper">
+      <button class="stepper-btn" onclick="changeAutoX(-0.1)">−</button>
+      <span id="auto-x">x1.50</span>
+      <button class="stepper-btn" onclick="changeAutoX(0.1)">+</button>
+    </div>
+    <button id="bet-submit" onclick="placeBet()">Сделать ставку</button>
   </div>
 </div>
 
-<div id="avatars" class="modal">
-  <button class="close-modal" onclick="closeModal('avatars')">✕</button>
-  <div class="modal-header" style="color:#9fe8ff">🧑‍🎄 Аватарка</div>
-  <div class="modal-sub">Твоя аватарка видна в краше (в ленте ставок) и в Лидерах у всех игроков. Рамка переливается, выбранная — светится золотом.</div>
-  <div id="ava-panel"></div>
-  <div class="modal-sub" id="ava-cur">Выбрано: 🐻 Медведь</div>
-</div>
-
-<div id="admin" class="modal">
-  <button class="close-modal" onclick="closeModal('admin')">✕</button>
-  <div class="modal-header" style="color:#ff5a5a">🔔 Заявки игроков</div>
-  <div class="modal-sub">✓ — выполнил и убрал заявку. ❌ — отклонить: заявка исчезнет, игрок получит уведомление.</div>
-  <button class="btn btn-teal" style="max-width:200px;padding:8px;font-size:13px" onclick="fetchRequests(true)">🔄 Обновить</button>
-  <div id="admin-container" style="width:100%;display:flex;flex-direction:column;align-items:center;margin-top:10px"></div>
-</div>
-
-<div id="inventory" class="modal">
-  <button class="close-modal" onclick="closeModal('inventory')">✕</button>
-  <div class="modal-header" style="color:#4ade80">🎒 Инвентарь</div>
-  <div class="modal-sub">«Вывести» — заявка админу, подарок придёт в Telegram. «Продать» — сразу звёзды.</div>
-  <div id="inv-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
-</div>
-
-<div id="gifts-shop" class="modal">
-  <button class="close-modal" onclick="closeModal('gifts-shop')">✕</button>
-  <div class="modal-header" style="color:#ff7ad9">🎁 Подарки и вывод</div>
-  <div class="modal-sub">Купи подарок лунами → он в инвентаре. Оттуда вывести (заявка админу) или продать за звёзды.</div>
-  <div id="gifts-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
-</div>
-
-<div id="topup" class="modal">
-  <button class="close-modal" onclick="closeModal('topup')">✕</button>
-  <div class="modal-header" style="color:#f7d774">⭐ Пополнить звёзды</div>
-  <div class="modal-sub">От 10 до 200 ⭐ за раз. Счёт Telegram Stars откроется прямо здесь, в игре.</div>
-  <div id="topup-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
-</div>
-
-<div id="upgrades" class="modal">
-  <button class="close-modal" onclick="closeModal('upgrades')">✕</button>
-  <div class="modal-header" style="color:#8fb2d4">🔨 Прокачка</div>
-  <div id="upg-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
-</div>
-
-<div id="quests" class="modal">
-  <button class="close-modal" onclick="closeModal('quests')">✕</button>
-  <div class="modal-header" style="color:#2fe0c0">📜 Квесты дня</div>
-  <div class="modal-sub">Обновление каждый день в 00:00 по МСК.</div>
-  <div id="quests-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
-</div>
-
-<div id="stats" class="modal">
-  <button class="close-modal" onclick="closeModal('stats')">✕</button>
-  <div class="modal-header" style="color:#f7d774">📊 Статистика</div>
-  <div id="stats-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
-</div>
-
-<div id="leaderboard" class="modal">
-  <button class="close-modal" onclick="closeModal('leaderboard')">✕</button>
-  <div class="modal-header" style="color:#f7d774">🏆 Лидеры</div>
-  <div id="lb-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
-</div>
-
-<canvas id="game"></canvas>
-<div id="runner-hud">
-  <div class="rh-line rh-score" id="rh-score">🏆 Счёт: 0</div>
-  <div class="rh-line rh-best" id="rh-best">Рекорд: 0</div>
-  <div class="rh-line rh-moons" id="rh-moons">🌙 0</div>
-</div>
-<div id="game-over">
-  <h2 style="color:#ff5a5a">💥 Врезался!</h2>
-  <p id="final-score" style="font-weight:bold;font-size:18px"></p>
-  <button class="btn btn-red" onclick="restartRunner()">Ещё раз</button>
-  <button class="btn btn-ink" onclick="exitRunner()">В меню</button>
-</div>
-
 <div id="toast"></div>
+<div id="game-over"></div>
+
 <script>
-window.__mishkaOk=true;
-const $=id=>document.getElementById(id);
-let DPR=1;
-const tg=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:{expand(){},ready(){},showAlert:(m)=>{alert(m)},openTelegramLink:(u)=>{window.open(u,'_blank')},openInvoice:()=>{},HapticFeedback:{impactOccurred(){},notificationOccurred(){}}};
-try{tg.expand();tg.ready();
-if(tg.setBackgroundColor)tg.setBackgroundColor('#0a1220');
-if(tg.setHeaderColor)tg.setHeaderColor('#0a1220')}catch(e){}
-const BOT_USERNAME="MishkaRunGame_bot";
-const API="https://mishka-final-mishka-bot.mia0.amvera.tech";
-const ADMIN_ID="8834515141";
-let toastTimer=null;
-function toast(t,e){const el=$('toast');if(!el)return;el.innerText=t;el.className=e?'err':'';el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.display='none',e?3500:2400)}
-window.addEventListener('error',e=>{console.error(e.error||e.message)});
-window.addEventListener('unhandledrejection',e=>{console.error(e.reason)});
-function escH(s){return String(s||'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}
-function openChat(u){try{tg.openTelegramLink('https://t.me/'+String(u).replace(/^@/,''))}catch(e){}}
+// --- КОНФИГУРАЦИЯ И ИНИЦИАЛИЗАЦИЯ ---
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
 
-let audioCtx=null;
-function getAudio(){if(!audioCtx){try{audioCtx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();return audioCtx}
-function tone(f,ty,v,d,w){const c=getAudio();if(!c)return;const t=c.currentTime+(w||0);
-const o=c.createOscillator(),g=c.createGain();o.type=ty;o.frequency.value=f;
-g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.01);
-g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+.05)}
-function toneSlide(f1,f2,ty,v,d,w){const c=getAudio();if(!c)return;const t=c.currentTime+(w||0);
-const o=c.createOscillator(),g=c.createGain();o.type=ty;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);
-g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+.05)}
-function noise(v,d,w,lp){const c=getAudio();if(!c)return;const t=c.currentTime+(w||0);
-const len=Math.max(1,Math.floor(c.sampleRate*d)),buf=c.createBuffer(1,len,c.sampleRate),ch=buf.getChannelData(0);
-for(let i=0;i<len;i++)ch[i]=(Math.random()*2-1)*(1-i/len);
-const s=c.createBufferSource();s.buffer=buf;const g=c.createGain();g.gain.value=v;
-const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=lp||900;
-s.connect(f);f.connect(g);g.connect(c.destination);s.start(t)}
-function jingle(v,w){const c=getAudio();if(!c)return;const t=c.currentTime+(w||0);
-[4200,5300,6400].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();
-o.type='triangle';o.frequency.value=f*(1+Math.random()*.06);
-g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v/(i+1),t+.008);
-g.gain.exponentialRampToValueAtTime(.0001,t+.09+Math.random()*.06);
-o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.2)})}
-function bell(f,v,d,w){const c=getAudio();if(!c)return;const t=c.currentTime+(w||0);
-const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;
-const o2=c.createOscillator(),g2=c.createGain();o2.type='sine';o2.frequency.value=f*2.756;
-g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
-g2.gain.setValueAtTime(v*.3,t);g2.gain.exponentialRampToValueAtTime(.0001,t+d*.6);
-o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+.05);
-o2.connect(g2);g2.connect(c.destination);o2.start(t);o2.stop(t+d*.6+.05)}
-function sfx(k){try{if(!sound.on)return;
-if(k==='click'){jingle(.05);bell(1568,.06,.14)}
-else if(k==='jump'){toneSlide(400,700,'sine',.08,.2);jingle(.04)}
-else if(k==='moon'){bell(1046,.1,.25);jingle(.07);bell(1568,.07,.3,.06)}
-else if(k==='boom'){noise(.55,.9,900);tone(90,'sawtooth',.4,.6);tone(48,'sine',.45,1.2);toneSlide(700,26,'sine',.3,.9)}
-else if(k==='thunder'){noise(.22,.9,900);tone(48,'sine',.22,1.3)}
-else if(k==='launch'){noise(.2,.8,900);toneSlide(60,320,'sawtooth',.18,1.1);jingle(.08,.3)}
-else if(k==='tick'){bell(1320,.07,.12)}
-else if(k==='go'){[880,1108,1318].forEach((f,i)=>bell(f,.1,.25,i*.09))}
-else if(k==='cash'){[988,1318,1568,2093].forEach((f,i)=>bell(f,.12,.35,i*.07));jingle(.09,.3)}
-else if(k==='shield'){bell(587,.13,.3);bell(880,.13,.35,.08)}
-else if(k==='win'){[784,988,1174,1568].forEach((f,i)=>bell(f,.13,.4,i*.1))}
-else if(k==='gift'){[659,784,988,1318].forEach((f,i)=>bell(f,.13,.35,i*.1));jingle(.08,.45)}
-else if(k==='pop'){toneSlide(600,180,'sine',.1,.12)}
-}catch(e){}}
-function haptic(k){try{if(k==='heavy')tg.HapticFeedback.impactOccurred('heavy');else if(k==='light')tg.HapticFeedback.impactOccurred('light');else tg.HapticFeedback.notificationOccurred('success')}catch(e){}}
+let state = {
+  score: 0, best: 0, moons: 0, stars: 0,
+  sound: true, autoBet: false, autoX: 1.5,
+  gameActive: false, crashMultiplier: 1.00,
+  isCrash: false, timer: null,
+  bets: , players: 
+};
 
-let crEngine=null;
-function engineStart(){engineStop();if(!sound.on)return;const c=getAudio();if(!c)return;
-try{const o=c.createOscillator(),g=c.createGain(),f=c.createBiquadFilter();
-o.type='sawtooth';o.frequency.value=52;f.type='lowpass';f.frequency.value=230;
-g.gain.value=0;g.gain.setTargetAtTime(.05,c.currentTime,.35);
-o.connect(f);f.connect(g);g.connect(c.destination);o.start();crEngine={o,g}}catch(e){}}
-function engineStop(){if(!crEngine)return;try{if(audioCtx)crEngine.g.gain.setTargetAtTime(0,audioCtx.currentTime,.12);const o=crEngine.o;setTimeout(()=>{try{o.stop()}catch(e){}},450)}catch(e){}crEngine=null}
+// Загрузка данных (имитация)
+function loadData() {
+  const saved = localStorage.getItem('mishka_v23');
+  if (saved) {
+    const data = JSON.parse(saved);
+    state.score = data.score || 0;
+    state.best = data.best || 0;
+    state.moons = data.moons || 0;
+    state.stars = data.stars || 0;
+  }
+  updateUI();
+}
 
-const NOTE_E5=659.25,G5=783.99,C5=523.25,D5=587.33,F5=698.46,A4=440,B4=493.88,A5=880,C6=1046.5;
-const MUSIC_CFG={
-menu:{bpm:280,mel:[E5,E5,E5,0,E5,E5,E5,0,E5,G5,C5,D5,E5,0,0,0],
-      bass:[C5/2,0,G5/4,0,C5/2,0,G5/4,0,F5/2,0,C5/4,0,G5/2,0,C5/4,0]},
-runner:{bpm:150,mel:[E5,G5,C5,D5,E5,0,E5,D5,C5,A4,C5,0,G5,0,E5,0],
-      bass:[C5/2,0,0,0,A4/2,0,0,0,F5/2,0,0,0,G5/2,0,0,0]},
-crash:{bpm:170,mel:[C5,E5,G5,E5,C5,E5,G5,E5,F5,A5/2,C5,A5/2,G5,B4,D5,B4],
-      bass:[C5/2,0,G5/4,0,C5/2,0,G5/4,0,F5/2,0,C5/4,0,G5/2,0,C5/4,0]}};
-const sound={on:true},music={mode:null,timer:null,step:0};
-function musicTick(){try{const c=getAudio();if(!c||!sound.on||!music.mode)return;
-if(c.state!=='running'){c.resume();return}
-const cfg=MUSIC_CFG[music.mode];if(!cfg)return;
-const n=cfg.mel[music.step%cfg.mel.length];
-if(n)tone(n,'triangle',.055,.24);
-const b=cfg.bass[music.step%cfg.bass.length];
-if(b)tone(b,'sine',.06,.3);
-jingle(.028);
-music.step++}catch(e){}}
-function setMusic(m){if(music.mode===m)return;clearInterval(music.timer);music.timer=null;music.mode=m;music.step=0;if(m&&sound.on){getAudio();music.timer=setInterval(musicTick,60000/MUSIC_CFG[m].bpm)}}
-function musicStop(){clearInterval(music.timer);music.timer=null;music.mode=null}
-function toggleSound(){sound.on=!sound.on;
-const sm=$('sound-menu');if(sm)sm.innerText=sound.on?'🔊 Звук: вкл':'🔇 Звук: выкл';
-state.musicOn=sound.on;saveState();
-if(!sound.on){musicStop();stopSnowAudio();engineStop()}
-else{if(music.mode)setMusic(music.mode);if(isRunner)startSnowAudio()}}
-['touchstart','mousedown','keydown'].forEach(ev=>document.addEventListener(ev,()=>getAudio(),{passive:true}));
-document.addEventListener('visibilitychange',()=>{if(document.hidden){musicStop();stopSnowAudio();engineStop();if(isRunner&&!rOver)paused=true}else{if(isRunner&&!rOver){paused=false;if(sound.on){if(!music.mode)setMusic('runner');startSnowAudio()}}else if(!isRunner&&sound.on){if(!music.mode)setMusic('menu')}}});
+function saveData() {
+  localStorage.setItem('mishka_v23', JSON.stringify(state));
+}
 
-let snowAudio=null;
-function startSnowAudio(){stopSnowAudio();if(!sound.on)return;const c=getAudio();if(!c)return;
-try{const len=c.sampleRate*3,buf=c.createBuffer(1,len,c.sampleRate),ch=buf.getChannelData(0);
-for(let i=0;i<len;i++)ch[i]=(Math.random()*2-1)*.25;
-const s=c.createBufferSource();s.buffer=buf;s.loop=true;
-const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=700;
-const g=c.createGain();g.gain.value=0;g.gain.setTargetAtTime(.07,c.currentTime,.8);
-s.connect(lp);lp.connect(g);g.connect(c.destination);s.start();
-snowAudio={s,g}}catch(e){}}
-function stopSnowAudio(){if(!snowAudio)return;const c=audioCtx;
-try{snowAudio.g.gain.setTargetAtTime(0,c.currentTime,.2);const s=snowAudio.s;setTimeout(()=>{try{s.stop()}catch(e){}},700)}catch(e){}
-snowAudio=null}
+function updateUI() {
+  document.getElementById('r-score').innerText = state.score;
+  document.getElementById('r-best').innerText = state.best;
+  document.getElementById('r-moons').innerText = state.moons;
+  document.getElementById('wallet').innerText = state.moons;
+  document.getElementById('stars').innerText = state.stars;
+  document.getElementById('rec-line').innerText = `🌙 Рекорд забега: \${state.best}`;
+  document.getElementById('bal-line').innerText = `🐻 🌙 ${state.moons} · ⭐ ${state.stars}`;
+  document.getElementById('sound-btn').innerText = state.sound ? '🔊 Звук: вкл' : '🔇 Звук: выкл';
+}
 
-let state=null;
-try{state=JSON.parse(localStorage.getItem('mishkaV16'))}catch(e){}
-if(!state)state={wallet:0,stars:0,best:0,musicOn:true,lastDaily:'',dailyClaimed:'',streak:0};
-if(!Array.isArray(state.inv))state.inv=[];
-if(!Array.isArray(state.pendingMine))state.pendingMine=[];
-if(!state.quests)state.quests={date:'',prog:{},claimed:{}};
-if(!state.upgrades)state.upgrades={magnet:0,shield:0};
-if(!state.stats)state.stats={games:0,moonsEarned:0,crashWins:0,maxMult:0};
-if(!state.avatar)state.avatar='bear';
-sound.on=state.musicOn!==false;
+// --- УПРАВЛЕНИЕ ЭКРАНАМИ ---
+function openCrash() {
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('crash-screen').style.display = 'flex';
+  startCrashGame();
+}
 
-const myUid=()=>{const u=tg.initDataUnsafe&&tg.initDataUnsafe.user;return u?String(u.id):'0'};
-const myName=()=>{const u=tg.initDataUnsafe&&tg.initDataUnsafe.user;if(!u)return'игрок';return u.username?'@'+u.username:(u.first_name||'игрок')};
-function isAdmin(){return myUid()===ADMIN_ID}
-function mskDay(){return new Date(Date.now()+3*3600000).toISOString().slice(0,10)}
-function mskLeft(){const now=new Date(Date.now()+3*3600000);const ms=now.getUTCHours()*3600000+now.getUTCMinutes()*60000+now.getUTCSeconds()*1000;return 86400000-ms}
+function closeCrash() {
+  document.getElementById('crash-screen').style.display = 'none';
+  document.getElementById('menu').style.display = 'flex';
+}
 
-const AV_EMO={bear:'🐻',santa:'🎅',snow:'❄️',gift:'🎁',star:'⭐',tree:'🎄',deer:'🦌',bell:'🔔'};
-const AV_NAME={bear:'Медведь',santa:'Санта',snow:'Снежинка',gift:'Подарок',star:'Звезда',tree:'Ёлка',deer:'Олень',bell:'Колокол'};
-function avaOf(id){return AV_EMO[id]||'🐻'}
-function renderAvatars(){sfx('click');const c=$('ava-panel');c.innerHTML='';
-Object.keys(AV_EMO).forEach(id=>{
-c.innerHTML+=`<div><div class="ava-cell${id===state.avatar?' sel':' dim'}" onclick="pickAvatar('${id}')"><div class="ava-ring"></div><div class="ava-emoji">${AV_EMO[id]}</div></div><span class="ava-name">${AV_NAME[id]}</span></div>`});
-$('ava-cur').innerText='Выбрано: '+avaOf(state.avatar)+' '+AV_NAME[state.avatar];
-$('avatars').style.display='flex'}
-function pickAvatar(id){if(!AV_EMO[id])return;
-state.avatar=id;saveState();updateHUD();syncToServer();
-sfx('gift');haptic('success');
-toast(avaOf(id)+' Аватарка «'+AV_NAME[id]+'» выбрана! Видна в краше и Лидерах');
-renderAvatars()}
+function toggleSound() {
+  state.sound = !state.sound;
+  updateUI();
+  if (state.sound) showToast('Звук включен');
+  else showToast('Звук выключен');
+}
 
-let syncDirty=false;
-function saveState(){try{localStorage.setItem('mishkaV16',JSON.stringify(state))}catch(e){}syncDirty=true;updateHUD()}
-function magnetRadius(){return 120+(state.upgrades.magnet||0)*18}
-function updateHUD(){$('wallet').innerText=state.wallet;$('stars').innerText=state.stars;
-$('hud-ava').innerText=avaOf(state.avatar);
-const cw=$('cb-wallet');if(cw)cw.innerText=state.wallet;
-$('rec-line').innerText='🌙 Рекорд забега: '+Math.floor(state.best||0);
-const bl=$('bal-line');if(bl)bl.innerText=avaOf(state.avatar)+' 🌙 '+state.wallet+' · ⭐ '+state.stars;
-const ab=$('admin-btn');if(ab)ab.style.display=isAdmin()?'block':'none'}
+function showToast(msg, type='info') {
+  const t = document.getElementById('toast');
+  t.innerText = msg;
+  t.className = type === 'err' ? 'err' : '';
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 2500);
+}
 
-async function apiPost(ep,body){try{const r=await fetch(API+ep,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return await r.json()}catch(e){return null}}
-async function apiGet(ep){try{const r=await fetch(API+ep);return await r.json()}catch(e){return null}}
+// --- ИГРА КРАШ (ЛОГИКА) ---
+function startCrashGame() {
+  state.isCrash = true;
+  state.crashMultiplier = 1.00;
+  document.getElementById('cr-mult').innerText = 'x1.00';
+  document.getElementById('cr-mult').className = '';
+  document.getElementById('cr-win').style.display = 'none';
+  document.getElementById('cr-action').className = 'btn';
+  document.getElementById('cr-action').innerText = 'Забрать выигрыш';
+  document.getElementById('cr-action').onclick = cashOut;
+  
+  // Имитация сервера (каждые 100мс множитель растет)
+  state.timer = setInterval(() => {
+    if (!state.isCrash) return;
+    state.crashMultiplier += 0.01;
+    document.getElementById('cr-mult').innerText = 'x' + state.crashMultiplier.toFixed(2);
+    
+    // Шанс на краш (упрощенно: чем выше множитель, тем выше шанс)
+    if (Math.random() < (state.crashMultiplier - 1.0) * 0.05) {
+      crashNow();
+    }
+  }, 100);
+}
 
-async function syncToServer(){try{if(!tg.initData)return;
-if(isCrash)return;
-const res=await fetch(API+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,wallet:state.wallet,stars:state.stars,best:state.best,gifts:state.inv.map(x=>x.g),skins:['bear'],currentSkin:'bear',avatar:state.avatar,requests:state.pendingMine||[]})});const d=await res.json();
-if(d.ok&&d.you){['wallet','stars','best'].forEach(k=>{const sv=(d.you[k]||0);if(sv!==(state[k]||0)){state[k]=sv}});
-if(d.you.avatar&&AV_EMO[d.you.avatar]&&d.you.avatar!==state.avatar){state.avatar=d.you.avatar;updateHUD()}
-if(Array.isArray(d.grant)){let got=[];
-d.grant.forEach(g=>{if(g.type==='coins'){state.wallet+=g.n;got.push('+'+g.n+' 🌙')}
-else if(g.type==='stars'){state.stars+=g.n;got.push('+'+g.n+' ⭐')}})
-if(got.length){toast(got.join(' · '));sfx('cash')}}
-state.pendingMine=[];syncDirty=false;saveState()}}catch(e){}}
-setInterval(()=>{if(syncDirty)syncToServer()},15000);
-setInterval(()=>{if(!isCrash)syncToServer()},25000);
+function crashNow() {
+  state.isCrash = false;
+  clearInterval(state.timer);
+  const multEl = document.getElementById('cr-mult');
+  multEl.className = 'boom pulse';
+  document.getElementById('cr-win').style.display = 'block';
+  document.getElementById('cr-action').className = 'btn cool';
+  document.getElementById('cr-action').innerText = 'Новый раунд';
+  document.getElementById('cr-action').onclick = startCrashGame;
+  
+  // Расчет выигрышей
+  const finalMult = state.crashMultiplier.toFixed(2);
+  showToast(`Краш на x\${finalMult}!`);
+  
+  // Тут должна быть логика выплаты игрокам
+  state.bets.forEach(b => {
+    if (b.cashed) return; // Если забрал раньше
+    const win = b.amount * state.crashMultiplier;
+    state.moons += win;
+    showToast(`Выигрыш: \${win.toFixed(0)} 🌙`);
+  });
+  state.bets = ; // Сброс ставок
+  updateUI();
+}
 
-function closeModal(id){$(id).style.display='none';sfx('click')}
+function cashOut() {
+  if (!state.isCrash) return;
+  state.isCrash = false;
+  clearInterval(state.timer);
+  const win = state.crashMultiplier * 100; // Пример ставки 100
+  state.moons += win;
+  showToast(`Забрано: \${win.toFixed(0)} 🌙`);
+  updateUI();
+  crashNow(); // Заканчиваем раунд сразу после кэшаута
+}
 
-function topUpStars(){sfx('click');
-const c=$('topup-container');c.innerHTML='';
-[10,25,50,100,200].forEach(n=>{
-c.innerHTML+=`<div class="card"><div style="font-size:26px">⭐</div>
-<div class="card-info">Пополнить на ${n} ⭐</div>
-<button class="card-btn" style="background:linear-gradient(135deg,#ffc93a,#e8770f);color:#3a2a00" onclick="doTopup(${n})">Купить</button></div>`});
-$('topup').style.display='flex'}
-async function doTopup(n){
-if(n<10||n>200){tg.showAlert('Можно от 10 до 200 ⭐ за раз');haptic('heavy');return}
-toast('Открываю счёт оплаты…');
-const r=await apiPost('/api/topup',{initData:tg.initData||'',stars:n});
-if(r&&r.ok&&r.invoice){try{tg.openInvoice(r.invoice);return}catch(e){}}
-tg.showAlert('Сервер оплаты недоступен. Попробуй позже.');haptic('heavy')}
+// --- МОДАЛЬНОЕ ОКНО СТАВКИ ---
+function openBetModal() {
+  document.getElementById('bet-modal').style.display = 'flex';
+}
 
-const questsData=[
-{id:'moons',emoji:'🌙',name:'Собери 60 лун за день',goal:60,rStars:3},
-{id:'runs',emoji:'🏃',name:'Сделай 8 забегов',goal:8,rStars:2}];
-function ensureQuestDay(){const d=mskDay();if(state.quests.date!==d)state.quests={date:d,prog:{},claimed:{}}}
-function qAdd(id,n){ensureQuestDay();if(!questsData.find(q=>q.id===id))return;state.quests.prog[id]=(state.quests.prog[id]||0)+n;saveState()}
-function renderQuests(){sfx('click');ensureQuestDay();const c=$('quests-container');c.innerHTML='';
-const left=mskLeft(),h=Math.floor(left/3600000),m=Math.floor(left%3600000/60000);
-c.innerHTML+=`<div style="color:#668;font-size:11px;margin-bottom:6px;text-align:center">Смена через ${h}ч ${m}м (00:00 МСК)</div>`;
-questsData.forEach(q=>{const p=Math.min(state.quests.prog[q.id]||0,q.goal);
-const done=p>=q.goal,claimed=state.quests.claimed[q.id],pct=Math.floor(p/q.goal*100);
-c.innerHTML+=`<div class="card${done&&!claimed?' me':''}"><div style="font-size:22px">${q.emoji}</div>
-<div class="card-info">${q.name}<br>
-<div class="prog-bar"><div class="prog-fill" style="width:${pct}%"></div></div>
-<span style="font-size:11px;color:#8aa">${p}/${q.goal} · награда ⭐ ${q.rStars}</span></div>
-<button class="card-btn" style="background:${claimed?'#2a3a52':(done?'linear-gradient(135deg,#4ade80,#169a4f)':'#3a4a66')}" ${claimed||!done?'disabled':''} onclick="claimQuest('${q.id}')">${claimed?'✓':(done?'Забрать':'В процессе')}</button></div>`});
-$('quests').style.display='flex'}
-function claimQuest(id){sfx('click');ensureQuestDay();
-const q=questsData.find(x=>x.id===id);if(!q)return;
-if(state.quests.claimed[id]){toast('Уже забрано',true);return}
-if((state.quests.prog[id]||0)<q.goal){toast('Квест ещё не выполнен',true);haptic('heavy');return}
-state.quests.claimed[id]=true;state.stars+=q.rStars;
-saveState();syncToServer();toast('📜 Квест выполнен! +'+q.rStars+' ⭐');sfx('cash');haptic('success');renderQuests()}
+function closeBetModal() {
+  document.getElementById('bet-modal').style.display = 'none';
+}
 
-const giftsData=[
-{id:'tg15',emoji:'🧸',name:'Мишка',stars:15,coins:3000},
-{id:'tg25',emoji:'🎁',name:'Подарочек',stars:25,coins:5000}];
-function renderGifts(){sfx('click');const c=$('gifts-container');c.innerHTML='';
-giftsData.forEach(g=>{
-c.innerHTML+=`<div class="card"><div style="font-size:30px">${g.emoji}</div>
-<div class="card-info">${g.name} (${g.stars} ⭐)<br>
-<span style="font-size:11px;color:#8aa">продажа: ${g.stars} ⭐ · вывод: заявка админу</span><br>
-<span style="color:#f7d774;font-size:12px">🌙 ${g.coins}</span></div>
-<button class="card-btn" style="background:linear-gradient(135deg,#ff5a5a,#c22f2f)" onclick="buyGift('${g.id}')">Купить</button></div>`});
-$('gifts-shop').style.display='flex'}
-async function buyGift(id){sfx('click');const g=giftsData.find(x=>x.id===id);if(!g)return;
-if(state.wallet<g.coins){tg.showAlert(`Не хватает лун! Нужно 🌙 ${g.coins}, у тебя 🌙 ${state.wallet}.`);haptic('heavy');return}
-state.wallet-=g.coins;saveState();
-const r=await apiPost('/api/buygift',{initData:tg.initData||'',gift:id});
-if(r&&r.ok&&r.wallet!=null){state.wallet=r.wallet;
-state.inv.push({g:id,ts:Date.now()});
-saveState();syncToServer();
-toast(`${g.emoji} ${g.name} куплен! Списано ровно 🌙 ${g.coins}. Смотри инвентарь`);sfx('gift');haptic('success')}
-else{state.inv.push({g:id,ts:Date.now()});saveState();syncToServer();
-toast(`${g.emoji} ${g.name} куплен (офлайн-режим)`);sfx('gift');haptic('success')}}
-function renderInventory(){sfx('click');const c=$('inv-container');c.innerHTML='';
-if(!state.inv.length)c.innerHTML='<div style="color:#668;font-size:13px;text-align:center;margin-top:10px">Пока пусто. Купи подарок в «Подарках» 🎁</div>';
-state.inv.forEach((it,i)=>{const g=giftsData.find(x=>x.id===it.g);if(!g)return;
-c.innerHTML+=`<div class="card"><div style="font-size:28px">${g.emoji}</div>
-<div class="card-info">${g.name}<br><span style="font-size:11px;color:#8aa">продать ${g.stars} ⭐ · вывести (админ пришлёт в Telegram)</span></div>
-<div style="display:flex;gap:4px;flex-shrink:0">
-<button class="card-btn" style="background:linear-gradient(135deg,#ffc93a,#e8770f);color:#3a2a00" onclick="withdrawGift(${i})">Вывести</button>
-<button class="card-btn" style="background:linear-gradient(135deg,#5a7a9c,#2c3e50)" onclick="sellGift(${i})">Продать</button></div></div>`});
-$('inventory').style.display='flex'}
-function withdrawGift(i){const it=state.inv[i];if(!it)return;
-state.inv.splice(i,1);state.pendingMine.push({type:'gift',id:it.g,ts:Date.now()});
-saveState();syncToServer();toast('💸 Заявка на вывод отправлена! Админ увидит её в боте и пришлёт подарок в чат.');sfx('cash');renderInventory()}
-function sellGift(i){const it=state.inv[i];if(!it)return;const g=giftsData.find(x=>x.id===it.g);if(!g)return;
-state.inv.splice(i,1);state.stars+=g.stars;
-saveState();syncToServer();toast(`💰 Продано за ${g.stars} ⭐!`);sfx('cash');renderInventory()}
+function setBet(val) {
+  document.getElementById('bet-input').value = val;
+}
 
-async function fetchRequests(manual){if(!isAdmin())return;
-const r=await apiGet('/api/requests?admin='+ADMIN_ID);
-const c=$('admin-container');c.innerHTML='';
-if(!r||!r.ok){c.innerHTML='<div style="color:#ff5a5a;font-size:13px">Сервер недоступен</div>';if(manual)toast('Сервер недоступен',true);return}
-if(!r.list||!r.list.length){c.innerHTML='<div style="color:#668;font-size:13px">Заявок нет 🎉</div>';return}
-const seen=new Set();
-r.list.forEach(q=>{
-const key=q.id||`${q.uid}_${q.n||q.gift}`;
-if(seen.has(key))return;seen.add(key);
-const who=escH(q.name||'игрок');
-const un=escH(q.username||'');
-const what=q.type==='stars'?('💸 '+escH(String(q.n||''))+' ⭐'):('🎁 '+escH(q.gift||q.label||'подарок'));
-c.innerHTML+=`<div class="card"><div class="card-info">${who}${un?` <span style="color:#8ab4f8">${un}</span>`:''}<br>
-<span style="font-size:11px;color:#8aa">${what} · ID ${escH(String(q.uid||''))}</span></div>
-${q.username?`<button class="card-btn" style="background:linear-gradient(135deg,#3ba7ff,#1f5fd4)" onclick="openChat('${un}')">💬</button>`:''}
-<button class="card-btn" style="background:linear-gradient(135deg,#4ade80,#169a4f)" onclick="doneReq('${q.id}')">✓</button>
-<button class="card-btn" style="background:linear-gradient(135deg,#ff5a5a,#c22f2f)" onclick="cancelReq('${q.id}')">❌</button></div>`})}
-async function doneReq(id){await apiPost('/api/requests/done',{id:id});sfx('cash');toast('✓ Отмечено выполненным');fetchRequests(true)}
-async function cancelReq(id){sfx('pop');
-const r=await apiPost('/api/requests/cancel',{id:id});
-if(r&&r.ok){toast('❌ Заявка отклонена — игрок уведомлён');fetchRequests(true)}
-else toast('Заявка уже исчезла',true)}
-function renderAdmin(){sfx('click');fetchRequests(true);$('admin').style.display='flex'}
+function toggleAutoBet() {
+  const btn = document.getElementById('bet-auto-check');
+  state.autoBet = !state.autoBet;
+  btn.classList.toggle('on', state.autoBet);
+  btn.innerText = state.autoBet ? '✓' : '';
+}
 
-async function openLeaderboard(){sfx('click');$('leaderboard').style.display='flex';
-const c=$('lb-container');c.innerHTML='<div style="color:#668;font-size:13px">Загружаю…</div>';
-const r=await apiGet('/api/leaderboard');
-if(!r||!r.ok||!r.top){c.innerHTML='<div style="color:#ff5a5a;font-size:13px">Сервер недоступен</div>';return}
-const onlineNames=(r.top||[]).filter(p=>p.online).map(p=>p.name).slice(0,10);
-c.innerHTML=`<div style="text-align:center;margin-bottom:8px"><span style="color:#4ade80;font-weight:bold">🟢 Онлайн: ${r.online!=null?r.online:'—'}</span> · <span style="color:#8ab4f8;font-weight:bold">👥 Всего: ${r.total!=null?r.total:r.top.length}</span></div>`;
-if(onlineNames.length)c.innerHTML+=`<div style="color:#4ade80;font-size:12px;text-align:center;margin-bottom:8px">Сейчас в сети: ${onlineNames.map(escH).join(', ')}</div>`;
-r.top.forEach((p,i)=>{
-const medal=i===0?'🥇':(i===1?'🥈':(i===2?'🥉':''));
-const me=String(p.id)===myUid(),online=!!p.online;
-c.innerHTML+=`<div class="card${me?' me':''}" style="flex-direction:column;align-items:center;gap:4px">
-<div style="display:flex;align-items:center;gap:8px">${medal?`<span style="font-size:20px">${medal}</span>`:`<span style="font-size:16px;color:#8aa">${i+1}</span>`}
-<span style="font-size:18px">${avaOf(p.avatar)}</span>
-<span style="font-size:15px">${online?'🟢 ':''}${escH(p.name)}${me?' <span style="color:#f7d774">(ты)</span>':''}</span></div>
-<div style="color:#f7d774;font-weight:bold;font-size:13px">Рекорд: ${p.best||0} · 🌙 ${p.wallet||0}</div></div>`})}
+function changeAutoX(delta) {
+  state.autoX += delta;
+  if (state.autoX < 1.1) state.autoX = 1.1;
+  document.getElementById('auto-x').innerText = 'x' + state.autoX.toFixed(2);
+}
 
-const UPGRADES=[
-{id:'magnet',emoji:'🧲',name:'Магнит лун',desc:'+18 к радиусу притяжения лун',max:5,base:500},
-{id:'shield',emoji:'🛡',name:'Щит',desc:'+8% шанс стартового щита',max:4,base:1200}];
-function upgCost(u){const lv=state.upgrades[u.id]||0;return Math.round(u.base*Math.pow(2.2,lv))}
-function renderUpgrades(){sfx('click');const c=$('upg-container');c.innerHTML='';
-UPGRADES.forEach(u=>{const lv=state.upgrades[u.id]||0,maxed=lv>=u.max,cost=upgCost(u);
-c.innerHTML+=`<div class="card"><div style="font-size:24px">${u.emoji}</div>
-<div class="card-info">${u.name} · ур. ${lv}/${u.max}<br><span style="font-size:11px;color:#8aa">${u.desc}</span><br>
-<span style="color:#f7d774;font-size:12px">🌙 ${cost}</span></div>
-<button class="card-btn" style="background:${maxed?'#2a3a52':'linear-gradient(135deg,#5a7a9c,#2c3e50)'}" ${maxed?'disabled':''} onclick="buyUpgrade('${u.id}')">${maxed?'MAX':'Улучшить'}</button></div>`});
-$('upgrades').style.display='flex'}
-function buyUpgrade(id){sfx('click');const u=UPGRADES.find(x=>x.id===id);if(!u)return;
-const lv=state.upgrades[id]||0;
-if(lv>=u.max){toast('Максимальный уровень',true);return}
-const cost=upgCost(u);
-if(state.wallet<cost){tg.showAlert(`Не хватает лун! Нужно 🌙 ${cost}, у тебя 🌙 ${state.wallet}.`);haptic('heavy');return}
-state.wallet-=cost;state.upgrades[id]=lv+1;
-saveState();syncToServer();toast(`${u.emoji} ${u.name} → ур. ${lv+1}!`);sfx('cash');haptic('success');renderUpgrades()}
+function placeBet() {
+  const input = document.getElementById('bet-input');
+  const amount = parseInt(input.value);
+  if (amount < 10 || amount > state.moons) {
+    showToast('Неверная сумма!', 'err');
+    return;
+  }
+  
+  state.moons -= amount;
+  state.bets.push({ amount, cashed: false });
+  updateUI();
+  closeBetModal();
+  showToast(`Ставка \${amount} принята!`);
+  
+  if (state.autoBet) {
+    // Авто-кэш при достижении autoX
+    setTimeout(() => {
+      if (state.isCrash && state.crashMultiplier >= state.autoX) {
+        cashOut();
+      }
+    }, 2000);
+  }
+}
 
-function dailyBonus(){sfx('click');
-const d=mskDay();
-if(state.lastDaily!==d){state.lastDaily=d;state.streak=(state.streak||0)+1}
-if(state.dailyClaimed===d){toast('🎁 Бонус уже получен, приходи завтра!',true);return}
-const streak=Math.min(state.streak||1,7);
-const moons=2*streak;
-state.wallet+=moons;state.dailyClaimed=d;
-if(streak===7){state.stars+=2;toast(`🎁 Бонус: +${moons} 🌙 и +2 ⭐! Серия 7 дней — максимум!`)}
-else toast(`🎁 Бонус дня: +${moons} 🌙 · серия ${streak}/7 дней`);
-sfx('cash');haptic('success');saveState();syncToServer()}
+// --- ЗАГЛУШКИ ДЛЯ ДРУГИХ КНОПОК (МЕНЮ) ---
+function startRunner() { showToast('Режим раннера в разработке (v23)'); }
+function renderUpgrades() { showToast('Прокачка в разработке'); }
+function renderQuests() { showToast('Квесты в разработке'); }
+function showLeaders() { showToast('Таблица лидеров: Онлайн 0 / Всего 25'); }
+function claimDailyBonus() { state.moons += 50; updateUI(); showToast('Бонус дня получен!'); }
+function openGifts() { showToast('Подарки и вывод в разработке'); }
+function openInventory() { showToast('Инвентарь в разработке'); }
+function topUpStars() { showToast('Пополнение звезд (реал-деньги) в разработке'); }
+function showStats() { showToast('Статистика: Победы 0, Поражения 0'); }
+function openAvarars() { showToast('Выбор аватара в разработке'); }
+function inviteFriend() { tg.sendData('invite_friend'); }
 
-function renderStats(){sfx('click');const c=$('stats-container');const s=state.stats;
-const rows=[['Забегов сыграно',s.games],['Лун собрано','🌙 '+s.moonsEarned],
-['Рекорд забега',Math.floor(state.best||0)],['Побед в краше',s.crashWins||0],
-['Лучший множитель','x'+(s.maxMult||0).toFixed(2)]];
-c.innerHTML=rows.map(r=>`<div class="stat-row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
-$('stats').style.display='flex'}
-
-function inviteFriend(){sfx('click');
-const link='https://t.me/'+BOT_USERNAME+'?start='+myUid();
-const txt='Заходи в Мишку 🐻 — зимний раннер и краш-ракета!';
-try{tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(txt))}
-catch(e){toast('Ссылка: '+link)}}
-
-// =========================================================
-// КРАШ v22 — зимний, сервер решает всё, клиент показывает.
-// ФИКС ДВОЙНОГО ВЗРЫВА: если открыть краш в момент, когда раунд
-// уже взорвался (иксы 1.01–1.10 — полёты по 2 секунды), первый
-// опрос показывает взрыв МОЛЧА (silent=true) — звук один.
-// МОМЕНТАЛЬНОЕ ПОДКЛЮЧЕНИЕ: первый опрос сразу при входе,
-// дальше каждые 500 мс.
-// Аватарки игроков в ленте ставок — анимированное кольцо.
-// =========================================================
-const ccv=$('cr-canvas'),cctx=ccv.getContext('2d');
-let cW=340,cH=300;
-const CR_GROWTH=0.06;
-const BET_MIN=10,BET_MAX=5000;
-let isCrash=false,crS=null;
-let crPhase='bet',crIdx=-1,crMult=1,crRate=CR_GROWTH;
-let crBet=0,crPlaced=false,crCashed=false,crFrozen=0;
-let crAutoOn=true,crAutoX=1.5,crBetAuto=null,crAutoPending=false;
-let crSnow=[],crShake=0,crFlash=0;
-let crShards=[],crTrail=[],crSparks=[],crSmoke=[],crFloat=null;
-let crSyncLocal=0,crPollBusy=false,crJustOpened=false,crSawFly=false;
-let crBoomAnim=0,crBoomT=0,crBoomX=0,crBoomedIdx=-1;
-let crBoomPX=0,crBoomPY=0;
-let crIgnite=0,crLastSec=-1;
-let crRows=[],crLastFeedT=0;
-let crRocketX=0,crRocketY=0;
-
-function resizeCrash(){cW=ccv.clientWidth||340;cH=ccv.clientHeight||300;
-ccv.width=cW*DPR;ccv.height=cH*DPR;cctx.setTransform(DPR,0,0,DPR,0,0);
-crSnow=[];for(let i=0;i<60;i++)crSnow.push({x:Math.random()*cW,y:Math.random()*cH,r:.6+Math.random()*1.6,sp:.5+Math.random()*1.1,dr:(Math.random()-.5)*.5})}
-
-function openCrash(){sfx('click');
-$('menu').style.display='none';$('crash-screen').style.display='flex';
-isCrash=true;crS=null;crIdx=-1;crPhase='bet';crMult=1;crRate=CR_GROWTH;crPlaced=false;crCashed=false;crFrozen=0;
-crBetAuto=null;crAutoPending=false;crJustOpened=true;crSawFly=false;
-crSnow=[];crShards=[];crTrail=[];crSparks=[];crSmoke=[];crShake=0;crFlash=0;
-crBoomAnim=0;crBoomT=0;crBoomedIdx=-1;crIgnite=0;crFloat=null;crRows=[];
-resizeCrash();
-$('bet-auto-check').className=crAutoOn?'on':'';
-$('bet-auto-check').innerText=crAutoOn?'✓':'';
-$('auto-x').innerText='x '+crAutoX.toFixed(2);
-setMusic('crash');updateHUD();crashPoll()}
-function exitCrash(){isCrash=false;engineStop();
-$('crash-screen').style.display='none';$('menu').style.display='flex';
-setMusic('menu');updateHUD();syncToServer()}
-
-function triggerBoom(x,roundIdx,silent){if(crBoomAnim)return;
-crBoomAnim=1;crBoomT=0;crBoomX=Number(x||0);
-crBoomedIdx=(roundIdx!=null)?roundIdx:crIdx;
-crBoomPX=crRocketX;crBoomPY=crRocketY;
-crShake=16;crFlash=.75;engineStop();
-if(!silent){sfx('boom');haptic('heavy')}
-crShards=[];for(let i=0;i<34;i++){const a=Math.random()*6.28,sp=2+Math.random()*6.5;
-crShards.push({x:crBoomPX,y:crBoomPY,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2.5,l:44+Math.random()*36,c:i%3===0?'#fff6cf':(i%3===1?'#cfe8ff':'#9fd9ff')})}
-crSmoke=[];for(let i=0;i<10;i++){crSmoke.push({x:crBoomPX+(Math.random()-.5)*20,y:crBoomPY+(Math.random()-.5)*20,r:8+Math.random()*10,l:50+Math.random()*40})}
-crTrail=[];
-if(!silent&&crPlaced&&!crCashed){toast('💥 Ракета взорвалась на x'+crBoomX.toFixed(2)+' — ставка сгорела',true)}}
-
-async function crashPoll(){if(crPollBusy||!isCrash)return;crPollBusy=true;
-try{const r=await apiPost('/api/crash/state',{initData:tg.initData||''});
-if(r&&r.ok){
-if(r.idx!==crIdx){crIdx=r.idx;crTrail=[];crIgnite=0;crFloat=null;crLastSec=-1;crSawFly=false}
-const prev=crPhase;
-crPhase=r.phase==='fly'?'fly':'bet';
-if(r.rate!=null)crRate=Number(r.rate)||CR_GROWTH;
-if(crPhase==='fly'&&prev!=='fly')crSawFly=true;
-if(crJustOpened){crJustOpened=false;
-if(crPhase==='bet'&&r.boomX!=null&&!crBoomAnim)triggerBoom(r.boomX,r.idx-1,true)}
-else if(prev==='fly'&&crPhase==='bet'&&!crBoomAnim&&crBoomedIdx!==r.idx-1)triggerBoom(r.boomX!=null?r.boomX:0,r.idx-1);
-crMult=r.mult;
-crPlaced=!!r.me;
-if(r.me&&r.me.cash){crCashed=true;crFrozen=r.me.mult}
-else if(!r.me){crCashed=false;crFrozen=0}
-if(r.me&&r.me.auto!=null)crBetAuto=r.me.auto;
-crS=r;crSyncLocal=Date.now();
-if(r.wallet!=null){state.wallet=r.wallet;saveState()}
-const oc=$('cr-online');if(oc)oc.innerText='🟢 Онлайн: '+(r.online||0)+' 👥';
-renderChips(r.hist||[]);
-crRows=(r.bets||[]).map(b=>({name:b.name,uid:b.uid,amt:b.amt,cash:b.cash,mlt:b.mult,ava:b.avatar||'bear',mine:b.uid===myUid()}));
-if(crPhase==='fly'&&prev!=='fly'){
-if(r.t<400){sfx('launch');haptic('light');crIgnite=1}
-crSawFly=true;engineStart();crLastSec=-1;
-if($('bet-modal').style.display==='flex')closeBetModal()}
-if(crPhase==='bet'&&prev==='fly')engineStop();
-if(crPhase==='bet'&&prev!=='bet'&&!crBoomAnim&&!crJustOpened)sfx('go');
-}}catch(e){}
-crPollBusy=false}
-
-function renderChips(arr){const c=$('cr-chips');if(!c)return;
-c.innerHTML=arr.map((m,i)=>{const cls=m<2?'lo':(m<3.5?'mid':'hi');
-return`<span class="cr-chip ${cls}${i===0?' hot':''}">x${Number(m).toFixed(2)}</span>`}).join('')}
-
-function renderFeedLive(){
-if(Date.now()-crLastFeedT<120)return;crLastFeedT=Date.now();
-const l=$('cb-list');if(!l)return;
-const my=myUid();
-const mNow=crPhase==='fly'?crMult:1;
-let html='';
-(crRows||[]).forEach(x=>{
-let mult;
-if(x.cash)mult='x'+Number(x.mlt).toFixed(2)+' ✓';
-else if(crPhase==='bet')mult='—';
-else mult='x'+mNow.toFixed(2);
-let pot;
-if(crPhase==='bet')pot='🌙 '+x.amt;
-else pot='🌙 '+x.amt+' → <span class="pot">'+Math.floor(x.amt*(x.cash?x.mlt:mNow))+' 🌙</span>';
-html+=`<div class="cb-row${x.mine?' mine':''}">
-<div class="cb-ava${x.cash?' cash':''}"><div class="cb-ring"></div><div class="cb-emo">${avaOf(x.ava)}</div></div>
-<div class="cb-info"><div class="cb-name">${escH(x.name)}${x.mine?' (ты)':''}</div><div class="cb-amt">${pot}</div></div>
-<div class="cb-mult${x.cash?' ok':''}">${mult}</div></div>`});
-l.innerHTML=html||'<div style="color:#5a7a96;font-size:12px;text-align:center;padding:8px">Ставок пока нет — будь первым! 🚀</div>'}
-
-const betInput=$('bet-input');
-betInput.addEventListener('change',()=>{
-let v=parseInt(betInput.value,10);if(isNaN(v))v=BET_MIN;
-v=Math.max(BET_MIN,Math.min(BET_MAX,v));betInput.value=v});
-function betSet(n){betInput.value=n;sfx('click')}
-function betAdd(n){let v=parseInt(betInput.value,10)||0;v=Math.min(BET_MAX,v+n);betInput.value=v;sfx('click')}
-function openBetModal(){if(crPhase!=='bet'){toast('Ракета уже в полёте — жди следующего окна',true);return}
-if(crPlaced){toast('Ставка на этот раунд уже принята',true);return}
-betInput.value=Math.max(BET_MIN,Math.min(BET_MAX,parseInt(betInput.value,10)||BET_MIN));
-$('bet-auto-check').className=crAutoOn?'on':'';
-$('bet-auto-check').innerText=crAutoOn?'✓':'';
-$('auto-x').innerText='x '+crAutoX.toFixed(2);
-$('bet-modal').style.display='flex';sfx('click')}
-function closeBetModal(){$('bet-modal').style.display='none';sfx('click')}
-function toggleAuto(){crAutoOn=!crAutoOn;const c=$('bet-auto-check');
-c.className=crAutoOn?'on':'';c.innerText=crAutoOn?'✓':'';sfx('click')}
-function autoStep(d){crAutoX=Math.round((crAutoX+d*.1)*10)/10;
-if(crAutoX<1.10)crAutoX=1.10;if(crAutoX>4.00)crAutoX=4.00;
-$('auto-x').innerText='x '+crAutoX.toFixed(2);sfx('click')}
-async function submitBet(){sfx('click');
-if(crPhase!=='bet'){toast('Окно ставок закрыто',true);return}
-if(crPlaced){toast('Ставка уже принята',true);return}
-let amt=parseInt(betInput.value,10);
-if(isNaN(amt)){toast('Впиши сумму ставки (10–5000 🌙)',true);haptic('heavy');return}
-if(amt<BET_MIN||amt>BET_MAX){toast(`Ставка от ${BET_MIN} до ${BET_MAX} лун`,true);haptic('heavy');return}
-toast('Отправляю ставку…');
-const r=await apiPost('/api/crash/bet',{initData:tg.initData||'',amount:amt,auto:crAutoOn?crAutoX:null});
-if(r&&r.ok){state.wallet=r.wallet;saveState();
-crPlaced=true;crBet=amt;crCashed=false;crBetAuto=crAutoOn?crAutoX:null;crAutoPending=false;closeBetModal();
-toast(`🌙 Ставка ${amt} принята${crAutoOn?' · авто x'+crAutoX.toFixed(2):''}`);
-renderFeedLive()}
-else{const er=r&&r.error;
-toast(er==='closed'?'Окно ставок закрыто':(er==='already'?'Ставка уже принята':(er==='wallet'?'Не хватает лун (сервер)':'Сервер недоступен')),true);haptic('heavy')}}
-function crashAction(){sfx('click');
-if(crPhase==='bet')openBetModal();
-else if(crPhase==='fly'&&crPlaced&&!crCashed)doCashout(false)}
-async function doCashout(isAuto){if(!crPlaced||crCashed||crPhase!=='fly'||crAutoPending)return;
-crAutoPending=true;
-const payload={initData:tg.initData||'',idx:crIdx};
-if(isAuto&&crBetAuto!=null)payload.auto=crBetAuto;
-const r=await apiPost('/api/crash/cashout',payload);
-crAutoPending=false;
-if(r&&r.ok){state.wallet=r.wallet;saveState();
-state.stats.crashWins=(state.stats.crashWins||0)+1;
-state.stats.maxMult=Math.max(state.stats.maxMult||0,r.mult);
-crCashed=true;crFrozen=r.mult;
-crSparks=[];for(let i=0;i<22;i++){const a=Math.random()*6.28,sp=1.5+Math.random()*4;
-crSparks.push({x:crRocketX,y:crRocketY,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-1.5,l:30+Math.random()*22,c:i%2?'#f7d774':'#cfe8ff'})}
-crFloat={txt:'+'+r.win+' 🌙',x:crRocketX,y:crRocketY-46,l:60};
-toast(`✅ Забрал x${r.mult.toFixed(2)} → +${r.win} 🌙`);sfx('cash');haptic('success');updateHUD()}
-else{const er=r&&r.error;
-if(er==='nobet'||er==='closed'){
-crCashed=true;crFrozen=Math.round(crMult*100)/100;
-const cw=$('cb-wallet');if(cw)cw.innerText=state.wallet}
-else toast('Не успел — раунд закончился',true)}}
-
-function crashTick(){if(!isCrash)return;
-const now=Date.now();
-if(!crPollBusy&&now-crSyncLocal>500)crashPoll();
-if(!crS){$('cr-timer').innerText='Подключаюсь…';return}
-const el=now-crSyncLocal;
-const btn=$('cr-action'),tf=$('cr-timerfill'),mEl=$('cr-mult'),wEl=$('cr-win');
-if(crPhase==='bet'){
-crMult=1;
-const left=Math.max(0,crS.left-el);
-if(left<=0&&!crPollBusy)crashPoll();
-$('cr-timer').innerText='⏱ До взлёта осталось '+Math.ceil(left/1000)+' с';
-if(tf)tf.style.width=(left/10000*100)+'%';
-if(crPlaced){btn.className='cool';btn.innerText='🌙 Ставка '+crBet+' принята'}
-else{btn.className='';btn.innerText='Сделать ставку 🌙'}
-const sec=Math.ceil(left/1000);
-if(sec!==crLastSec&&sec<=5&&sec>0){crLastSec=sec;sfx('tick')}
-if(crBoomAnim>0){
-mEl.className='boom';
-mEl.textContent='💥 x'+crBoomX.toFixed(2);
-wEl.textContent=''}
-else{
-mEl.className=sec<=3?'pulse':'';
-mEl.textContent='x1.00';mEl.style.color='#9fd9ff';
-wEl.textContent=''}}
-else if(crPhase==='fly'){
-const cap=(crS.crashAt!=null)?Number(crS.crashAt):999;
-crMult=Math.max(1.01,crS.mult*Math.exp(crRate*el/1000));
-if(crMult>=cap-0.003){
-crMult=cap;
-crPhase='bet';
-crLastSec=-1;
-triggerBoom(cap,crIdx,!crSawFly);
-}else{
-if(crPlaced&&!crCashed&&crBetAuto!=null&&crMult>=crBetAuto)doCashout(true);
-if(tf)tf.style.width='0%';
-$('cr-timer').innerText='🚀 Полёт · забирай до взрыва!';
-if(crPlaced&&!crCashed){btn.className='cash';btn.innerText='Забрать x'+crMult.toFixed(2)+' 🌙'}
-else if(crCashed){btn.className='cool';btn.innerText='✅ Забрано x'+crFrozen.toFixed(2)}
-else{btn.className='cool';btn.innerText='Ракета летит…'}
-mEl.className='';mEl.textContent='x'+crMult.toFixed(2);mEl.style.color='#eaf6ff';
-wEl.textContent=crPlaced?(crCashed?('Забрано: x'+crFrozen.toFixed(2)+' → +'+Math.floor(crBet*crFrozen)+' 🌙'):('Можно забрать: '+Math.floor(crBet*crMult)+' 🌙')):'';
-if(crTrail.length>36)crTrail.shift();
-crTrail.push({x:crRocketX-30,y:crRocketY+16,l:36})}}
-crShake*=.9;crFlash=Math.max(0,crFlash-.022);crIgnite=Math.max(0,crIgnite-.03);
-crShards.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.vy+=.15;s.l--});
-crShards=crShards.filter(s=>s.l>0);
-crSparks.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.vy+=.06;s.l--});
-crSparks=crSparks.filter(s=>s.l>0);
-crSmoke.forEach(s=>{s.r+=.5;s.l--});
-crSmoke=crSmoke.filter(s=>s.l>0);
-crTrail.forEach(p=>{p.l--;p.x-=1.1;p.y+=.5});
-crTrail=crTrail.filter(p=>p.l>0);
-if(crFloat){crFloat.y-=.7;crFloat.l--;if(crFloat.l<=0)crFloat=null}
-if(crBoomAnim>0){crBoomT++;if(crBoomT>110)crBoomAnim=0}
-renderFeedLive()}
-
-function updateCrashFx(){crSnow.forEach(s=>{s.y+=s.sp;s.x+=s.dr;
-if(s.y>cH){s.y=-4;s.x=Math.random()*cW}})}
-
-function drawRocket(c,x,y,tilt,scale){
-c.save();c.translate(x,y);c.rotate(tilt);c.scale(scale,scale);
-const fl=1+Math.random()*.4;
-const fg2=c.createLinearGradient(-26,0,-52*fl,0);
-fg2.addColorStop(0,'rgba(255,240,160,.95)');
-fg2.addColorStop(.5,'rgba(255,140,40,.75)');
-fg2.addColorStop(1,'rgba(255,60,20,0)');
-c.fillStyle=fg2;
-c.beginPath();c.moveTo(-24,-4);c.quadraticCurveTo(-40,0,-52*fl,0);c.quadraticCurveTo(-40,4,-24,6);c.closePath();c.fill();
-c.fillStyle='rgba(255,255,230,.9)';
-c.beginPath();c.ellipse(-30,0,9*fl,3,0,0,6.28);c.fill();
-const bg2=c.createLinearGradient(0,-12,0,12);
-bg2.addColorStop(0,'#7fc0ff');bg2.addColorStop(.5,'#3b7fd4');bg2.addColorStop(1,'#2450a8');
-c.fillStyle=bg2;
-c.beginPath();c.ellipse(0,0,30,13,0,0,6.28);c.fill();
-c.fillStyle='#eef6ff';
-c.beginPath();c.ellipse(12,0,5,12.4,0,0,6.28);c.fill();
-c.beginPath();c.ellipse(22,0,3.6,10.5,0,0,6.28);c.fill();
-c.fillStyle='#ff5a5a';
-c.beginPath();c.moveTo(28,-4);c.quadraticCurveTo(40,0,28,5);c.lineTo(28,-4);c.fill();
-c.beginPath();c.moveTo(-4,-12);c.lineTo(-14,-24);c.lineTo(-18,-11);c.closePath();c.fill();
-c.beginPath();c.moveTo(-4,12);c.lineTo(-14,24);c.lineTo(-18,11);c.closePath();c.fill();
-c.save();
-c.beginPath();c.arc(4,-2,10.5,0,6.28);c.clip();
-c.fillStyle='#0b1a2e';c.fillRect(-8,-14,26,26);
-c.font='18px serif';c.textAlign='center';c.textBaseline='middle';
-c.fillText('🐻',4,-1);
-c.restore();
-c.strokeStyle='#eef6ff';c.lineWidth=2.6;
-c.beginPath();c.arc(4,-2,10.5,0,6.28);c.stroke();
-c.restore()}
-
-function drawCrash(){const c=cctx;if(!c)return;
-c.clearRect(0,0,cW,cH);
-const bg=c.createRadialGradient(cW*.5,cH*.25,10,cW*.5,cH*.25,cH*1.3);
-bg.addColorStop(0,'#1c3060');bg.addColorStop(.55,'#0c1a3c');bg.addColorStop(1,'#060d20');
-c.fillStyle=bg;c.fillRect(0,0,cW,cH);
-const neb=c.createRadialGradient(cW*.75,cH*.6,0,cW*.75,cH*.6,cW*.5);
-neb.addColorStop(0,'rgba(90,160,255,.09)');neb.addColorStop(1,'rgba(90,160,255,0)');
-c.fillStyle=neb;c.fillRect(0,0,cW,cH);
-c.fillStyle='#dfeaff';
-c.globalAlpha=.16;
-c.beginPath();c.ellipse(cW*.2,cH+8,cW*.5,26,0,0,6.28);c.fill();
-c.beginPath();c.ellipse(cW*.85,cH+10,cW*.45,20,0,0,6.28);c.fill();
-c.globalAlpha=1;
-c.save();
-if(crShake>.4)c.translate((Math.random()-.5)*crShake,(Math.random()-.5)*crShake);
-crSnow.forEach(s=>{c.globalAlpha=.5;c.fillStyle='#eaf2ff';
-c.beginPath();c.arc(s.x,s.y,s.r,0,6.28);c.fill()});
-c.globalAlpha=1;
-let rx=cW*.3,ry=cH*.72,tilt=-.18;
-if(crPhase==='fly'&&crS&&!crBoomAnim){
-const flyT=(crS.t+(Date.now()-crSyncLocal))/1000;
-const p=Math.min(1,flyT/22);
-rx=cW*.3+(cW*.62)*(1-Math.pow(1-p,1.8));
-ry=cH*.72-Math.min(cH*.45,(crMult-1)*cH*.09)+Math.sin(Date.now()*.005)*4;
-ry=Math.max(cH*.14,ry);
-tilt=-.42+Math.sin(Date.now()*.0038)*.05;
-crTrail.forEach(t=>{c.globalAlpha=t.l/50;
-c.fillStyle=t.l%3===0?'#ffd54a':'rgba(160,220,255,.85)';
-c.beginPath();c.arc(t.x,t.y,3.2*(t.l/36)+.6,0,6.28);c.fill()});
-c.globalAlpha=1}
-crRocketX=rx;crRocketY=ry;
-if(crBoomAnim>0){
-const grow=Math.min(1,crBoomT/40);
-const fade=crBoomT>60?Math.max(0,1-(crBoomT-60)/50):1;
-const fr=34+grow*130;
-const a=fade*.95;
-const fg3=c.createRadialGradient(crBoomPX,crBoomPY,0,crBoomPX,crBoomPY,fr);
-fg3.addColorStop(0,'rgba(255,255,230,'+a+')');
-fg3.addColorStop(.45,'rgba(255,170,60,'+a*.85+')');
-fg3.addColorStop(1,'rgba(255,80,40,0)');
-c.fillStyle=fg3;c.beginPath();c.arc(crBoomPX,crBoomPY,fr,0,6.28);c.fill();
-for(let k=0;k<3;k++){const rr=fr*1.2+k*30+crBoomT*2.2;
-c.strokeStyle='rgba(255,235,180,'+Math.max(0,a*.6-k*.18)+')';c.lineWidth=Math.max(.5,3-k*.6);
-c.beginPath();c.arc(crBoomPX,crBoomPY,rr,0,6.28);c.stroke()}
-crShards.forEach(s=>{c.globalAlpha=Math.min(1,s.l/44);
-c.fillStyle=s.c;c.fillRect(s.x-2.2,s.y-2.2,4.4,4.4)});
-crSmoke.forEach(s=>{c.globalAlpha=Math.min(.4,s.l/120);
-c.fillStyle='#8899bb';c.beginPath();c.arc(s.x,s.y-s.r*.4,s.r,0,6.28);c.fill()});
-c.globalAlpha=1}
-else{
-if(crIgnite>0){
-c.globalAlpha=crIgnite*.6;
-const sg=c.createRadialGradient(rx-30,ry+16,0,rx-30,ry+16,55);
-sg.addColorStop(0,'rgba(255,220,150,.9)');sg.addColorStop(1,'rgba(220,220,220,0)');
-c.fillStyle=sg;c.beginPath();c.arc(rx-30,ry+16,55,0,6.28);c.fill();
-c.globalAlpha=1}
-drawRocket(c,rx,ry,tilt,crPhase==='fly'?1+.12*Math.min(1,(crMult-1)):1);
-if(crPhase==='bet'&&crIgnite<=0&&crBoomAnim<=0){c.fillStyle='#bfe0ff';c.font='bold 14px Segoe UI';c.textAlign='center';
-c.fillText('Ракета на старте ❄️',rx,ry+46)}}
-crSparks.forEach(s=>{c.globalAlpha=Math.min(1,s.l/28);
-c.fillStyle=s.c;c.fillRect(s.x-1.6,s.y-1.6,3.2,3.2)});
-c.globalAlpha=1;
-if(crFloat){c.globalAlpha=Math.min(1,crFloat.l/30);
-c.fillStyle='#f7d774';c.font='900 20px Segoe UI';c.textAlign='center';
-c.fillText(crFloat.txt,crFloat.x,crFloat.y);c.globalAlpha=1}
-if(crFlash>.02){c.fillStyle='rgba(255,250,230,'+crFlash+')';c.fillRect(0,0,cW,cH)}
-c.restore()}
-
-// ===== РАННЕР v22: зимний, псевдо-3D, Санта, снег =====
-const cv=$('game'),ctx=cv.getContext('2d');
-let W=0,H=0;
-function resizeCv(){DPR=Math.min(2,window.devicePixelRatio||1);W=window.innerWidth;H=window.innerHeight;
-cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';
-ctx.setTransform(DPR,0,0,DPR,0,0);groundY=H-Math.max(70,H*.14)}
-window.addEventListener('resize',()=>{resizeCv();initBg();initSnow();if(isCrash)resizeCrash()});
-
-const BASE_SPEED=4.0,MAX_SPEED=5.2,GRAV=1.0,JUMP=-11.4;
-const MOON_AVG_FRAMES=540;
-let isRunner=false,rOver=false,paused=false;
-let speed=0,score=0,runMoons=0,dist=0,tick=0,spawnGap=3600,moonGap=MOON_AVG_FRAMES,jumpBuf=0;
-let bear={x:90,y:0,vy:0,onG:true,sq:1,rot:0};
-let obs=[],pips=[],parts=[],flakes=[],mtns=[],treeLine=[];
-let groundY=0,shieldOn=false;
-let expl=null,flashA=0,rings=[];
-let santaNext=700,santaObj=null;
-
-function initBg(){
-mtns=[];for(let i=0;i<8;i++)mtns.push({x:i*260,w:220+Math.random()*160,h:80+Math.random()*90});
-treeLine=[];for(let i=0;i<14;i++)treeLine.push({x:i*160,w:34+Math.random()*26,h:60+Math.random()*50})}
-function initSnow(){flakes=[];for(let i=0;i<140;i++)flakes.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2.4,sp:.7+Math.random()*1.5,dr:(Math.random()-.5)*.6,ph:Math.random()*6.28})}
-
-function startRunner(){sfx('click');resizeCv();
-$('menu').style.display='none';$('game-over').style.display='none';
-$('hud').style.display='none';$('runner-hud').style.display='flex';
-isRunner=true;rOver=false;paused=false;
-speed=BASE_SPEED;score=0;runMoons=0;dist=0;tick=0;spawnGap=3600;moonGap=MOON_AVG_FRAMES;jumpBuf=0;
-bear={x:Math.max(70,W*.16),y:0,vy:0,onG:true,sq:1,rot:0};
-obs=[];pips=[];parts=[];expl=null;flashA=0;rings=[];
-shieldOn=false;santaNext=700;santaObj=null;
-initBg();initSnow();
-if((state.upgrades.shield||0)>0&&Math.random()<state.upgrades.shield*.08){shieldOn=true;toast('🛡 Щит активен!');sfx('shield')}
-updateRunnerHud();
-setMusic('runner');if(sound.on)startSnowAudio()}
-function restoreHud(){$('hud').style.display='flex'}
-function restartRunner(){restoreHud();startRunner()}
-function exitRunner(){isRunner=false;stopSnowAudio();restoreHud();
-$('menu').style.display='flex';$('runner-hud').style.display='none';$('game-over').style.display='none';
-setMusic('menu');updateHUD()}
-
-function runnerJump(){if(!isRunner||rOver||paused)return;
-if(bear.onG){bear.vy=JUMP;bear.onG=false;bear.sq=.75;
-for(let i=0;i<8;i++)parts.push({x:bear.x,y:groundY,vx:-1-Math.random()*2,vy:-Math.random()*2,l:20,c:'#eaf2ff'});sfx('jump');haptic('light')}
-else if(bear.y>-40)jumpBuf=8}
-
-function spawnObs(){const pool=['tree','gift','snowman'];
-const k=pool[Math.floor(Math.random()*pool.length)];
-let o;
-if(k==='tree')o={k,y:groundY,w:34,h:56+Math.random()*16};
-else if(k==='gift')o={k,y:groundY,w:34,h:26+Math.random()*8};
-else o={k:'snowman',y:groundY,w:34,h:46+Math.random()*10};
-obs.push(Object.assign(o,{x:W+40}));
-spawnGap=1400+Math.random()*900}
-function oScale(o){return Math.max(.45,Math.min(1,(W+40-o.x)/(W*.9)))}
-
-function runnerHit(o){if(shieldOn){shieldOn=false;sfx('shield');haptic('light');
-obs.splice(obs.indexOf(o),1);
-for(let i=0;i<12;i++)parts.push({x:o.x,y:o.y-o.h/2,vx:(Math.random()-.5)*4,vy:-Math.random()*4,l:24,c:'#cfe8ff'});
-return}
-dieRunner()}
-
-function dieRunner(){rOver=true;
-musicStop();stopSnowAudio();sfx('boom');haptic('heavy');
-const ex=bear.x,ey=bear.y+groundY-18;
-expl={x:ex,y:ey,t:0};flashA=1;
-rings=[{r:8,v:6.5,a:1},{r:4,v:4,a:.95},{r:2,v:2.6,a:.9}];
-for(let i=0;i<70;i++){const a=Math.random()*6.28,sp=1.5+Math.random()*8;
-parts.push({x:ex,y:ey,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-3,l:40+Math.random()*34,grav:.14,
-c:i%4===0?'#ffffff':(i%4===1?'#cfe8ff':(i%4===2?'#f7d774':'#ff5a5a')),big:i%3===0})}
-for(let i=0;i<16;i++){parts.push({x:ex,y:ey,vx:(Math.random()-.5)*3,vy:-1-Math.random()*3,l:60+Math.random()*30,grav:.03,c:'rgba(220,230,245,.6)',big:true,smoke:true})}
-state.wallet+=runMoons;state.stats.games++;state.stats.moonsEarned+=runMoons;
-state.best=Math.max(state.best||0,Math.floor(score));
-qAdd('moons',runMoons);qAdd('runs',1);
-$('final-score').innerText='Счёт: '+Math.floor(score)+' · собрано 🌙 '+runMoons+(state.best===Math.floor(score)?' · НОВЫЙ РЕКОРД!':'');
-saveState();syncToServer();
-setTimeout(()=>{if(rOver)$('game-over').style.display='block'},1200);
-updateRunnerHud();updateHUD()}
-
-function updateFx(){
-for(let i=parts.length-1;i>=0;i--){const pt=parts[i];pt.x+=(pt.vx||0);pt.y+=(pt.vy||0);pt.vy=(pt.vy||0)+(pt.grav!==undefined?pt.grav:.08);
-if(pt.smoke)pt.r=(pt.r||3)+.18;
-pt.l--;if(pt.l<=0)parts.splice(i,1)}
-if(expl)expl.t++;
-if(flashA>0)flashA*=.9;
-rings.forEach(r=>{r.r+=r.v;r.v*=.95;r.a*=.93});
-if(isRunner){
-flakes.forEach(f=>{f.y+=f.sp*(1+speed*.06);f.x+=f.dr+Math.sin(f.ph)*.3;f.ph+=.02;
-if(f.y>groundY+6){f.y=-6-Math.random()*20;f.x=Math.random()*(W+80)}
-if(f.x<-10)f.x=W+8});
-santaNext--;
-if(santaNext<=0&&!santaObj){santaObj={x:W+140,y:H*.06+Math.random()*H*.14,v:2.4+Math.random()*1.4};
-[0,.16,.32].forEach(w=>{try{jingle(.06,w)}catch(e){}})}
-if(santaObj){santaObj.x-=santaObj.v;if(santaObj.x<-180)santaObj=null}}}
-
-function runnerTick(){if(!isRunner||paused||rOver)return;
-const target=BASE_SPEED+(MAX_SPEED-BASE_SPEED)*(1-Math.exp(-score/9000));
-speed+=(target-speed)*.03;
-dist+=speed;tick++;
-score+=speed*.024;
-spawnGap-=speed;
-if(spawnGap<=0)spawnObs();
-moonGap--;
-if(moonGap<=0){pips.push({x:W+40,y:groundY-(55+Math.random()*55),r:13,ph:Math.random()*6.28});
-moonGap=MOON_AVG_FRAMES-120+Math.floor(Math.random()*240)}
-bear.vy+=GRAV;bear.y+=bear.vy;
-if(bear.y>=0){
-if(!bear.onG){bear.sq=1.2;
-if(jumpBuf>0){bear.y=0;bear.vy=JUMP;bear.onG=false;jumpBuf=0;
-for(let i=0;i<6;i++)parts.push({x:bear.x,y:groundY,vx:-1-Math.random(),vy:-Math.random()*2,l:16,c:'#eaf2ff'});sfx('jump')}
-else{bear.y=0;bear.vy=0;bear.onG=true}}
-else{bear.y=0;bear.vy=0}}
-if(jumpBuf>0)jumpBuf--;
-bear.sq+=(1-bear.sq)*.15;
-bear.rot=bear.onG?0:Math.max(-.3,Math.min(.45,bear.vy*.035));
-if(bear.onG&&tick%4===0)parts.push({x:bear.x-8,y:groundY,vx:-1-Math.random(),vy:-Math.random()*1.2,l:16,c:'#b8c8dc'});
-for(let i=obs.length-1;i>=0;i--){const o=obs[i];o.x-=speed;
-if(o.x<-80){obs.splice(i,1);continue}
-const sc=oScale(o),hw=o.w*sc/2-3*sc,hh=o.h*sc;
-const bx=bear.x,by=bear.y+groundY-16;
-if(bx+13>o.x-hw&&bx-13<o.x+hw&&by>o.y-hh-6&&bear.y+groundY-4>o.y-hh)runnerHit(o)}
-for(let i=pips.length-1;i>=0;i--){const p=pips[i];p.x-=speed;p.ph+=.05;
-const mr=magnetRadius();
-const dx=bear.x-p.x,dy=(bear.y+groundY-18)-p.y,d2=Math.sqrt(dx*dx+dy*dy);
-if(d2<mr){p.x+=dx*.2;p.y+=dy*.2}
-if(d2<32){pips.splice(i,1);runMoons++;sfx('moon');
-parts.push({x:p.x,y:p.y,vx:0,vy:-2,l:30,txt:'+1 🌙',c:'#cfe8ff'});
-continue}
-if(p.x<-30)pips.splice(i,1)}
-if(tick%12===0)updateRunnerHud()}
-
-function updateRunnerHud(){$('rh-score').innerText='🏆 Счёт: '+Math.floor(score);
-$('rh-best').innerText='Рекорд: '+Math.floor(state.best||0);
-$('rh-moons').innerText='🌙 '+Math.floor(runMoons)+(shieldOn?' · 🛡 щит':'')}
-
-function drawObs(o){const sc=oScale(o),c=ctx;
-c.save();
-c.translate(o.x,o.y);
-c.globalAlpha=.25;c.fillStyle='#8fa8c4';
-c.beginPath();c.ellipse(0,2,o.w*sc*.55,5*sc,0,0,6.28);c.fill();
-c.globalAlpha=1;
-c.scale(sc,sc);
-if(o.k==='tree'){
-c.fillStyle='#5a3d28';c.fillRect(-4,-14,8,16);
-const gr=['#1e6b3c','#2a8a4e','#3aa860'];
-for(let i=0;i<3;i++){const yb=-12-i*15,hw2=22-i*6;
-c.fillStyle=gr[i];
-c.beginPath();c.moveTo(0,yb-22);c.lineTo(-hw2,yb);c.lineTo(hw2,yb);c.closePath();c.fill();
-c.fillStyle='rgba(255,255,255,.85)';
-c.beginPath();c.moveTo(0,yb-22);c.lineTo(-hw2*.55,yb-9);c.lineTo(-hw2*.2,yb-9);c.closePath();c.fill();
-c.beginPath();c.moveTo(0,yb-22);c.lineTo(hw2*.55,yb-9);c.lineTo(hw2*.2,yb-9);c.closePath();c.fill()}
-c.fillStyle='#ffd54a';c.beginPath();c.arc(0,-70,4,0,6.28);c.fill()}
-else if(o.k==='gift'){
-c.fillStyle='#c22f3f';c.fillRect(-17,-26,34,26);
-c.fillStyle='#e8546a';c.fillRect(-17,-26,34,7);
-c.fillStyle='#ffd54a';c.fillRect(-3.5,-26,7,26);
-c.fillRect(-17,-16,34,5);
-c.beginPath();c.arc(-4,-30,5,0,6.28);c.arc(4,-30,5,0,6.28);c.fill();
-c.fillStyle='rgba(255,255,255,.75)';
-c.fillRect(-17,-26,34,3)}
-else{
-c.fillStyle='#f4f8ff';
-c.beginPath();c.arc(0,-14,14,0,6.28);c.fill();
-c.beginPath();c.arc(0,-32,9.5,0,6.28);c.fill();
-c.fillStyle='#2c3e50';c.fillRect(-8,-42,16,4);c.fillRect(-5,-48,10,7);
-c.fillStyle='#ff8c3a';c.beginPath();c.moveTo(0,-31);c.lineTo(9,-29);c.lineTo(0,-28);c.fill();
-c.fillStyle='#333';[-3,3].forEach(px=>{c.beginPath();c.arc(px,-33,1.2,0,6.28);c.fill()});
-c.fillStyle='#333';[-4,4].forEach(px=>{c.beginPath();c.arc(px,-16,1.5,0,6.28);c.fill()})}
-c.restore()}
-
-function drawRunner(){ctx.clearRect(0,0,W,H);
-const sky=ctx.createLinearGradient(0,0,0,groundY);
-sky.addColorStop(0,'#101a38');sky.addColorStop(.45,'#2a4a74');sky.addColorStop(1,'#6a8ab0');
-ctx.fillStyle=sky;ctx.fillRect(0,0,W,groundY);
-for(let i=0;i<30;i++){const sx=(i*173)%W,sy=(i*97)%(H*.35);
-ctx.globalAlpha=.25+.4*Math.abs(Math.sin(tick*.02+i));
-ctx.fillStyle='#dfeaff';ctx.fillRect(sx,sy,1.5,1.5)}
-ctx.globalAlpha=1;
-if(santaObj){ctx.font='30px serif';ctx.textAlign='left';ctx.textBaseline='middle';
-ctx.globalAlpha=.95;
-ctx.fillText('🦌🦌🛷',santaObj.x,santaObj.y);
-ctx.fillText('🎅',santaObj.x+34,santaObj.y+3);
-ctx.globalAlpha=1}
-mtns.forEach(m=>{const mx=m.x-(dist*.08)%2080;if(mx>-320&&mx<W+320){
-ctx.fillStyle='rgba(230,240,252,.5)';
-ctx.beginPath();ctx.moveTo(mx-40,groundY-30);
-ctx.lineTo(mx+m.w*.5,groundY-30-m.h);
-ctx.lineTo(mx+m.w+40,groundY-30);ctx.closePath();ctx.fill();
-ctx.fillStyle='rgba(180,200,225,.5)';
-ctx.beginPath();ctx.moveTo(mx+m.w*.5,groundY-30-m.h);
-ctx.lineTo(mx+m.w*.5+26,groundY-30-m.h+22);
-ctx.lineTo(mx+m.w*.5-26,groundY-30-m.h+22);ctx.closePath();ctx.fill()}});
-treeLine.forEach(t=>{const tx=t.x-(dist*.15)%2240;if(tx>-80&&tx<W+80){
-ctx.fillStyle='rgba(20,50,40,.55)';
-ctx.beginPath();ctx.moveTo(tx,groundY-6);
-ctx.lineTo(tx+t.w/2,groundY-6-t.h);
-ctx.lineTo(tx+t.w,groundY-6);ctx.closePath();ctx.fill()}});
-ctx.fillStyle='#dfe8f2';ctx.fillRect(0,groundY,W,H-groundY);
-ctx.fillStyle='#f4f8ff';ctx.fillRect(0,groundY,W,4);
-for(let i=0;i<6;i++){const py=groundY+6+i*i*2.2;
-const px=((i*260)-(dist*.9)%(1560)+1560)%1560-120;
-ctx.globalAlpha=.35-i*.04;ctx.fillStyle='#b8c8dc';
-ctx.beginPath();ctx.ellipse(px,py,70+i*8,4+i,0,0,6.28);ctx.fill()}
-ctx.globalAlpha=1;
-ctx.fillStyle='rgba(160,180,205,.35)';
-for(let x=-(dist%46);x<W;x+=46)ctx.fillRect(x,groundY+8,22,2.4);
-ctx.fillStyle='rgba(255,255,255,.9)';
-flakes.forEach(f=>{ctx.globalAlpha=.45+.4*Math.sin(f.ph*3);
-ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,6.28);ctx.fill()});
-ctx.globalAlpha=1;
-obs.forEach(drawObs);
-pips.forEach(p=>{ctx.save();
-ctx.translate(p.x,p.y+Math.sin(p.ph)*4);
-ctx.shadowColor='#e8f2ff';ctx.shadowBlur=14;
-ctx.font='26px serif';ctx.textAlign='center';ctx.textBaseline='middle';
-ctx.fillText('🌙',0,0);
-ctx.restore()});
-if(rOver&&expl){const t=expl.t,ex=expl.x,ey=expl.y;
-const fr=Math.min(130,10+t*3.4);
-const fg=ctx.createRadialGradient(ex,ey,0,ex,ey,fr);
-const coreA=Math.max(0,.95-t*.028),midA=Math.max(0,.75-t*.024);
-fg.addColorStop(0,'rgba(255,255,235,'+coreA+')');
-fg.addColorStop(.45,'rgba(255,170,60,'+midA+')');
-fg.addColorStop(1,'rgba(255,80,40,0)');
-ctx.fillStyle=fg;ctx.beginPath();ctx.arc(ex,ey,fr,0,6.28);ctx.fill();
-rings.forEach(r=>{if(r.a<=.02)return;
-ctx.strokeStyle='rgba(255,235,180,'+r.a+')';ctx.lineWidth=3.5;
-ctx.beginPath();ctx.arc(ex,ey,r.r,0,6.28);ctx.stroke()});
-if(t<28){ctx.font='20px serif';ctx.textAlign='center';
-ctx.globalAlpha=Math.max(0,1-t/28);
-ctx.fillText('🧸',ex-(t*1.4),ey-t*1.9);
-ctx.fillText('🧸',ex+(t*1.6),ey-t*1.2)}}
-parts.forEach(pt=>{if(pt.l<=0)return;
-if(pt.txt){ctx.globalAlpha=Math.min(1,pt.l/20);ctx.fillStyle=pt.c;ctx.font='bold 13px Segoe UI';
-ctx.fillText(pt.txt,pt.x,pt.y)}
-else if(pt.smoke){ctx.globalAlpha=Math.min(.5,pt.l/90);ctx.fillStyle='#aebfd4';
-ctx.beginPath();ctx.arc(pt.x,pt.y,pt.r||3,0,6.28);ctx.fill()}
-else{ctx.globalAlpha=Math.min(1,pt.l/26);
-ctx.fillStyle=pt.c;
-if(pt.big)ctx.fillRect(pt.x-2.2,pt.y-2.2,4.4,4.4);
-else{ctx.beginPath();ctx.arc(pt.x,pt.y,2.6,0,6.28);ctx.fill()}}});
-ctx.globalAlpha=1;
-if(flashA>.02){ctx.fillStyle='rgba(255,250,240,'+flashA+')';ctx.fillRect(0,0,W,H)}
-if(!rOver){const bob=bear.onG?Math.abs(Math.sin(tick*.18))*2:0;
-const bx=bear.x,by=bear.y+groundY-18-bob;
-ctx.save();ctx.translate(bx,by);ctx.rotate(bear.rot);
-const sqx=2-bear.sq;ctx.scale(sqx,bear.sq);
-if(shieldOn){ctx.strokeStyle='rgba(140,210,255,'+(.5+.3*Math.sin(tick*.2))+')';ctx.lineWidth=3;
-ctx.beginPath();ctx.arc(0,0,26+Math.sin(tick*.2)*2,0,6.28);ctx.stroke()}
-ctx.font='36px serif';ctx.textAlign='center';ctx.textBaseline='middle';
-ctx.fillText('🐻',0,0);ctx.restore()}
-ctx.restore()}
-
-document.addEventListener('touchstart',e=>{if(isRunner&&!paused&&!rOver&&!(e.target&&e.target.closest('button')))runnerJump()},{passive:true});
-document.addEventListener('mousedown',()=>{if(isRunner&&!paused&&!rOver)runnerJump()});
-document.addEventListener('keydown',e=>{if((e.code==='Space'||e.code==='ArrowUp')&&isRunner&&!paused&&!rOver){runnerJump();e.preventDefault()}});
-
-let mSnow=[],mT=0;
-function initMenuBg(){mSnow=[];
-for(let i=0;i<70;i++)mSnow.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2.2,sp:.4+Math.random()*1,dr:(Math.random()-.5)*.5})}
-function menuTick(){mT++;
-ctx.clearRect(0,0,W,H);
-const sky=ctx.createLinearGradient(0,0,0,H);
-sky.addColorStop(0,'#0a1230');sky.addColorStop(.6,'#14244a');sky.addColorStop(1,'#1a3050');
-ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
-ctx.fillStyle='rgba(240,246,255,.9)';ctx.beginPath();ctx.arc(W*.78,H*.12,30,0,6.28);ctx.fill();
-ctx.fillStyle='#14244a';ctx.beginPath();ctx.arc(W*.78+11,H*.10,25,0,6.28);ctx.fill();
-for(let i=0;i<40;i++){const sx=(i*211)%W,sy=(i*127)%(H*.5);
-ctx.globalAlpha=.3+.5*Math.abs(Math.sin(mT*.03+i));
-ctx.fillStyle='#dfeaff';ctx.fillRect(sx,sy,1.4,1.4)}
-ctx.globalAlpha=1;
-for(let i=0;i<12;i++){const tx=(i*(W/11))%W;
-ctx.fillStyle='#0e2030';
-ctx.beginPath();ctx.moveTo(tx,H*.86);ctx.lineTo(tx+16,H*.78-((i*37)%22));ctx.lineTo(tx+32,H*.86);ctx.fill()}
-mSnow.forEach(s=>{s.y+=s.sp;s.x+=s.dr;
-if(s.y>H){s.y=-6;s.x=Math.random()*W}
-ctx.globalAlpha=.55;ctx.fillStyle='#eaf4ff';
-ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,6.28);ctx.fill()});
-ctx.globalAlpha=1;
-ctx.fillStyle='#0c1626';ctx.beginPath();ctx.moveTo(0,H*.88);
-for(let x=0;x<=W;x+=70)ctx.lineTo(x,H*.88-Math.sin(x*.008+mT*.002)*18);
-ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
-ctx.fillStyle='#12203a';ctx.fillRect(0,H-24,W,24)}
-
-let lastFrame=performance.now(),runnerAcc=0,crashAcc=0,menuAcc=0;
-const STEP=1000/60;
-function mainLoop(){
-try{
-const now=performance.now();
-let dt=now-lastFrame;lastFrame=now;
-if(dt>100)dt=100;
-if(isRunner){
-if(!paused){runnerAcc+=dt;
-while(runnerAcc>=STEP){if(!rOver)runnerTick();updateFx();runnerAcc-=STEP}}
-drawRunner()}
-else if(isCrash){crashTick();crashAcc+=dt;
-while(crashAcc>=STEP){updateCrashFx();crashAcc-=STEP}
-drawCrash()}
-else{menuAcc+=dt;
-while(menuAcc>=STEP){menuTick();menuAcc-=STEP}}
-}catch(e){console.error('loop:',e)}
-requestAnimationFrame(mainLoop)}
-
-resizeCv();initBg();initSnow();initMenuBg();
-$('runner-hud').style.display='none';
-updateHUD();ensureQuestDay();
-if(sound.on){const sm=$('sound-menu');if(sm)sm.innerText='🔊 Звук: вкл'}
-requestAnimationFrame(mainLoop);
-if(sound.on)setMusic('menu');
-try{if(tg.initData)syncToServer()}catch(e){}
+// --- ЗАПУСК ---
+loadData();
+window.__mishkaOk = true;
 </script>
 </body>
 </html>
