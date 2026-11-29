@@ -964,7 +964,8 @@ function exitRunner(){isRunner=false;rOver=false;paused=false;
 $('game-over').style.display='none';$('menu').style.display='flex';
 stopRainAudio();setMusic('menu');updateHUD();syncToServer()}
 function jump(){if(!isRunner||rOver||paused)return;
-if(bear.onG){bear.vy=JUMP;bear.onG=false;sfx('jump');haptic('light')}else jumpBuf=9}
+if(bear.onG){bear.vy=JUMP;bear.onG=false;sfx('jump');haptic('light')}}
+
 function endRun(){rOver=true;sfx('boom');haptic('heavy');engineStop();
 const best=Math.floor(state.best||0);
 state.stats.games=(state.stats.games||0)+1;state.stats.moonsEarned=(state.stats.moonsEarned||0)+runMoons;
@@ -988,7 +989,8 @@ dist+=speed;
 bear.sq+=(1-bear.sq)*.2;
 bear.rot+=(0-bear.rot)*.25;
 if(!bear.onG){bear.vy+=GRAV;bear.y+=bear.vy;
-if(bear.y>=0){bear.y=0;bear.vy=0;bear.onG=true;if(jumpBuf>0){bear.vy=JUMP;bear.onG=false;jumpBuf=0;sfx('jump')}}}
+if(bear.y>=0){bear.y=0;bear.vy=0;bear.onG=true}
+
 else if(jumpBuf>0)jumpBuf--;
 if(tick%900===0&&spawnGap>1400)spawnGap-=220;
 if(tick%spawnGap===0)spawnObs();
@@ -1042,10 +1044,11 @@ c.font='30px serif';c.textAlign='center';c.textBaseline='middle';
 c.fillText('🐻',0,0);c.restore();
 c.fillStyle='#f1c40f';
 pips.forEach(p=>{c.save();c.translate(p.x,p.y);c.rotate(Date.now()*.003);
-c.beginPath();for(let i=0;i<5;i++){const a=i*2.513-1.57;
-c.lineTo(Math.cos(a)*p.r,Math.sin(a)*p.r);
-c.lineTo(Math.cos(a+1.256)*p.r*.45,Math.sin(a+1.256)*p.r*.45)}
+c.beginPath();
+c.arc(0,0,p.r,Math.PI*.35,Math.PI*1.65);
+c.arc(-p.r*.35,0,p.r*.72,Math.PI*1.65,Math.PI*.35,true);
 c.closePath();c.fill();c.restore()});
+
 c.fillStyle='#5b8a4e';
 obs.forEach(o=>{c.fillRect(o.x,groundY-o.h,o.w,o.h);
 c.fillStyle='#6fa35e';c.fillRect(o.x+2,groundY-o.h,o.w-4,4);c.fillStyle='#5b8a4e'});
