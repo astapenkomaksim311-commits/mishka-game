@@ -25,6 +25,11 @@ SEASON_PRIZES = [50, 15, 10, 5, 5, 3, 3, 3, 3, 3]
 CLAN_WAR_PRIZE = 200
 LEVEL_GIFTS = {30: "tg15", 35: "tg15", 40: "tg15", 45: "tg15", 50: "tg100"}
 
+PROMO_FILE = "/data/promo.json"
+PROMO_CODE = "MISHKA500"   # сам промокод — можешь поменять на свой
+PROMO_REWARD = 500         # лун за активацию
+PROMO_MAX = 10             # сколько активаций всего
+
 bot = telebot.TeleBot(BOT_TOKEN)
 
 PLAYERS_FILE = "/data/players.json"
@@ -38,6 +43,7 @@ REQUESTS = []
 CLANS = {}
 MARKET = []
 SEASON = {"num": "", "paid": False}
+PROMO = {"used": {}}
 QUEUE = []
 DUELS = {}
 RESULTS = {}
@@ -82,16 +88,21 @@ def save_json(path, obj):
 
 
 def load_all():
-    global PLAYERS, REQUESTS, CLANS, MARKET, SEASON
+    global PLAYERS, REQUESTS, CLANS, MARKET, SEASON, PROMO
     PLAYERS = load_json(PLAYERS_FILE, {})
     REQUESTS = load_json(REQUESTS_FILE, [])
     CLANS = load_json(CLANS_FILE, {})
     MARKET = load_json(MARKET_FILE, [])
     SEASON = load_json(SEASON_FILE, {"num": "", "paid": False})
+    PROMO = load_json(PROMO_FILE, {"used": {}})
 
 
 def save_players():
     save_json(PLAYERS_FILE, PLAYERS)
+
+
+def save_promo():
+    save_json(PROMO_FILE, PROMO)
 
 
 def save_all():
@@ -100,9 +111,8 @@ def save_all():
     save_json(CLANS_FILE, CLANS)
     save_json(MARKET_FILE, MARKET)
     save_json(SEASON_FILE, SEASON)
-
-
-def week_num():
+    save_promo()
+    def week_num():
     return time.strftime("%G-%V")
 
 
@@ -286,8 +296,6 @@ def cr_state_response(user, ms):
 
 def player_level(p):
     return min(50, 1 + int(p.get("best", 0) or 0) // 300)
-
-
 def ensure_season():
     """Смена недели: выплата призов сезона и война кланов, сброс очков у ВСЕХ."""
     global SEASON
@@ -525,6 +533,26 @@ def cmd_data(message):
     bot.send_message(message.chat.id, txt, parse_mode="HTML")
 
 
+@bot.message_handler(commands=['promostatus'])
+def cmd_promostatus(message):
+    if message.from_user.id != ADMIN_ID:
+        return
+    used = PROMO.get("used", {})
+    lines = []
+    for uid in used:
+        p = PLAYERS.get(uid)
+        when = used.get(uid)
+        tstr = ""
+        try:
+            tstr = time.strftime("%d.%m %H:%M", time.localtime(int(when) / 1000))
+        except Exception:
+            pass
+        lines.append(f"• {esc(display_name(p) if p else 'игрок')} (ID <code>{uid}</code>) {tstr}")
+    txt = (f"🎟 <b>Промокод {PROMO_CODE}</b>\n\n"
+           f"Награда: <b>{PROMO_REWARD} 🌙</b>\n"
+           f"Активаций: <b>{len(used)} / {PROMO_MAX}</b>\n\n"
+           "Активировали:\n" + ("\n".join(lines[:20]) if lines else "— пока никто"))
+    bot.send_message(message.chat.id, txt, parse_mode="HTML")
 @bot.message_handler(content_types=['successful_payment'])
 def got_payment(message):
     payload = message.successful_payment.invoice_payload
@@ -1051,6 +1079,41 @@ class ApiHandler(BaseHTTPRequestHandler):
                 notify_admin(f"🪙 Подарок монет: {display_name(user)} → {PLAYERS.get(to, {}).get('name')}: {n} 🪙")
                 self._reply(200, b'{"ok": true}')
 
+            elif self.path.startswith("/api/promo"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                code = str(data.get("code") or "").strip().upper()
+                if code != PROMO_CODE:
+                    self._reply(200, b'{"ok": false, "error": "nocode"}')
+                    return
+                with LOCK:
+                    me = PLAYERS.get(uid)
+                    if not me:
+                        self._reply(200, b'{"ok": false, "error": "nouser"}')
+                        return
+                    used = PROMO.get("used", {})
+                    if uid in used:
+                        self._reply(200, b'{"ok": false, "error": "used"}')
+                        return
+                    if len(used) >= int(PROMO_MAX):
+                        self._reply(200, b'{"ok": false, "error": "limit"}')
+                        return
+                    used[uid] = int(time.time() * 1000)
+                    save_promo()
+                    me["wallet"] = int(me.get("wallet", 0) or 0) + int(PROMO_REWARD)
+                    me["ts"] = time.time()
+                    save_players()
+                    wallet = me["wallet"]
+                try:
+                    notify_admin(f"🎟 Промокод {PROMO_CODE} активировал {esc(display_name(user))} ({len(PROMO['used'])}/{PROMO_MAX})")
+                except Exception:
+                    pass
+                self._reply(200, json.dumps({"ok": True, "wallet": wallet,
+                                             "amount": PROMO_REWARD}).encode("utf-8"))
+
             # ============================================================
             # КРАШ: состояние раунда / ставка / забрать
             # ============================================================
@@ -1168,8 +1231,6 @@ class ApiHandler(BaseHTTPRequestHandler):
 
     def log_message(self, *args):
         pass
-
-
 def run_api():
     ports = []
     try:
