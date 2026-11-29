@@ -989,9 +989,8 @@ dist+=speed;
 bear.sq+=(1-bear.sq)*.2;
 bear.rot+=(0-bear.rot)*.25;
 if(!bear.onG){bear.vy+=GRAV;bear.y+=bear.vy;
-if(bear.y>=0){bear.y=0;bear.vy=0;bear.onG=true}
+if(bear.y>=0){bear.y=0;bear.vy=0;bear.onG=true}}
 
-else if(jumpBuf>0)jumpBuf--;
 if(tick%900===0&&spawnGap>1400)spawnGap-=220;
 if(tick%spawnGap===0)spawnObs();
 if(tick%moonGap===0)pips.push({x:W+40,y:groundY-40-Math.random()*(H*.42),r:9+Math.random()*3});
