@@ -49,17 +49,14 @@ ONLINE_SEC = 180
 # ============================================================
 # КРАШ: серверные раунды с реальными ставками игроков.
 # bet = окно ставок РОВНО 10 секунд, fly = полёт.
-# Длительность полёта для ВСЕХ иксов — одна формула:
-# чем выше икс, тем дольше летит ракета. Без замедлений.
-# Взрыв прошлого раунда НИКОГДА не переигрывается: сервер
-# не рассылает данные о прошлых взрывах, клиенты их не видят.
+# Раунды идут строго друг за другом: ставки -> полёт -> взрыв ->
+# СРАЗУ новое окно ставок. Никаких «вторых 10 секунд» и
+# «потерянных» раундов: якорь раундов всегда точно синхронизирован.
 # ============================================================
 CRASH_EPOCH = 1767225600000
 CRASH_BET_MS = 10000      # окно ставок: ровно 10 секунд
 CRASH_GROWTH = 0.06
 CRASH_MAXX = 4.1
-CRASH_FLY_MS = int(math.log(CRASH_MAXX) / CRASH_GROWTH * 1000)
-CRASH_ROUND_MS = CRASH_BET_MS + CRASH_FLY_MS
 CRASH_MIN_AMT = 10
 CRASH_MAX_AMT = 5000
 CRASH_BETS = {}
@@ -138,7 +135,6 @@ def cr_mult_of(idx):
 
 def cr_fly_ms(m):
     # Одна формула для всех иксов: полёт = log(икс)/темп.
-    # Никаких искусственных замедлений для низких иксов.
     if m <= 1.0:
         return 0
     return int(math.log(m) / CRASH_GROWTH * 1000)
@@ -153,31 +149,40 @@ def cr_rate_of(idx):
     return math.log(m) / (fly / 1000.0)
 
 
-# --- КРАШ: живой якорь раундов ---
+def cr_round_dur(idx):
+    """Длительность раунда: окно ставок + полёт этого раунда."""
+    return CRASH_BET_MS + cr_fly_ms(cr_mult_of(idx))
+
+
+# --- КРАШ: якорь раундов (точно синхронизирован, без перепрыгов) ---
 CRASH_ANCHOR = {"idx": None, "start": 0}
 
 
 def cr_anchor(ms):
-    if CRASH_ANCHOR["idx"] is None or ms < CRASH_ANCHOR["start"] - 2000:
-        idx = int((ms - CRASH_EPOCH) // CRASH_ROUND_MS)
-        CRASH_ANCHOR["idx"] = idx
-        CRASH_ANCHOR["start"] = CRASH_EPOCH + idx * CRASH_ROUND_MS
-    while True:
-        m = cr_mult_of(CRASH_ANCHOR["idx"])
-        dur = CRASH_BET_MS + cr_fly_ms(m)
-        if ms >= CRASH_ANCHOR["start"] + dur:
-            CRASH_ANCHOR["idx"] += 1
-            CRASH_ANCHOR["start"] += dur
-        else:
-            break
-    return CRASH_ANCHOR["idx"], CRASH_ANCHOR["start"]
+    if CRASH_ANCHOR["idx"] is not None and ms >= CRASH_ANCHOR["start"] - 2000:
+        idx = CRASH_ANCHOR["idx"]
+        start = CRASH_ANCHOR["start"]
+    else:
+        # грубая оценка по средней длительности, потом уточнение шагами
+        idx = int((ms - CRASH_EPOCH) // (CRASH_BET_MS + 20000))
+        start = CRASH_EPOCH + idx * (CRASH_BET_MS + 20000)
+    # если ушли вперёд реального времени — откатываемся назад
+    while start > ms:
+        idx -= 1
+        start -= cr_round_dur(idx)
+    # пока текущий раунд закончился — переходим к следующему
+    while ms >= start + cr_round_dur(idx):
+        start += cr_round_dur(idx)
+        idx += 1
+    CRASH_ANCHOR["idx"] = idx
+    CRASH_ANCHOR["start"] = start
+    return idx, start
 
 
 def cr_phase(ms):
     idx, start = cr_anchor(ms)
     off = ms - start
-    m = cr_mult_of(idx)
-    fly = cr_fly_ms(m)
+    fly = cr_fly_ms(cr_mult_of(idx))
     if off < CRASH_BET_MS:
         return idx, "bet", off, CRASH_BET_MS - off, idx
     return idx, "fly", off - CRASH_BET_MS, CRASH_BET_MS + fly - off, idx
@@ -238,8 +243,8 @@ def cr_state_response(user, ms):
         phase = "bet"
         m = 1.0
         rate = cr_rate_of(idx)
-    # Взрыв прошлого раунда НЕ рассылается: ни boomHappened, ни boomX.
-    # Клиент видит взрыв только живьём, во время полёта — ровно один раз.
+    # Взрыв прошлого раунда НЕ рассылается: клиент видит взрыв
+    # только живьём, во время полёта — ровно один раз.
     boom_happened = False
     boom_x = None
     with LOCK:
@@ -1191,6 +1196,11 @@ class ApiHandler(BaseHTTPRequestHandler):
                 ms = int(time.time() * 1000)
                 idx, ph, t, left, _prev = cr_phase(ms)
                 if ph != "bet":
+                    self._reply(200, b'{"ok": false, "error": "closed"}')
+                    return
+                # защита: ставки принимаются только пока окно открыто
+                # минимум 300 мс — ставка «на грани» не уйдёт в мёртвый раунд
+                if left < 300:
                     self._reply(200, b'{"ok": false, "error": "closed"}')
                     return
                 try:
