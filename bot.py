@@ -197,7 +197,7 @@ def cr_mult_at(ms):
 
 
 def cr_settle_auto(idx, ms):
-    """Авто-вывод на сервере: кому авто-икс уже достигнут — начисляем выигрыш."""
+    """Авто-вывод на сервере: кому авто-икс уже достигнут — начисляем РОВНО его икс."""
     with LOCK:
         rd = CRASH_BETS.get(idx)
         if not rd:
@@ -216,6 +216,20 @@ def cr_settle_auto(idx, ms):
                 changed = True
         if changed:
             save_players()
+
+
+def crash_auto_loop():
+    """Фоновый цикл: каждые ~120 мс проверяет текущий полёт и мгновенно
+    засчитывает авто-выводы по точному иксу, без ожидания опросов клиентов."""
+    while True:
+        try:
+            ms = int(time.time() * 1000)
+            idx, ph, t, left, _prev = cr_phase(ms)
+            if ph == "fly":
+                cr_settle_auto(idx, ms)
+        except Exception:
+            pass
+        time.sleep(0.12)
 
 
 def cr_state_response(user, ms):
@@ -1024,8 +1038,18 @@ class ApiHandler(BaseHTTPRequestHandler):
                 notify_admin(f"🪙 Подарок монет: {display_name(user)} → {PLAYERS.get(to, {}).get('name')}: {n} 🪙")
                 self._reply(200, b'{"ok": true}')
 
+            # ============================================================
+            # КРАШ: состояние раунда / ставка / забрать
+            # ============================================================
             elif self.path.startswith("/api/crash/state"):
                 user = validate_init_data(data.get("initData", ""))
+                # любой, кто смотрит краш — считается онлайн
+                if user:
+                    _uid = str(user.get("id", ""))
+                    with LOCK:
+                        _p = PLAYERS.get(_uid)
+                        if _p:
+                            _p["ts"] = time.time()
                 ms = int(time.time() * 1000)
                 cur, _start = cr_anchor(ms)
                 with LOCK:
@@ -1169,5 +1193,6 @@ def run_bot():
 if __name__ == "__main__":
     load_all()
     ensure_season()
+    threading.Thread(target=crash_auto_loop, daemon=True).start()
     threading.Thread(target=run_api, daemon=True).start()
     run_bot()
