@@ -145,6 +145,9 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
     <button class="btn btn-green" onclick="inviteFriend()">🤝 Пригласить друга</button>
     <button class="btn" id="admin-btn" style="background:#e67e22;display:none" onclick="renderAdmin()">🔔 Заявки</button>
   </div>
+  <div class="btn-row">
+    <button class="btn btn-teal" onclick="renderPromo()">🎟 Промокод</button>
+  </div>
 </div>
 
 <div id="crash-screen" class="modal">
@@ -241,6 +244,17 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
   <div id="lb-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
 </div>
 
+<div id="promo" class="modal">
+  <button class="close-modal" onclick="closeModal('promo')">✕</button>
+  <div class="modal-header" style="color:#f39c12">🎟 Промокод</div>
+  <div class="modal-sub">Введи промокод и получи луны. Один промокод — одна активация на игрока.</div>
+  <div style="width:100%;max-width:350px;display:flex;flex-direction:column;align-items:center">
+    <input id="promo-input" type="text" placeholder="ВВЕДИ ПРОМОКОД"
+           style="width:100%;background:#26262a;border:2px solid #3a3a3e;border-radius:14px;color:#fff;font-size:20px;font-weight:900;text-align:center;outline:none;padding:14px 10px;text-transform:uppercase"
+           oninput="this.value=this.value.toUpperCase()">
+    <button class="btn btn-green" style="margin-top:10px" onclick="activatePromo()">Активировать</button>
+  </div>
+</div>
 <canvas id="game"></canvas>
 <div id="runner-hud">
   <div class="rh-line rh-score" id="rh-score">🏆 Счёт: 0</div>
@@ -409,7 +423,6 @@ toast('Открываю счёт оплаты…');
 const r=await apiPost('/api/topup',{initData:tg.initData||'',stars:n});
 if(r&&r.ok&&r.invoice){try{tg.openInvoice(r.invoice);return}catch(e){}}
 tg.showAlert('Сервер оплаты недоступен. Попробуй позже.');haptic('heavy')}
-
 // ===== КВЕСТЫ =====
 const questsData=[
 {id:'moons',emoji:'🌙',name:'Собери 60 лун за день',goal:60,rStars:3},
@@ -433,6 +446,26 @@ if(state.quests.claimed[id]){toast('Уже забрано',true);return}
 if((state.quests.prog[id]||0)<q.goal){toast('Квест ещё не выполнен',true);haptic('heavy');return}
 state.quests.claimed[id]=true;state.stars+=q.rStars;
 saveState();syncToServer();toast('📜 Квест выполнен! +'+q.rStars+' ⭐');sfx('cash');haptic('success');renderQuests()}
+
+// ===== ПРОМОКОД =====
+function renderPromo(){sfx('click');
+$('promo-input').value='';
+$('promo').style.display='flex'}
+async function activatePromo(){sfx('click');
+if(!tg.initData){toast('Ошибка авторизации',true);haptic('heavy');return}
+const code=($('promo-input').value||'').trim();
+if(!code){toast('Впиши промокод',true);haptic('heavy');return}
+toast('Проверяю промокод…');
+const r=await apiPost('/api/promo',{initData:tg.initData||'',code:code});
+if(r&&r.ok){state.wallet=r.wallet;saveState();updateHUD();
+toast('🎟 Промокод активирован! +'+r.amount+' 🌙');sfx('gift');haptic('success');
+closeModal('promo')}
+else{const er=r&&r.error;
+if(er==='used')toast('Этот промокод уже активирован',true);
+else if(er==='limit')toast('Промокод исчерпан — все активации использованы',true);
+else if(er==='nocode')toast('Неверный промокод',true);
+else toast('Сервер недоступен. Попробуй позже',true);
+haptic('heavy')}}
 
 // ===== ПОДАРКИ =====
 const giftsData=[
@@ -555,15 +588,16 @@ const txt='Заходи в Мишку 🐻 — собираем луны и ло
 try{tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(txt))}
 catch(e){toast('Ссылка: '+link)}}
 // =========================================================
-// КРАШ v20 — сервер решает всё, клиент только показывает.
+// КРАШ v21 — сервер решает всё, клиент только показывает.
 // bet: таймер ВЕДЁТСЯ ТОЛЬКО СЕРВЕРОМ (crS.left) — локального
 // отсчёта «10 секунд» после взрыва не существует, повтор
 // таймера невозможен технически.
 // fly: икс растёт по СЕРВЕРНОМУ темпу (rate), полёт минимум
 // 2 секунды при любом иксе. Клиент досчитывает икс между
 // опросами и взрывает ракету точно в момент достижения точки
-// взрыва — раунды x1.02 не «зависают» и не сгорают незаметно.
-// Взрыв — один на раунд (память crBoomedIdx).
+// взрыва — раунды от x1.01 до х1.10 не «зависают» и не сгорают незаметно.
+// Взрыв — один на раунд (память crBoomedIdx + crBoomSfxRidx:
+// звук взрыва проигрывается ровно ОДИН раз за раунд).
 // Авто-вывод: клиент шлёт свой ТОЧНЫЙ икс мгновенно, сервер
 // начисляет ровно по нему; «nobet» при живом полёте = уже
 // засчитано сервером — молча показываем «Забрано».
@@ -580,6 +614,7 @@ let crStars=[],crShake=0,crFlash=0;
 let crShards=[],crTrail=[],crSparks=[],crSmoke=[],crFloat=null;
 let crSyncLocal=0,crPollBusy=false;
 let crBoomAnim=0,crBoomT=0,crBoomX=0,crBoomedIdx=-1;
+let crBoomSfxRidx=-1;
 let crBoomPX=0,crBoomPY=0;
 let crIgnite=0,crLastSec=-1;
 let crRows=[],crLastFeedT=0;
@@ -594,7 +629,7 @@ $('menu').style.display='none';$('crash-screen').style.display='flex';
 isCrash=true;crS=null;crIdx=-1;crPhase='bet';crMult=1;crRate=CR_GROWTH;crPlaced=false;crCashed=false;crFrozen=0;
 crBetAuto=null;crAutoPending=false;
 crStars=[];crShards=[];crTrail=[];crSparks=[];crSmoke=[];crShake=0;crFlash=0;
-crBoomAnim=0;crBoomT=0;crBoomedIdx=-1;crIgnite=0;crFloat=null;crRows=[];
+crBoomAnim=0;crBoomT=0;crBoomedIdx=-1;crBoomSfxRidx=-1;crIgnite=0;crFloat=null;crRows=[];
 resizeCrash();
 $('bet-auto-check').className=crAutoOn?'on':'';
 $('bet-auto-check').innerText=crAutoOn?'✓':'';
@@ -605,10 +640,15 @@ $('crash-screen').style.display='none';$('menu').style.display='flex';
 setMusic('menu');updateHUD();syncToServer()}
 
 function triggerBoom(x,roundIdx){if(crBoomAnim)return;
+const ridx=(roundIdx!=null)?roundIdx:crIdx;
+if(crBoomedIdx===ridx)return;
 crBoomAnim=1;crBoomT=0;crBoomX=Number(x||0);
-crBoomedIdx=(roundIdx!=null)?roundIdx:crIdx;
+crBoomedIdx=ridx;
 crBoomPX=crRocketX;crBoomPY=crRocketY;
-crShake=16;crFlash=.75;engineStop();sfx('boom');haptic('heavy');
+const firstBoom=crBoomSfxRidx!==ridx;
+crBoomSfxRidx=ridx;
+crShake=firstBoom?16:6;crFlash=firstBoom?.75:.3;
+if(firstBoom){engineStop();sfx('boom');haptic('heavy')}
 crShards=[];for(let i=0;i<34;i++){const a=Math.random()*6.28,sp=2+Math.random()*6.5;
 crShards.push({x:crBoomPX,y:crBoomPY,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2.5,l:44+Math.random()*36,c:i%3===0?'#fff6cf':(i%3===1?'#ffd54a':'#ff8a3c')})}
 crSmoke=[];for(let i=0;i<10;i++){crSmoke.push({x:crBoomPX+(Math.random()-.5)*20,y:crBoomPY+(Math.random()-.5)*20,r:8+Math.random()*10,l:50+Math.random()*40})}
@@ -639,7 +679,6 @@ if(crPhase==='bet'&&prev==='fly')engineStop();
 if(crPhase==='bet'&&prev!=='bet'&&!crBoomAnim)sfx('go');
 }}catch(e){}
 crPollBusy=false}
-
 function renderChips(arr){const c=$('cr-chips');if(!c)return;
 c.innerHTML=arr.map((m,i)=>{const cls=m<2?'lo':(m<3.5?'mid':'hi');
 return`<span class="cr-chip ${cls}${i===0?' hot':''}">x${Number(m).toFixed(2)}</span>`}).join('')}
@@ -723,14 +762,14 @@ else toast('Не успел — раунд закончился',true)}}
 
 function crashTick(){if(!isCrash)return;
 const now=Date.now();
-if(!crPollBusy&&now-crSyncLocal>700)crashPoll();
+// опрос каждые 400 мс: при входе в краш состояние приходит почти
+// мгновенно — ракета видна сразу, если она уже летит
+if(!crPollBusy&&now-crSyncLocal>400)crashPoll();
 if(!crS){$('cr-timer').innerText='Подключаюсь…';return}
 const el=now-crSyncLocal;
 const btn=$('cr-action'),tf=$('cr-timerfill'),mEl=$('cr-mult'),wEl=$('cr-win');
 if(crPhase==='bet'){
 crMult=1;
-// таймер ВЕДЁТСЯ ТОЛЬКО СЕРВЕРОМ: остаток = left минус локальная дельта.
-// Локального отсчёта «10 с» после взрыва нет — повтор невозможен.
 const left=Math.max(0,crS.left-el);
 if(left<=0&&!crPollBusy)crashPoll();
 $('cr-timer').innerText='⏱ До взлёта осталось '+Math.ceil(left/1000)+' с';
@@ -749,11 +788,8 @@ mEl.textContent='x1.00';mEl.style.color='#9fd9a0';
 wEl.textContent=''}}
 else if(crPhase==='fly'){
 const cap=(crS.crashAt!=null)?Number(crS.crashAt):999;
-// икс растёт по СЕРВЕРНОМУ темпу — у всех одинаково и ровно
-// до точки взрыва. Полёт минимум 2 с, раунды x1.02 взрываются видимо.
 crMult=Math.max(1.01,crS.mult*Math.exp(crRate*el/1000));
 if(crMult>=cap-0.003){
-// клиент ДОСЧИТАЛ до точки взрыва — взрываем сразу, не ждём опрос
 crMult=cap;
 crPhase='bet';
 crLastSec=-1;
@@ -783,7 +819,6 @@ if(crBoomAnim>0){crBoomT++;if(crBoomT>110)crBoomAnim=0}
 renderFeedLive()}
 
 function updateCrashFx(){crStars.forEach(s=>s.p+=.02+s.z*.03)}
-
 // Ракета: корпус, нос, стабилизаторы, пламя, мишка ВНУТРИ иллюминатора
 function drawRocket(c,x,y,tilt,scale){
 c.save();c.translate(x,y);c.rotate(tilt);c.scale(scale,scale);
@@ -856,7 +891,7 @@ fg3.addColorStop(.45,'rgba(255,150,40,'+a*.85+')');
 fg3.addColorStop(1,'rgba(255,60,20,0)');
 c.fillStyle=fg3;c.beginPath();c.arc(crBoomPX,crBoomPY,fr,0,6.28);c.fill();
 for(let k=0;k<3;k++){const rr=fr*1.2+k*30+crBoomT*2.2;
-c.strokeStyle='rgba(255,225,160,'+Math.max(0,a*.6-k*.18)+')';ctx.lineWidth=Math.max(.5,3-k*.6);
+c.strokeStyle='rgba(255,225,160,'+Math.max(0,a*.6-k*.18)+')';c.lineWidth=Math.max(.5,3-k*.6);
 c.beginPath();c.arc(crBoomPX,crBoomPY,rr,0,6.28);c.stroke()}
 crShards.forEach(s=>{c.globalAlpha=Math.min(1,s.l/44);
 c.fillStyle=s.c;c.fillRect(s.x-2.2,s.y-2.2,4.4,4.4)});
@@ -903,284 +938,146 @@ let obs=[],pips=[],parts=[],drops=[],splashes=[],darkClouds=[],hills=[];
 let groundY=0,shieldOn=false;
 let expl=null,flashA=0,rings=[];
 let lightT=420,lightFlash=0;
+// ===== ФОН РАННЕРА / МЕНЮ =====
+function initBg(){hills=[];
+for(let i=0;i<7;i++)hills.push({x:Math.random()*W,w:120+Math.random()*180,h:60+Math.random()*90,sp:.15+Math.random()*.3,c:['#0f1c12','#122016','#0c1710'][i%3]});
+if(!isRunner&&!isCrash){crStars=[];for(let i=0;i<60;i++)crStars.push({x:Math.random()*W,y:Math.random()*H*.7,r:.4+Math.random()*1.4,p:Math.random()*6.28,z:.3+Math.random()*.9})}}
+function initRain(){drops=[];
+for(let i=0;i<Math.floor(W/9);i++)drops.push({x:Math.random()*W,y:Math.random()*H,l:7+Math.random()*9,s:7+Math.random()*6})}
+function splash(x,y){for(let i=0;i<3;i++)splashes.push({x:x+(Math.random()-.5)*4,y:y,vx:(Math.random()-.5)*1.4,vy:-1-Math.random()*1.4,l:14+Math.random()*10})}
 
-function initBg(){
-darkClouds=[];for(let i=0;i<7;i++)darkClouds.push({x:Math.random()*W,y:H*.02+Math.random()*H*.16,w:120+Math.random()*160,h:34+Math.random()*26,s:.2+Math.random()*.5,a:.5+Math.random()*.35});
-hills=[];for(let i=0;i<10;i++)hills.push({x:i*220,w:180+Math.random()*120,h:50+Math.random()*60})}
-function initRain(){drops=[];for(let i=0;i<130;i++)drops.push({x:Math.random()*W,y:Math.random()*H,len:9+Math.random()*11,sp:10+Math.random()*7,w:.8+Math.random()*1});
-splashes=[]}
-
-function startRunner(){sfx('click');resizeCv();
-$('menu').style.display='none';$('game-over').style.display='none';
-// в раннере скрыта вся верхняя полоска (луны, звёзды, звук) —
-// вместо неё сверху пилюли «Счёт · Рекорд · 🌙»
-$('hud').style.display='none';$('runner-hud').style.display='flex';
+// ===== РАННЕР =====
+function startRunner(){sfx('go');
+$('menu').style.display='none';
 isRunner=true;rOver=false;paused=false;
-speed=BASE_SPEED;score=0;runMoons=0;dist=0;tick=0;spawnGap=3600;moonGap=MOON_AVG_FRAMES;jumpBuf=0;
-bear={x:Math.max(70,W*.16),y:0,vy:0,onG:true,sq:1,rot:0};
-obs=[];pips=[];parts=[];expl=null;flashA=0;rings=[];
-shieldOn=false;lightT=420;lightFlash=0;
-initBg();initRain();
-if((state.upgrades.shield||0)>0&&Math.random()<state.upgrades.shield*.08){shieldOn=true;toast('🛡 Щит активен!');sfx('shield')}
-updateRunnerHud();
-setMusic('runner');if(sound.on)startRainAudio()}
-function restoreHud(){$('hud').style.display='flex'}
-function restartRunner(){restoreHud();startRunner()}
-function exitRunner(){isRunner=false;stopRainAudio();restoreHud();
-$('menu').style.display='flex';$('runner-hud').style.display='none';$('game-over').style.display='none';
-setMusic('menu');updateHUD()}
-
-function runnerJump(){if(!isRunner||rOver||paused)return;
-if(bear.onG){bear.vy=JUMP;bear.onG=false;bear.sq=.75;
-for(let i=0;i<8;i++)parts.push({x:bear.x,y:groundY,vx:-1-Math.random()*2,vy:-Math.random()*2,l:20,c:'#9fb2c8'});sfx('jump');haptic('light')}
-else if(bear.y>-40)jumpBuf=8}
-
-function spawnObs(){const pool=['tree','rock','spike'];
-const k=pool[Math.floor(Math.random()*pool.length)];
-let o;
-if(k==='tree')o={k,y:groundY,w:26,h:38+Math.random()*12};
-else if(k==='rock')o={k,y:groundY,w:28+Math.random()*10,h:20+Math.random()*8};
-else o={k:'spike',y:groundY,w:18,h:22+Math.random()*8};
-obs.push(Object.assign(o,{x:W+40}));
-spawnGap=1400+Math.random()*900}
-
-function runnerHit(o){if(shieldOn){shieldOn=false;sfx('shield');haptic('light');
-obs.splice(obs.indexOf(o),1);
-for(let i=0;i<12;i++)parts.push({x:o.x,y:o.y-o.h/2,vx:(Math.random()-.5)*4,vy:-Math.random()*4,l:24,c:'#9ad7ff'});
-return}
-dieRunner()}
-
-function dieRunner(){rOver=true;
-musicStop();stopRainAudio();sfx('boom');haptic('heavy');
-const ex=bear.x,ey=bear.y+groundY-18;
-expl={x:ex,y:ey,t:0};flashA=1;
-rings=[{r:8,v:6.5,a:1},{r:4,v:4,a:.95},{r:2,v:2.6,a:.9}];
-for(let i=0;i<70;i++){const a=Math.random()*6.28,sp=1.5+Math.random()*8;
-parts.push({x:ex,y:ey,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-3,l:40+Math.random()*34,grav:.14,
-c:i%4===0?'#fff6cf':(i%4===1?'#ffd54a':(i%4===2?'#ff8a3c':'#ff4d2e')),big:i%3===0})}
-for(let i=0;i<16;i++){parts.push({x:ex,y:ey,vx:(Math.random()-.5)*3,vy:-1-Math.random()*3,l:60+Math.random()*30,grav:.03,c:'rgba(70,75,85,.6)',big:true,smoke:true})}
-state.wallet+=runMoons;state.stats.games++;state.stats.moonsEarned+=runMoons;
-state.best=Math.max(state.best||0,Math.floor(score));
-qAdd('moons',runMoons);qAdd('runs',1);
-$('final-score').innerText='Счёт: '+Math.floor(score)+' · собрано 🌙 '+runMoons+(state.best===Math.floor(score)?' · НОВЫЙ РЕКОРД!':'');
-saveState();syncToServer();
-setTimeout(()=>{if(rOver)$('game-over').style.display='block'},1200);
-updateRunnerHud();updateHUD()}
-
-function updateFx(){
-for(let i=parts.length-1;i>=0;i--){const pt=parts[i];pt.x+=(pt.vx||0);pt.y+=(pt.vy||0);pt.vy=(pt.vy||0)+(pt.grav!==undefined?pt.grav:.08);
-if(pt.smoke)pt.r=(pt.r||3)+.18;
-pt.l--;if(pt.l<=0)parts.splice(i,1)}
-if(expl)expl.t++;
-if(flashA>0)flashA*=.9;
-rings.forEach(r=>{r.r+=r.v;r.v*=.95;r.a*=.93});
-if(isRunner){
-drops.forEach(d=>{d.y+=d.sp;d.x-=d.sp*.28;
-if(d.y>groundY){if(Math.random()<.35)splashes.push({x:d.x,y:groundY-2,r:1,a:.55});
-d.y=-20-Math.random()*30;d.x=Math.random()*(W+120)}});
-splashes.forEach(s=>{s.r+=.55;s.a-=.05});
-if(splashes.length>60)splashes.splice(0,splashes.length-60);
-darkClouds.forEach(c=>{c.x-=speed*.06*c.s;if(c.x<-c.w)c.x=W+c.w});
-lightT--;
-if(lightT<=0){lightFlash=.65;lightT=380+Math.random()*700;if(sound.on)sfx('thunder')}
-if(lightFlash>0)lightFlash*=.9}}
-
-function runnerTick(){if(!isRunner||paused||rOver)return;
-const target=BASE_SPEED+(MAX_SPEED-BASE_SPEED)*(1-Math.exp(-score/9000));
-speed+=(target-speed)*.03;
-dist+=speed;tick++;
-// счёт растёт в 5 раз медленнее прежнего
-score+=speed*.024;
-spawnGap-=speed;
-if(spawnGap<=0)spawnObs();
-moonGap--;
-if(moonGap<=0){pips.push({x:W+40,y:groundY-(55+Math.random()*55),r:13,ph:Math.random()*6.28});
-moonGap=MOON_AVG_FRAMES-120+Math.floor(Math.random()*240)}
-bear.vy+=GRAV;bear.y+=bear.vy;
-if(bear.y>=0){
-if(!bear.onG){bear.sq=1.2;
-if(jumpBuf>0){bear.y=0;bear.vy=JUMP;bear.onG=false;jumpBuf=0;
-for(let i=0;i<6;i++)parts.push({x:bear.x,y:groundY,vx:-1-Math.random(),vy:-Math.random()*2,l:16,c:'#9fb2c8'});sfx('jump')}
-else{bear.y=0;bear.vy=0;bear.onG=true}}
-else{bear.y=0;bear.vy=0}}
-if(jumpBuf>0)jumpBuf--;
-bear.sq+=(1-bear.sq)*.15;
-bear.rot=bear.onG?0:Math.max(-.3,Math.min(.45,bear.vy*.035));
-if(bear.onG&&tick%4===0)parts.push({x:bear.x-8,y:groundY,vx:-1-Math.random(),vy:-Math.random()*1.2,l:16,c:'#5a6472'});
-for(let i=obs.length-1;i>=0;i--){const o=obs[i];o.x-=speed;
-if(o.x<-60){obs.splice(i,1);continue}
-const bx=bear.x,by=bear.y+groundY-16;
-if(bx+13>o.x-o.w/2+3&&bx-13<o.x+o.w/2-3&&by>o.y-o.h-6&&bear.y+groundY-4>o.y-o.h)runnerHit(o)}
-for(let i=pips.length-1;i>=0;i--){const p=pips[i];p.x-=speed;p.ph+=.05;
-const mr=magnetRadius();
-const dx=bear.x-p.x,dy=(bear.y+groundY-18)-p.y,d2=Math.sqrt(dx*dx+dy*dy);
-if(d2<mr){p.x+=dx*.2;p.y+=dy*.2}
-if(d2<32){pips.splice(i,1);runMoons++;sfx('moon');
-parts.push({x:p.x,y:p.y,vx:0,vy:-2,l:30,txt:'+1 🌙',c:'#cfd8dc'});
-continue}
-if(p.x<-30)pips.splice(i,1)}
-if(tick%12===0)updateRunnerHud()}
-
-function updateRunnerHud(){$('rh-score').innerText='🏆 Счёт: '+Math.floor(score);
+$('game-over').style.display='none';
+speed=BASE_SPEED;score=0;runMoons=0;dist=0;tick=0;spawnGap=3600;moonGap=MOON_AVG_FRAMES;
+bear={x:90,y:0,vy:0,onG:true,sq:1,rot:0};
+obs=[];pips=[];parts=[];splashes=[];
+shieldOn=Math.random()<(state.upgrades.shield||0)*.08;
+expl=null;flashA=0;rings=[];
 $('rh-best').innerText='Рекорд: '+Math.floor(state.best||0);
-$('rh-moons').innerText='🌙 '+Math.floor(runMoons)+(shieldOn?' · 🛡 щит':'')}
+$('rh-moons').innerText='🌙 0';
+setMusic('runner');startRainAudio();updateHUD()}
+function restartRunner(){startRunner()}
+function exitRunner(){isRunner=false;rOver=false;paused=false;
+$('game-over').style.display='none';$('menu').style.display='flex';
+stopRainAudio();setMusic('menu');updateHUD();syncToServer()}
+function jump(){if(!isRunner||rOver||paused)return;
+if(bear.onG){bear.vy=JUMP;bear.onG=false;sfx('jump');haptic('light')}else jumpBuf=9}
+function endRun(){rOver=true;sfx('boom');haptic('heavy');engineStop();
+const best=Math.floor(state.best||0);
+state.stats.games=(state.stats.games||0)+1;state.stats.moonsEarned=(state.stats.moonsEarned||0)+runMoons;
+if(score>best){state.best=score;saveState();syncToServer();
+toast('🎉 Новый рекорд: '+score+'!');sfx('win')}
+else saveState();
+qAdd('runs',1);qAdd('moons',runMoons);
+$('final-score').innerText='Счёт: '+score+' · Рекорд: '+Math.floor(state.best||0)+' · Лун: '+runMoons;
+$('game-over').style.display='block';updateHUD()}
 
-function drawRunner(){ctx.clearRect(0,0,W,H);
-const sky=ctx.createLinearGradient(0,0,0,groundY);
-sky.addColorStop(0,'#232a33');sky.addColorStop(.5,'#39434f');sky.addColorStop(1,'#4c5661');
-ctx.fillStyle=sky;ctx.fillRect(0,0,W,groundY);
-ctx.save();
-if(lightFlash>.02){ctx.fillStyle='rgba(220,235,255,'+lightFlash+')';ctx.fillRect(0,0,W,H);
-ctx.strokeStyle='rgba(240,248,255,'+(lightFlash+.25)+')';ctx.lineWidth=2.5;
-ctx.beginPath();let lx=W*(.25+Math.random()*.5),ly=0;
-ctx.moveTo(lx,ly);
-for(let i=0;i<5;i++){lx+=(Math.random()-.5)*36;ly+=H*.07;ctx.lineTo(lx,ly)}
-ctx.stroke()}
-darkClouds.forEach(c=>{
-ctx.globalAlpha=c.a;ctx.fillStyle='#2c333d';
-ctx.beginPath();ctx.ellipse(c.x,c.y,c.w,c.h,0,0,6.28);ctx.fill();
-ctx.beginPath();ctx.ellipse(c.x+c.w*.45,c.y+8,c.w*.6,c.h*.75,0,0,6.28);ctx.fill();
-ctx.beginPath();ctx.ellipse(c.x-c.w*.45,c.y+10,c.w*.55,c.h*.7,0,0,6.28);ctx.fill();
-ctx.globalAlpha=c.a*.7;ctx.fillStyle='#3a424d';
-ctx.beginPath();ctx.ellipse(c.x+8,c.y-c.h*.4,c.w*.7,c.h*.6,0,0,6.28);ctx.fill();
-ctx.globalAlpha=1});
-hills.forEach(h=>{const hx=h.x-(dist*.25)%2200;if(hx>-300&&hx<W+300){
-ctx.fillStyle='rgba(52,60,72,.75)';
-ctx.beginPath();ctx.moveTo(hx-60,groundY);
-ctx.quadraticCurveTo(hx+h.w*.5,groundY-h.h,hx+h.w+60,groundY);
-ctx.fill()}});
-ctx.fillStyle='#2a313c';ctx.fillRect(0,groundY,W,H-groundY);
-ctx.fillStyle='#343d4a';ctx.fillRect(0,groundY,W,5);
-for(let i=0;i<5;i++){const px=((i*260)-(dist*.9)%(1300)+1300)%1300-100;
-ctx.globalAlpha=.5;ctx.fillStyle='#3d4a5c';
-ctx.beginPath();ctx.ellipse(px,groundY+14,52,6,0,0,6.28);ctx.fill();
-ctx.globalAlpha=.25+.15*Math.sin(tick*.1+i);
-ctx.fillStyle='#6b7d94';
-ctx.beginPath();ctx.ellipse(px,groundY+14,40,3.5,0,0,6.28);ctx.fill();ctx.globalAlpha=1}
-ctx.fillStyle='rgba(255,255,255,.05)';
-for(let x=-(dist%40);x<W;x+=40)ctx.fillRect(x,groundY+6,20,2.5);
-ctx.restore();
-ctx.strokeStyle='rgba(170,190,215,.42)';ctx.lineWidth=1.1;
-drops.forEach(d=>{ctx.globalAlpha=.25+.3*Math.random();
-ctx.beginPath();ctx.moveTo(d.x,d.y);ctx.lineTo(d.x-d.len*.28,d.y-d.len);ctx.stroke()});
-ctx.globalAlpha=1;
-splashes.forEach(s=>{if(s.a<=0)return;ctx.globalAlpha=s.a;
-ctx.strokeStyle='#8fa6bf';ctx.lineWidth=1.2;
-ctx.beginPath();ctx.ellipse(s.x,s.y,s.r*2,s.r*.7,0,0,6.28);ctx.stroke()});
-ctx.globalAlpha=1;
-obs.forEach(o=>{
-if(o.k==='tree'){ctx.fillStyle='#4a3b2f';ctx.fillRect(o.x-5,o.y-o.h,10,o.h);
-ctx.fillStyle='#2f5d3a';ctx.beginPath();ctx.arc(o.x,o.y-o.h-10,17,0,6.28);ctx.arc(o.x-12,o.y-o.h+2,12,0,6.28);ctx.arc(o.x+12,o.y-o.h+2,12,0,6.28);ctx.fill();
-ctx.fillStyle='rgba(255,255,255,.14)';ctx.beginPath();ctx.arc(o.x-5,o.y-o.h-14,7,0,6.28);ctx.fill()}
-else if(o.k==='rock'){ctx.fillStyle='#5d6773';ctx.beginPath();ctx.moveTo(o.x-o.w/2,o.y);
-ctx.lineTo(o.x-o.w*.2,o.y-o.h);ctx.lineTo(o.x+o.w*.25,o.y-o.h*.8);ctx.lineTo(o.x+o.w/2,o.y);ctx.fill();
-ctx.fillStyle='rgba(255,255,255,.18)';ctx.beginPath();ctx.arc(o.x-4,o.y-o.h+4,4,0,6.28);ctx.fill()}
-else{ctx.fillStyle='#9aa7b4';ctx.beginPath();ctx.moveTo(o.x-o.w/2,o.y);
-ctx.lineTo(o.x,o.y-o.h);ctx.lineTo(o.x+o.w/2,o.y);ctx.fill();
-ctx.fillStyle='rgba(255,255,255,.3)';ctx.beginPath();ctx.moveTo(o.x-2,o.y);ctx.lineTo(o.x,o.y-o.h);ctx.lineTo(o.x+2,o.y);ctx.fill()}});
-pips.forEach(p=>{ctx.save();
-ctx.translate(p.x,p.y+Math.sin(p.ph)*4);
-ctx.shadowColor='#e8eefc';ctx.shadowBlur=14;
-ctx.font='26px serif';ctx.textAlign='center';ctx.textBaseline='middle';
-ctx.fillText('🌙',0,0);
-ctx.restore()});
-if(rOver&&expl){const t=expl.t,ex=expl.x,ey=expl.y;
-const fr=Math.min(130,10+t*3.4);
-const fg=ctx.createRadialGradient(ex,ey,0,ex,ey,fr);
-const coreA=Math.max(0,.95-t*.028),midA=Math.max(0,.75-t*.024);
-fg.addColorStop(0,'rgba(255,255,225,'+coreA+')');
-fg.addColorStop(.45,'rgba(255,150,40,'+midA+')');
-fg.addColorStop(1,'rgba(255,60,20,0)');
-ctx.fillStyle=fg;ctx.beginPath();ctx.arc(ex,ey,fr,0,6.28);ctx.fill();
-rings.forEach(r=>{if(r.a<=.02)return;
-ctx.strokeStyle='rgba(255,225,160,'+r.a+')';ctx.lineWidth=3.5;
-ctx.beginPath();ctx.arc(ex,ey,r.r,0,6.28);ctx.stroke()});
-if(t<28){ctx.font='20px serif';ctx.textAlign='center';
-ctx.globalAlpha=Math.max(0,1-t/28);
-ctx.fillText('🧸',ex-(t*1.4),ey-t*1.9);
-ctx.fillText('🧸',ex+(t*1.6),ey-t*1.2)}}
-parts.forEach(pt=>{if(pt.l<=0)return;
-if(pt.txt){ctx.globalAlpha=Math.min(1,pt.l/20);ctx.fillStyle=pt.c;ctx.font='bold 13px Segoe UI';
-ctx.fillText(pt.txt,pt.x,pt.y)}
-else if(pt.smoke){ctx.globalAlpha=Math.min(.5,pt.l/90);ctx.fillStyle='#555';
-ctx.beginPath();ctx.arc(pt.x,pt.y,pt.r||3,0,6.28);ctx.fill()}
-else{ctx.globalAlpha=Math.min(1,pt.l/26);
-ctx.fillStyle=pt.c;
-if(pt.big)ctx.fillRect(pt.x-2.2,pt.y-2.2,4.4,4.4);
-else{ctx.beginPath();ctx.arc(pt.x,pt.y,2.6,0,6.28);ctx.fill()}}});
-ctx.globalAlpha=1;
-if(flashA>.02){ctx.fillStyle='rgba(255,240,210,'+flashA+')';ctx.fillRect(0,0,W,H)}
-if(!rOver){const bob=bear.onG?Math.abs(Math.sin(tick*.18))*2:0;
-const bx=bear.x,by=bear.y+groundY-18-bob;
-ctx.save();ctx.translate(bx,by);ctx.rotate(bear.rot);
-const sqx=2-bear.sq;ctx.scale(sqx,bear.sq);
-if(shieldOn){ctx.strokeStyle='rgba(154,215,255,'+(.5+.3*Math.sin(tick*.2))+')';ctx.lineWidth=3;
-ctx.beginPath();ctx.arc(0,0,26+Math.sin(tick*.2)*2,0,6.28);ctx.stroke()}
-ctx.font='36px serif';ctx.textAlign='center';ctx.textBaseline='middle';
-ctx.fillText('🐻',0,0);ctx.restore()}
-if(Math.random()<.4){ctx.globalAlpha=.14;ctx.fillStyle='#cfe0f5';
-ctx.beginPath();ctx.arc(Math.random()*W,Math.random()*H*.7,1.6,0,6.28);ctx.fill();ctx.globalAlpha=1}
-ctx.restore()}
+function spawnObs(){const kinds=[0,1,2];const k=kinds[Math.floor(Math.random()*kinds.length)];
+if(k===0)obs.push({x:W+40,w:22,h:34,y:0,k:0});
+else if(k===1)obs.push({x:W+40,w:26,h:26,y:0,k:1});
+else{obs.push({x:W+40,w:46,h:20,y:0,k:2});if(Math.random()<.5)obs.push({x:W+96,w:22,h:30,y:0,k:0})}}
 
-// ===== ВВОД =====
-document.addEventListener('touchstart',e=>{if(isRunner&&!paused&&!rOver&&!(e.target&&e.target.closest('button')))runnerJump()},{passive:true});
-document.addEventListener('mousedown',()=>{if(isRunner&&!paused&&!rOver)runnerJump()});
-document.addEventListener('keydown',e=>{if((e.code==='Space'||e.code==='ArrowUp')&&isRunner&&!paused&&!rOver){runnerJump();e.preventDefault()}});
+function runnerTick(){
+if(paused||rOver)return;
+tick++;
+speed=BASE_SPEED+(MAX_SPEED-BASE_SPEED)*Math.min(1,dist/90000);
+dist+=speed;
+bear.sq+=(1-bear.sq)*.2;
+bear.rot+=(0-bear.rot)*.25;
+if(!bear.onG){bear.vy+=GRAV;bear.y+=bear.vy;
+if(bear.y>=0){bear.y=0;bear.vy=0;bear.onG=true;if(jumpBuf>0){bear.vy=JUMP;bear.onG=false;jumpBuf=0;sfx('jump')}}}
+else if(jumpBuf>0)jumpBuf--;
+if(tick%900===0&&spawnGap>1400)spawnGap-=220;
+if(tick%spawnGap===0)spawnObs();
+if(tick%moonGap===0)pips.push({x:W+40,y:groundY-40-Math.random()*(H*.42),r:9+Math.random()*3});
+const bearBox={x:bear.x-16,y:groundY+bear.y-30,w:32,h:30};
+for(let i=obs.length-1;i>=0;i--){const o=obs[i];o.x-=speed;
+if(shieldOn&&o.x+o.w>bearBox.x&&o.x<bearBox.x+bearBox.w&&groundY-o.h<bearBox.y+bearBox.h){
+shieldOn=false;sfx('shield');haptic('success');toast('🛡 Щит спас!');
+obs.splice(i,1);continue}
+if(o.x+o.w>bearBox.x&&o.x<bearBox.x+bearBox.w&&groundY-o.h<bearBox.y+bearBox.h){endRun();return}
+if(o.x<-60)obs.splice(i,1)}
+for(let i=pips.length-1;i>=0;i--){const p=pips[i];p.x-=speed;
+const dx=p.x-bearBox.x-16,dy=p.y-(bearBox.y+15),d=Math.hypot(dx,dy);
+if(d<magnetRadius()){p.x+=(bearBox.x+16-p.x)*.14;p.y+=(bearBox.y+15-p.y)*.14}
+if(d<26){pips.splice(i,1);runMoons++;score+=5;sfx('moon');
+parts.push({x:p.x,y:p.y,vx:-1,vy:-1,l:18,c:'#f1c40f'});
+$('rh-moons').innerText='🌙 '+runMoons;continue}
+if(p.x<-30)pips.splice(i,1)}
+score+=1;
+drops.forEach(d=>{d.y+=d.s;if(d.y>groundY){if(Math.random()<.35)splash(d.x,groundY);d.y=-10;d.x=Math.random()*W}});
+splashes.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.vy+=.12;s.l--});
+splashes=splashes.filter(s=>s.l>0);
+lightT--;if(lightT<=0){lightFlash=1;lightT=380+Math.random()*500;sfx('thunder')}
+lightFlash*=.92;
+parts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.l--});
+parts=parts.filter(p=>p.l>0);
+$('rh-score').innerText='🏆 Счёт: '+score;
+$('rh-best').innerText='Рекорд: '+Math.floor(Math.max(state.best||0,score))}
 
-// ===== ФОН МЕНЮ =====
-let mSnow=[],mT=0;
-function initMenuBg(){mSnow=[];
-for(let i=0;i<60;i++)mSnow.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2,sp:.4+Math.random()*.9,dr:(Math.random()-.5)*.4})}
-function menuTick(){mT++;
-ctx.clearRect(0,0,W,H);
-const sky=ctx.createLinearGradient(0,0,0,H);
-sky.addColorStop(0,'#0a0e1e');sky.addColorStop(.6,'#141c33');sky.addColorStop(1,'#0a0f1c');
-ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
-ctx.fillStyle='rgba(230,240,255,.85)';ctx.beginPath();ctx.arc(W*.78,H*.12,30,0,6.28);ctx.fill();
-ctx.fillStyle='#141c33';ctx.beginPath();ctx.arc(W*.78+11,H*.10,25,0,6.28);ctx.fill();
-for(let i=0;i<40;i++){const sx=(i*211)%W,sy=(i*127)%(H*.5);
-ctx.globalAlpha=.3+.5*Math.abs(Math.sin(mT*.03+i));
-ctx.fillStyle='#dfe9ff';ctx.fillRect(sx,sy,1.4,1.4)}
-ctx.globalAlpha=1;
-mSnow.forEach(s=>{s.y+=s.sp;s.x+=s.dr;
-if(s.y>H){s.y=-6;s.x=Math.random()*W}
-ctx.globalAlpha=.55;ctx.fillStyle='#e3f2fd';
-ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,6.28);ctx.fill()});
-ctx.globalAlpha=1;
-ctx.fillStyle='#111a2e';ctx.beginPath();ctx.moveTo(0,H*.8);
-for(let x=0;x<=W;x+=70)ctx.lineTo(x,H*.8-Math.sin(x*.008+mT*.002)*26);
-ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
-ctx.fillStyle='#16213a';ctx.fillRect(0,H-26,W,26)}
+function drawRunner(){const c=ctx;c.clearRect(0,0,W,H);
+const g=c.createLinearGradient(0,0,0,H);
+g.addColorStop(0,'#0b1024');g.addColorStop(.6,'#131a30');g.addColorStop(1,'#1a2338');
+c.fillStyle=g;c.fillRect(0,0,W,H);
+crStars.forEach(s=>{s.p+=.015;s.x-=.1*s.z;if(s.x<0)s.x=W;
+c.globalAlpha=.3+.5*Math.abs(Math.sin(s.p));c.fillStyle='#cfe0ff';
+c.beginPath();c.arc(s.x,s.y,s.r,0,6.28);c.fill()});
+c.globalAlpha=1;
+hills.forEach(h2=>{h2.x-=speed*h2.sp*.3;if(h2.x<-h2.w)h2.x=W+Math.random()*120;
+c.fillStyle=h2.c;c.beginPath();c.moveTo(h2.x,groundY);
+c.quadraticCurveTo(h2.x+h2.w/2,groundY-h2.h,h2.x+h2.w,groundY);c.fill()});
+c.fillStyle='rgba(255,255,255,.04)';
+drops.forEach(d=>{c.fillRect(d.x,d.y,1.4,d.l)});
+c.fillStyle='#20261e';c.fillRect(0,groundY,W,H-groundY);
+c.fillStyle='#2b3426';c.fillRect(0,groundY,W,4);
+if(lightFlash>.05){c.fillStyle='rgba(220,230,255,'+lightFlash*.25+')';c.fillRect(0,0,W,H)}
+if(shieldOn){c.strokeStyle='rgba(80,180,255,.7)';c.lineWidth=2.5;
+c.beginPath();c.arc(bear.x,groundY+bear.y-16,30+Math.sin(Date.now()*.006)*3,0,6.28);c.stroke()}
+c.save();c.translate(bear.x,groundY+bear.y-16);
+c.rotate(bear.rot);c.scale(1/bear.sq,bear.sq);
+c.font='30px serif';c.textAlign='center';c.textBaseline='middle';
+c.fillText('🐻',0,0);c.restore();
+c.fillStyle='#f1c40f';
+pips.forEach(p=>{c.save();c.translate(p.x,p.y);c.rotate(Date.now()*.003);
+c.beginPath();for(let i=0;i<5;i++){const a=i*2.513-1.57;
+c.lineTo(Math.cos(a)*p.r,Math.sin(a)*p.r);
+c.lineTo(Math.cos(a+1.256)*p.r*.45,Math.sin(a+1.256)*p.r*.45)}
+c.closePath();c.fill();c.restore()});
+c.fillStyle='#5b8a4e';
+obs.forEach(o=>{c.fillRect(o.x,groundY-o.h,o.w,o.h);
+c.fillStyle='#6fa35e';c.fillRect(o.x+2,groundY-o.h,o.w-4,4);c.fillStyle='#5b8a4e'});
+parts.forEach(p=>{c.globalAlpha=p.l/18;c.fillStyle=p.c;c.fillRect(p.x-2,p.y-2,4,4)});
+c.globalAlpha=1;
+c.fillStyle='rgba(255,255,255,.6)';c.font='bold 11px Segoe UI';c.textAlign='center';
+if(paused)c.fillText('⏸ Пауза — вернись в приложение',W/2,H/2)}
 
 // ===== ГЛАВНЫЙ ЦИКЛ =====
-// ВСЁ — логика раннера, все эффекты, фон меню — фиксированный шаг 1/60 с.
-// После смерти сцена продолжает рисоваться под окном «Врезался» (updateFx
-// идёт всегда, пока открыт раннер) — фон больше не «вылезает».
-let lastFrame=performance.now(),runnerAcc=0,crashAcc=0,menuAcc=0;
-const STEP=1000/60;
-function mainLoop(){
-try{
-const now=performance.now();
-let dt=now-lastFrame;lastFrame=now;
-if(dt>100)dt=100;
-if(isRunner){
-if(!paused){runnerAcc+=dt;
-while(runnerAcc>=STEP){if(!rOver)runnerTick();updateFx();runnerAcc-=STEP}}
-drawRunner()}
-else if(isCrash){crashTick();crashAcc+=dt;
-while(crashAcc>=STEP){updateCrashFx();crashAcc-=STEP}
-drawCrash()}
-else{menuAcc+=dt;
-while(menuAcc>=STEP){menuTick();menuAcc-=STEP}}
-}catch(e){console.error('loop:',e)}
-requestAnimationFrame(mainLoop)}
+function loop(){
+if(isRunner)runnerTick();
+if(isCrash){crashTick();drawCrash();updateCrashFx()}
+else if(isRunner)drawRunner();
+else{
+const c=ctx;c.clearRect(0,0,W,H);
+const g=c.createLinearGradient(0,0,0,H);
+g.addColorStop(0,'#0a0e1c');g.addColorStop(1,'#101827');
+c.fillStyle=g;c.fillRect(0,0,W,H);
+crStars.forEach(s=>{s.p+=.02;c.globalAlpha=.3+.5*Math.abs(Math.sin(s.p));
+c.fillStyle='#cfe0ff';c.beginPath();c.arc(s.x,s.y,s.r,0,6.28);c.fill()});
+c.globalAlpha=1}
+requestAnimationFrame(loop)}
 
-resizeCv();initBg();initRain();initMenuBg();
-$('runner-hud').style.display='none';
-updateHUD();ensureQuestDay();
-requestAnimationFrame(mainLoop);
-if(sound.on)setMusic('menu');
-try{if(tg.initData)syncToServer()}catch(e){}
+// ===== ВВОД =====
+document.addEventListener('touchstart',e=>{if(isRunner&&!rOver&&!paused&&!e.target.closest('button,input,.modal,#game-over'))jump()},{passive:true});
+document.addEventListener('mousedown',e=>{if(isRunner&&!rOver&&!paused&&!e.target.closest('button,input,.modal,#game-over'))jump()});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&isRunner)jump()});
+
+// ===== СТАРТ =====
+resizeCv();initBg();initRain();updateHUD();setMusic('menu');syncToServer();
+(async()=>{await syncToServer();updateHUD()})();
+loop();
 </script>
 </body>
 </html>
