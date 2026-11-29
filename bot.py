@@ -32,12 +32,14 @@ REQUESTS_FILE = "/data/requests.json"
 CLANS_FILE = "/data/clans.json"
 MARKET_FILE = "/data/market.json"
 SEASON_FILE = "/data/season.json"
+PROMOS_FILE = "/data/promos.json"
 
 PLAYERS = {}
 REQUESTS = []
 CLANS = {}
 MARKET = []
 SEASON = {"num": "", "paid": False}
+PROMOS = {}
 QUEUE = []
 DUELS = {}
 RESULTS = {}
@@ -82,12 +84,17 @@ def save_json(path, obj):
 
 
 def load_all():
-    global PLAYERS, REQUESTS, CLANS, MARKET, SEASON
+    global PLAYERS, REQUESTS, CLANS, MARKET, SEASON, PROMOS
     PLAYERS = load_json(PLAYERS_FILE, {})
     REQUESTS = load_json(REQUESTS_FILE, [])
     CLANS = load_json(CLANS_FILE, {})
     MARKET = load_json(MARKET_FILE, [])
     SEASON = load_json(SEASON_FILE, {"num": "", "paid": False})
+    PROMOS = load_json(PROMOS_FILE, {})
+    # Промокод по умолчанию: 10 активаций, по 500 лун
+    if "MISHKA10" not in PROMOS:
+        PROMOS["MISHKA10"] = {"uses": 10, "used": [], "reward": 500}
+        save_json(PROMOS_FILE, PROMOS)
 
 
 def save_players():
@@ -100,6 +107,7 @@ def save_all():
     save_json(CLANS_FILE, CLANS)
     save_json(MARKET_FILE, MARKET)
     save_json(SEASON_FILE, SEASON)
+    save_json(PROMOS_FILE, PROMOS)
 
 
 def week_num():
@@ -525,6 +533,34 @@ def cmd_data(message):
     bot.send_message(message.chat.id, txt, parse_mode="HTML")
 
 
+@bot.message_handler(commands=['promocode'])
+def cmd_promocode(message):
+    if message.from_user.id != ADMIN_ID:
+        return
+    parts = message.text.split()
+    if len(parts) < 2:
+        lines = []
+        for c, p in PROMOS.items():
+            left = max(0, int(p.get("uses", 0)) - len(p.get("used", []) or []))
+            lines.append(f"«{c}» — {p.get('reward', 0)} 🌙, осталось {left}/{p.get('uses', 0)}")
+        txt = "🎟 Промокоды:\n" + ("\n".join(lines) if lines else "пока нет")
+        bot.send_message(message.chat.id, txt)
+        return
+    code = parts[1].upper()
+    try:
+        uses = int(parts[2]) if len(parts) > 2 else 10
+    except Exception:
+        uses = 10
+    try:
+        reward = int(parts[3]) if len(parts) > 3 else 500
+    except Exception:
+        reward = 500
+    with LOCK:
+        PROMOS[code] = {"uses": uses, "used": [], "reward": reward}
+        save_json(PROMOS_FILE, PROMOS)
+    bot.send_message(message.chat.id, f"✅ Промокод «{code}» создан: {uses} активаций по {reward} 🌙")
+
+
 @bot.message_handler(content_types=['successful_payment'])
 def got_payment(message):
     payload = message.successful_payment.invoice_payload
@@ -849,6 +885,45 @@ class ApiHandler(BaseHTTPRequestHandler):
                            "online": online, "total": len(PLAYERS),
                            "week": SEASON.get("num", "")}
                 self._reply(200, json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+
+            elif self.path.startswith("/api/promo"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                code = str(data.get("code", "")).strip().upper()
+                reward = 0
+                err = None
+                if not code:
+                    err = "nocode"
+                else:
+                    with LOCK:
+                        pr = PROMOS.get(code)
+                        if not pr:
+                            err = "nocode"
+                        else:
+                            used = pr.setdefault("used", [])
+                            if uid in used:
+                                err = "used"
+                            elif len(used) >= int(pr.get("uses", 0)):
+                                err = "max"
+                            else:
+                                used.append(uid)
+                                save_json(PROMOS_FILE, PROMOS)
+                                reward = int(pr.get("reward", 0))
+                                me = PLAYERS.get(uid)
+                                if me:
+                                    me["delta"] = int(me.get("delta", 0) or 0) + reward
+                                    save_players()
+                if err:
+                    self._reply(200, json.dumps({"ok": False, "error": err}).encode("utf-8"))
+                    return
+                try:
+                    bot.send_message(int(uid), f"🎟 Промокод {code} активирован! +{reward} 🌙 уже в игре.")
+                except Exception:
+                    pass
+                self._reply(200, json.dumps({"ok": True, "reward": reward}).encode("utf-8"))
 
             elif self.path.startswith("/api/request"):
                 user = validate_init_data(data.get("initData", ""))
