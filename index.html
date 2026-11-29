@@ -551,9 +551,8 @@ catch(e){toast('Ссылка: '+link)}}
 // =========================================================
 // КРАШ — сервер решает всё, клиент только показывает.
 // bet (окно ставок РОВНО 10 с) → fly → сразу bet.
-// Взрыв мгновенный на телефоне при достижении точки, эффект ОДИН
-// и ровно в точке, где взорвалась ракета. Окно ставки закрывается
-// само при взлёте. Икс после забора летит дальше до взрыва.
+// Взрыв мгновенный, ОДИН раз на раунд (память crBoomedIdx),
+// в точке, где взорвалась ракета. Повторного «10 с» после взрыва нет.
 // =========================================================
 const ccv=$('cr-canvas'),cctx=ccv.getContext('2d');
 let cW=340,cH=300;
@@ -566,7 +565,7 @@ let crAutoOn=true,crAutoX=1.5;
 let crStars=[],crShake=0,crFlash=0;
 let crShards=[],crTrail=[],crSparks=[],crSmoke=[],crFloat=null;
 let crSyncLocal=0,crPollBusy=false;
-let crSawFly=false,crBoomAnim=0,crBoomT=0,crBoomX=0,crBoomAt=0;
+let crSawFly=false,crBoomAnim=0,crBoomT=0,crBoomX=0,crBoomAt=0,crBoomedIdx=-1;
 let crBoomPX=0,crBoomPY=0;
 let crIgnite=0,crLastSec=-1;
 let crRows=[],crLastFeedT=0;
@@ -580,7 +579,7 @@ function openCrash(){sfx('click');
 $('menu').style.display='none';$('crash-screen').style.display='flex';
 isCrash=true;crS=null;crIdx=-1;crPhase='bet';crMult=1;crPlaced=false;crCashed=false;crFrozen=0;
 crStars=[];crShards=[];crTrail=[];crSparks=[];crSmoke=[];crShake=0;crFlash=0;
-crSawFly=false;crBoomAnim=0;crBoomT=0;crBoomAt=0;crIgnite=0;crFloat=null;crRows=[];
+crSawFly=false;crBoomAnim=0;crBoomT=0;crBoomAt=0;crBoomedIdx=-1;crIgnite=0;crFloat=null;crRows=[];
 resizeCrash();
 $('bet-auto-check').className=crAutoOn?'on':'';
 $('bet-auto-check').innerText=crAutoOn?'✓':'';
@@ -590,9 +589,10 @@ function exitCrash(){isCrash=false;engineStop();
 $('crash-screen').style.display='none';$('menu').style.display='flex';
 setMusic('menu');updateHUD();syncToServer()}
 
-function triggerBoom(x){if(crBoomAnim)return;
+function triggerBoom(x,roundIdx){if(crBoomAnim)return;
 crBoomAnim=1;crBoomT=0;crBoomX=Number(x||0);
 crBoomAt=Date.now();
+crBoomedIdx=(roundIdx!=null)?roundIdx:crIdx;
 crBoomPX=crRocketX;crBoomPY=crRocketY;
 crShake=16;crFlash=.75;engineStop();sfx('boom');haptic('heavy');
 crShards=[];for(let i=0;i<34;i++){const a=Math.random()*6.28,sp=2+Math.random()*6.5;
@@ -608,7 +608,9 @@ if(r.idx!==crIdx){crIdx=r.idx;crTrail=[];crIgnite=0;crFloat=null;crLastSec=-1}
 const prev=crPhase;
 crPhase=r.phase==='fly'?'fly':'bet';
 if(crPhase==='fly')crSawFly=true;
-if(prev==='fly'&&crPhase==='bet'&&!crBoomAnim)triggerBoom(r.crashAt!=null?r.crashAt:0);
+// Сервер перешёл в окно ставок — взрыв этого раунда мог быть уже сыгран
+// (мгновенно на клиенте). Второй раз для того же раунда НЕ показываем.
+if(prev==='fly'&&crPhase==='bet'&&!crBoomAnim&&crBoomedIdx!==r.idx-1)triggerBoom(r.boomX!=null?r.boomX:0,r.idx-1);
 crMult=r.mult;
 crPlaced=!!r.me;
 if(r.me&&r.me.cash){crCashed=true;crFrozen=r.me.mult}
@@ -730,7 +732,7 @@ crMult=Math.max(1.01,crS.mult*Math.exp(CR_GROWTH*el/1000));
 if(crMult>=cap-0.003){
 crMult=cap;
 crPhase='bet';
-triggerBoom(cap);
+triggerBoom(cap,crIdx);
 }else{
 if(tf)tf.style.width='0%';
 $('cr-timer').innerText='🚀 Полёт · забирай до взрыва!';
