@@ -111,9 +111,12 @@ def save_all():
     save_json(CLANS_FILE, CLANS)
     save_json(MARKET_FILE, MARKET)
     save_json(SEASON_FILE, SEASON)
-    save_promo()
-    def week_num():
+        save_promo()
+
+
+def week_num():
     return time.strftime("%G-%V")
+
 
 
 def crash_round(now=None):
