@@ -25,6 +25,9 @@ SEASON_PRIZES = [50, 15, 10, 5, 5, 3, 3, 3, 3, 3]
 CLAN_WAR_PRIZE = 200
 LEVEL_GIFTS = {30: "tg15", 35: "tg15", 40: "tg15", 45: "tg15", 50: "tg100"}
 
+# Разрешённые аватарки (клиент может прислать только эти id)
+AVATARS = ["bear", "santa", "snow", "gift", "star", "tree", "deer", "bell"]
+
 bot = telebot.TeleBot(BOT_TOKEN)
 
 PLAYERS_FILE = "/data/players.json"
@@ -53,10 +56,10 @@ ONLINE_SEC = 180
 # точно в момент, даже если опрос опоздал.
 # ============================================================
 CRASH_EPOCH = 1767225600000
-CRASH_BET_MS = 10000      # окно ставок: ровно 10 секунд
+CRASH_BET_MS = 10000
 CRASH_GROWTH = 0.06
 CRASH_MAXX = 4.1
-CRASH_MIN_FLY_MS = 2000   # минимальная видимая длительность полёта
+CRASH_MIN_FLY_MS = 2000
 CRASH_FLY_MS = int(math.log(CRASH_MAXX) / CRASH_GROWTH * 1000)
 CRASH_ROUND_MS = CRASH_BET_MS + CRASH_FLY_MS
 CRASH_MIN_AMT = 10
@@ -137,7 +140,6 @@ def crash_round(now=None):
         i += 1
 
 
-# --- КРАШ: детерминированные коэффициенты раундов (одинаково у всех) ---
 def cr_hash(n):
     h = n & 0xFFFFFFFF
     h = ((h ^ (h >> 16)) * 2246822519) & 0xFFFFFFFF
@@ -147,8 +149,6 @@ def cr_hash(n):
 
 
 def cr_mult_of(idx):
-    # Куб распределения: ~50% раундов до x1.40, ~68% до x2.00,
-    # только ~13% выше x3.00 и ~1% до x4.00 — высокие иксы редки.
     r = cr_hash((idx * 2654435761) % 4294967296)
     m = 1.01 + (r ** 3) * (CRASH_MAXX - 1.01)
     return round(max(1.01, min(CRASH_MAXX, m)), 2)
@@ -161,7 +161,6 @@ def cr_fly_ms(m):
 
 
 def cr_rate_of(idx):
-    """Темп роста икса раунда: exp(rate*t) доходит ровно до точки взрыва."""
     m = cr_mult_of(idx)
     fly = cr_fly_ms(m)
     if fly <= 0:
@@ -169,7 +168,6 @@ def cr_rate_of(idx):
     return math.log(m) / (fly / 1000.0)
 
 
-# --- КРАШ: живой якорь раундов ---
 CRASH_ANCHOR = {"idx": None, "start": 0}
 
 
@@ -230,8 +228,7 @@ def cr_settle_auto(idx, ms):
 
 
 def crash_auto_loop():
-    """Фоновый цикл: каждые ~100 мс мгновенно засчитывает авто-выводы
-    по точному иксу, без ожидания опросов клиентов."""
+    """Фоновый цикл: каждые ~100 мс мгновенно засчитывает авто-выводы."""
     while True:
         try:
             ms = int(time.time() * 1000)
@@ -262,7 +259,9 @@ def cr_state_response(user, ms):
                      if time.time() - float(p.get("ts", 0) or 0) < ONLINE_SEC)
     bets = []
     for uid, b in rd.items():
+        p = PLAYERS.get(uid, {})
         bets.append({"uid": uid, "name": b.get("name") or "Игрок", "amt": b["amt"],
+                     "avatar": p.get("avatar") or "bear",
                      "cash": bool(b.get("cash")),
                      "mult": float(b["cash"]) if b.get("cash") else (m if ph == "fly" else 0.0)})
     my = None
@@ -289,7 +288,6 @@ def player_level(p):
 
 
 def ensure_season():
-    """Смена недели: выплата призов сезона и война кланов, сброс очков у ВСЕХ."""
     global SEASON
     wk = week_num()
     with LOCK:
@@ -390,7 +388,7 @@ def remove_request(rid):
 
 
 def merge_user(user, data):
-    """Баланс = клиент + серверные начисления. Очки сезона = рекорд − старт недели."""
+    """Баланс = клиент + серверные начисления. Аватарка = выбор игрока."""
     uid = str(user.get("id", ""))
     if not uid:
         return None
@@ -417,6 +415,8 @@ def merge_user(user, data):
         else:
             season_start = int(old.get("best", 0) or 0) if old else best_new
         pts = max(0, best_new - season_start)
+        av = data.get("avatar")
+        avatar = av if (isinstance(av, str) and av in AVATARS) else (old.get("avatar") or "bear")
         rec = {
             "id": uid,
             "username": (user.get("username") or "").lstrip("@"),
@@ -426,6 +426,7 @@ def merge_user(user, data):
             "best": best_new,
             "inv": inv,
             "skins": skins,
+            "avatar": avatar,
             "currentSkin": data.get("currentSkin") if data.get("currentSkin") in skins else old.get("currentSkin") or "bear",
             "boostUntil": max(int(old.get("boostUntil", 0) or 0), int(data.get("boostUntil", 0) or 0)),
             "passUntil": max(int(old.get("passUntil", 0) or 0), int(data.get("passUntil", 0) or 0)),
@@ -447,6 +448,7 @@ def grant_or_create(uid, kind, n):
         if not p:
             PLAYERS[uid] = {"id": uid, "username": "", "name": "Игрок",
                             "wallet": 0, "stars": 0, "best": 0, "inv": [], "skins": [],
+                            "avatar": "bear",
                             "currentSkin": "bear", "boostUntil": 0, "passUntil": 0,
                             "clan": None, "gifted": [],
                             "delta": 0, "sdelta": 0, "grants": [],
@@ -749,6 +751,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 named.sort(key=lambda p: p.get("best", 0), reverse=True)
                 top = [{"id": p["id"], "name": "@" + p["username"], "best": p.get("best", 0),
                         "wallet": p.get("wallet", 0),
+                        "avatar": p.get("avatar") or "bear",
                         "online": (now - p.get("ts", 0)) < ONLINE_SEC} for p in named[:20]]
                 self._reply(200, json.dumps({"ok": True, "online": online, "total": len(players),
                                              "top": top}, ensure_ascii=False).encode("utf-8"))
@@ -806,6 +809,27 @@ class ApiHandler(BaseHTTPRequestHandler):
                 remove_request(data.get("id"))
                 self._reply(200, b'{"ok": true}')
 
+            # ❌ отмена заявки из панели «Заявки» — админ отклоняет, игроку уведомление
+            elif self.path.startswith("/api/requests/cancel"):
+                rid = data.get("id")
+                with LOCK:
+                    req = next((r for r in REQUESTS if r.get("id") == rid), None)
+                if not req:
+                    self._reply(200, b'{"ok": false, "error": "noreq"}')
+                    return
+                uid = req.get("uid")
+                typ = req.get("type")
+                if typ == "stars":
+                    txt = f"❌ Твоя заявка на вывод {req.get('n', 0)} ⭐ отклонена админом."
+                else:
+                    txt = "❌ Твоя заявка на вывод подарка отклонена админом."
+                remove_request(rid)
+                try:
+                    bot.send_message(int(uid), txt)
+                except Exception:
+                    pass
+                self._reply(200, b'{"ok": true}')
+
             elif self.path.startswith("/api/sync"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
@@ -842,6 +866,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                            "you": {"id": rec["id"], "name": rec["name"], "wallet": rec["wallet"],
                                    "stars": rec["stars"], "best": rec["best"], "inv": rec.get("inv", []),
                                    "skins": rec.get("skins", []), "currentSkin": rec.get("currentSkin"),
+                                   "avatar": rec.get("avatar") or "bear",
                                    "boostUntil": rec.get("boostUntil", 0), "level": lvl,
                                    "seasonPts": rec.get("seasonPts", 0)},
                            "clanName": rec.get("clan"),
