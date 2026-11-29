@@ -49,21 +49,26 @@ ONLINE_SEC = 180
 # ============================================================
 # КРАШ: серверные раунды с реальными ставками игроков.
 # bet = окно ставок РОВНО 10 секунд, fly = полёт.
-# Полёт длится МИНИМУМ 2 секунды при любом иксе: раунды с низким
-# иксом (x1.01–x1.05) взрываются быстро, но всегда видимо —
-# клиент досчитывает икс по серверному темпу (rate) и взрывает
-# точно в момент, даже если опрос опоздал.
+# Низкие иксы (1.01–1.10) летят МИНИМУМ 3 секунды — медленно и
+# видно, взрыв НЕ моментальный. Высокие иксы разгоняются и
+# взрываются в своей точке, как обычно.
 # ============================================================
 CRASH_EPOCH = 1767225600000
 CRASH_BET_MS = 10000      # окно ставок: ровно 10 секунд
 CRASH_GROWTH = 0.06
 CRASH_MAXX = 4.1
-CRASH_MIN_FLY_MS = 2000   # минимальная видимая длительность полёта
+CRASH_MIN_FLY_MS = 3000   # минимальная видимая длительность полёта
 CRASH_FLY_MS = int(math.log(CRASH_MAXX) / CRASH_GROWTH * 1000)
 CRASH_ROUND_MS = CRASH_BET_MS + CRASH_FLY_MS
 CRASH_MIN_AMT = 10
 CRASH_MAX_AMT = 5000
 CRASH_BETS = {}
+
+# Каталог подарков на сервере (цены в лунах) — для покупок через /api/buygift
+GIFT_CATALOG = {
+    "tg15": {"name": "Мишка", "coins": 3000},
+    "tg25": {"name": "Подарочек", "coins": 5000},
+}
 
 
 def load_json(path, default):
@@ -165,6 +170,7 @@ def cr_mult_of(idx):
 def cr_fly_ms(m):
     if m <= 1.0:
         return 0
+    # низкие иксы (1.01–1.10): медленный видимый полёт минимум 3 секунды
     return max(CRASH_MIN_FLY_MS, int(math.log(m) / CRASH_GROWTH * 1000))
 
 
@@ -501,6 +507,15 @@ def notify_admin_request(req):
                              f"💸💸💸 ВЫВОД ЗВЁЗД!\n\nИгрок: {name}\nID: <code>{uid}</code>\nСумма: {n} ⭐\n\n"
                              f"👉 Переведи игроку {n} звёзд и нажми «Отправил».",
                              parse_mode="HTML", reply_markup=markup)
+        elif req.get("type") == "buy":
+            gift = esc(req.get("gift", "?"))
+            coins = req.get("n", 0)
+            markup.add(InlineKeyboardButton("✅ Уведомление получено", callback_data=f"buy_ok_{uid}"))
+            bot.send_message(ADMIN_ID,
+                             f"🛒🛒🛒 ПОКУПКА ПОДАРКА!\n\nИгрок: {name}\nID: <code>{uid}</code>\n"
+                             f"Подарок: {gift}\nСписано: {coins} 🌙\n\n"
+                             f"👉 Отправь подарок игроку в Telegram и нажми «Уведомление получено».",
+                             parse_mode="HTML", reply_markup=markup)
         else:
             gift = esc(req.get("gift", "?"))
             stars = req.get("stars", 0)
@@ -597,10 +612,23 @@ def got_payment(message):
                      reply_markup=markup)
 
 
-@bot.callback_query_handler(func=lambda c: c.data.startswith(("wd_ok_", "wd_no_", "gft_ok_", "gft_no_")))
+@bot.callback_query_handler(func=lambda c: c.data.startswith(("wd_ok_", "wd_no_", "gft_ok_", "gft_no_", "buy_ok_")))
 def cb_requests(c):
     try:
         d = c.data
+        if d.startswith("buy_ok_"):
+            parts = d.split("_")
+            uid = parts[2]
+            with LOCK:
+                rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") == "buy"]
+            for rid in rids:
+                remove_request(rid)
+            try:
+                bot.edit_message_text("🛒 Отмечено: уведомление о покупке получено.", c.message.chat.id, c.message.message_id)
+            except Exception:
+                pass
+            bot.answer_callback_query(c.id)
+            return
         if d.startswith("wd_ok_") or d.startswith("wd_no_"):
             parts = d.split("_")
             uid, n = parts[2], int(parts[3])
@@ -636,7 +664,7 @@ def cb_requests(c):
             parts = d.split("_")
             uid = parts[2]
             with LOCK:
-                rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") != "stars"]
+                rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") not in ("stars", "buy")]
             for rid in rids:
                 remove_request(rid)
             if d.startswith("gft_ok_"):
@@ -924,6 +952,43 @@ class ApiHandler(BaseHTTPRequestHandler):
                 except Exception:
                     pass
                 self._reply(200, json.dumps({"ok": True, "reward": reward}).encode("utf-8"))
+
+            elif self.path.startswith("/api/buygift"):
+                # Покупка подарка лунами: списывает сервер, кладёт подарок
+                # в инвентарь, шлёт админу сообщение в бот и создаёт заявку.
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                gid = str(data.get("gift") or "")
+                g = GIFT_CATALOG.get(gid)
+                if not g:
+                    self._reply(200, b'{"ok": false, "error": "nogift"}')
+                    return
+                price = int(g["coins"])
+                with LOCK:
+                    me = PLAYERS.get(uid)
+                    if not me:
+                        self._reply(200, b'{"ok": false, "error": "nouser"}')
+                        return
+                    if int(me.get("wallet", 0) or 0) < price:
+                        self._reply(200, b'{"ok": false, "error": "wallet"}')
+                        return
+                    me["wallet"] = int(me.get("wallet", 0) or 0) - price
+                    if gid not in (me.get("inv") or []):
+                        me.setdefault("inv", []).append(gid)
+                    me["ts"] = time.time()
+                    save_players()
+                    wallet = me["wallet"]
+                req = {"type": "buy", "uid": uid,
+                       "username": (user.get("username") or "").lstrip("@"),
+                       "name": display_name(user), "gift": g["name"], "n": price}
+                add_request(req)
+                notify_admin(f"🛒🛒🛒 ПОКУПКА ПОДАРКА!\n\nИгрок: {esc(req['name'])}\nID: <code>{uid}</code>\n"
+                             f"Подарок: {esc(g['name'])} за {price} 🌙\n\n"
+                             f"Заявка добавлена в «Заявки» в игре.")
+                self._reply(200, json.dumps({"ok": True, "wallet": wallet}).encode("utf-8"))
 
             elif self.path.startswith("/api/request"):
                 user = validate_init_data(data.get("initData", ""))
