@@ -1115,6 +1115,14 @@ class ApiHandler(BaseHTTPRequestHandler):
                     self._reply(200, b'{"ok": false, "error": "closed"}')
                     return
                 m = cr_mult_at(ms)
+                # авто-забор: клиент прислал свой икс — засчитываем РОВНО его,
+                # а не икс на момент получения запроса (иначе сеть съедает точность)
+                auto = data.get("auto")
+                if auto is not None:
+                    try:
+                        auto = round(max(1.10, min(4.00, float(auto))), 2)
+                    except Exception:
+                        auto = None
                 with LOCK:
                     rd = CRASH_BETS.get(idx)
                     b = rd.get(uid) if rd else None
@@ -1122,13 +1130,17 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if not b or b.get("cash") is not None or not me:
                         self._reply(200, b'{"ok": false, "error": "nobet"}')
                         return
-                    win = int(b["amt"] * m)
+                    if auto is not None:
+                        mx = round(min(auto, m), 2)
+                    else:
+                        mx = m
+                    win = int(b["amt"] * mx)
                     me["wallet"] = int(me.get("wallet", 0) or 0) + win
                     me["ts"] = time.time()
-                    b["cash"] = m
+                    b["cash"] = mx
                     save_players()
                     wallet = me["wallet"]
-                self._reply(200, json.dumps({"ok": True, "win": win, "mult": m,
+                self._reply(200, json.dumps({"ok": True, "win": win, "mult": mx,
                                              "wallet": wallet}).encode("utf-8"))
 
             else:
