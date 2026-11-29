@@ -5,13 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Mishka App</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+setTimeout(function(){if(!window.__mishkaOk){try{document.body.insertAdjacentHTML('beforeend','<div style="position:fixed;top:42%;left:8%;right:8%;z-index:9999;background:#c0392b;color:#fff;padding:16px;border-radius:14px;font-weight:bold;text-align:center;font-size:15px">⚠️ Файл собран с ошибкой — кнопки не работают.<br>Перезалей index.html целиком одним куском.</div>')}catch(e){}}},1800);
+</script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden}
 body{margin:0;background:#0a1220;font-family:'Segoe UI',Tahoma,sans-serif;user-select:none;color:#fff;touch-action:none}
 canvas{display:block}
 #game{position:absolute;top:0;left:0;width:100vw;height:100vh;pointer-events:none}
-#hud{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;justify-content:space-between;align-items:center;z-index:10;pointer-events:none}
+#hud{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;justify-content:space-between;align-items:center;z-index:10;pointer-events:none;display:none!important}
 .hud-box{background:rgba(6,14,28,.7);padding:5px 12px;border-radius:14px;font-weight:bold;font-size:12px;display:flex;align-items:center;gap:5px;border:1px solid #2a4a6a;backdrop-filter:blur(4px);pointer-events:auto;transition:transform .15s;box-shadow:0 2px 12px rgba(0,0,0,.4)}
 .hud-box:active{transform:scale(.92)}
 #hud-ava{font-size:16px}
@@ -19,8 +22,8 @@ canvas{display:block}
 h1{color:#9fe8ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-out infinite;text-align:center}
 @keyframes glowPulse{0%,100%{text-shadow:0 0 15px rgba(120,200,255,.5)}50%{text-shadow:0 0 32px rgba(170,230,255,.95)}}
 .tagline{color:#8fe0a8;font-size:13px;margin-bottom:4px;text-align:center}
-.rec-line{color:#f7d774;font-size:12px;font-weight:bold;margin-bottom:10px;text-align:center}
-/* ===== Новогодние живые кнопки ===== */
+.rec-line{color:#f7d774;font-size:12px;font-weight:bold;margin-bottom:6px;text-align:center}
+.bal-line{color:#cfe8ff;font-size:13px;font-weight:bold;margin-bottom:12px;text-align:center}
 .btn{position:relative;overflow:hidden;color:#fff;border:none;padding:12px;border-radius:16px;font-size:15px;font-weight:900;margin:3px;width:90%;max-width:300px;transition:transform .12s,filter .12s,box-shadow .2s;pointer-events:auto;box-shadow:0 4px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.25);text-shadow:0 1px 3px rgba(0,0,0,.35)}
 .btn::after{content:'';position:absolute;top:0;left:-80%;width:50%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);animation:shine 3.2s ease-in-out infinite}
 @keyframes shine{0%{left:-80%}55%{left:130%}100%{left:130%}}
@@ -37,7 +40,6 @@ h1{color:#9fe8ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 .btn-ghost{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);box-shadow:none;padding:9px;font-size:13px}
 .btn-row{display:flex;width:90%;max-width:300px;gap:6px;margin-top:3px}
 .btn-row .btn{width:100%;margin:0;font-size:12px;padding:10px}
-/* ===== Аватарки ===== */
 #ava-panel{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;width:100%;max-width:340px;margin:6px 0 12px}
 .ava-cell{width:62px;height:62px;position:relative;cursor:pointer;transition:transform .12s;pointer-events:auto}
 .ava-cell:active{transform:scale(.88)}
@@ -67,12 +69,11 @@ h1{color:#9fe8ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 #toast.err{border-color:rgba(255,90,90,.95)}
 @keyframes popCenter{from{opacity:0;transform:translate(-50%,-50%) scale(.9)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 #game-over{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(14,20,36,.96);padding:18px;border-radius:18px;text-align:center;display:none;border:2px solid #ff5a5a;width:90%;max-width:320px;z-index:40;animation:popCenter .25s ease}
-#runner-hud{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;flex-direction:row;justify-content:center;align-items:center;gap:6px;z-index:12;pointer-events:none;flex-wrap:wrap}
+#runner-hud{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:none;flex-direction:row;justify-content:center;align-items:center;gap:6px;z-index:12;pointer-events:none;flex-wrap:wrap}
 .rh-line{background:rgba(6,14,28,.65);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:7px 12px;font-weight:900;font-size:13px;text-align:center;white-space:nowrap;backdrop-filter:blur(4px)}
 .rh-score{color:#9fe8ff;font-size:15px}
 .rh-best{color:#f7d774}
 .rh-moons{color:#cfe8cf}
-/* ===== КРАШ (зимний) ===== */
 #crash-screen{background:radial-gradient(ellipse at 50% 20%,#14305a 0%,#0a1a3a 55%,#060e22 100%);padding:calc(46px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));align-items:stretch;z-index:25}
 #cr-top{display:flex;align-items:center;gap:8px;margin-bottom:4px}
 #cr-online{background:#122a3a;border:1px solid #1e5d6d;color:#4cd9d1;border-radius:12px;padding:8px 10px;font-weight:bold;font-size:12px}
@@ -110,7 +111,6 @@ h1{color:#9fe8ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 #cr-action:active{transform:scale(.96)}
 #cr-action.cash{background:#f7d774;box-shadow:0 6px 20px rgba(247,215,116,.4)}
 #cr-action.cool{background:#1a2a44;color:#9fd9ff}
-/* Модалка ставки */
 #bet-modal{position:absolute;inset:0;background:rgba(0,0,0,.75);display:none;align-items:flex-end;justify-content:center;z-index:50}
 #bet-card{background:#101a2e;border-radius:24px 24px 0 0;width:100%;max-width:430px;padding:20px 18px calc(18px + env(safe-area-inset-bottom));animation:slideUp .25s ease}
 @keyframes slideUp{from{transform:translateY(60px);opacity:0}to{transform:translateY(0);opacity:1}}
@@ -144,8 +144,9 @@ h1{color:#9fe8ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 
 <div id="menu">
   <h1>🐻 Mishka</h1>
-  <div class="tagline">🎄 Новый год · снегопад · Санта · v21</div>
+  <div class="tagline">🎄 Новый год · снегопад · Санта · v22</div>
   <div class="rec-line" id="rec-line">🌙 Рекорд забега: 0</div>
+  <div class="bal-line" id="bal-line">🐻 🌙 0 · ⭐ 0</div>
   <button class="btn btn-red" onclick="startRunner()">🏃‍♂️ Раннер</button>
   <button class="btn btn-green" onclick="openCrash()">🚀 Краш</button>
   <div class="btn-row">
@@ -289,6 +290,7 @@ h1{color:#9fe8ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 
 <div id="toast"></div>
 <script>
+window.__mishkaOk=true;
 const $=id=>document.getElementById(id);
 let DPR=1;
 const tg=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:{expand(){},ready(){},showAlert:(m)=>{alert(m)},openTelegramLink:(u)=>{window.open(u,'_blank')},openInvoice:()=>{},HapticFeedback:{impactOccurred(){},notificationOccurred(){}}};
@@ -305,7 +307,6 @@ window.addEventListener('unhandledrejection',e=>{console.error(e.reason)});
 function escH(s){return String(s||'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}
 function openChat(u){try{tg.openTelegramLink('https://t.me/'+String(u).replace(/^@/,''))}catch(e){}}
 
-// ===== ЗВУК: новогодняя палитра (колокольчики, бубенцы, поп) =====
 let audioCtx=null;
 function getAudio(){if(!audioCtx){try{audioCtx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();return audioCtx}
 function tone(f,ty,v,d,w){const c=getAudio();if(!c)return;const t=c.currentTime+(w||0);
@@ -321,7 +322,6 @@ for(let i=0;i<len;i++)ch[i]=(Math.random()*2-1)*(1-i/len);
 const s=c.createBufferSource();s.buffer=buf;const g=c.createGain();g.gain.value=v;
 const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=lp||900;
 s.connect(f);f.connect(g);g.connect(c.destination);s.start(t)}
-// бубенцы: короткий металлический звон
 function jingle(v,w){const c=getAudio();if(!c)return;const t=c.currentTime+(w||0);
 [4200,5300,6400].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();
 o.type='triangle';o.frequency.value=f*(1+Math.random()*.06);
@@ -352,7 +352,6 @@ else if(k==='pop'){toneSlide(600,180,'sine',.1,.12)}
 }catch(e){}}
 function haptic(k){try{if(k==='heavy')tg.HapticFeedback.impactOccurred('heavy');else if(k==='light')tg.HapticFeedback.impactOccurred('light');else tg.HapticFeedback.notificationOccurred('success')}catch(e){}}
 
-// ===== ГУЛ ДВИГАТЕЛЯ =====
 let crEngine=null;
 function engineStart(){engineStop();if(!sound.on)return;const c=getAudio();if(!c)return;
 try{const o=c.createOscillator(),g=c.createGain(),f=c.createBiquadFilter();
@@ -361,9 +360,7 @@ g.gain.value=0;g.gain.setTargetAtTime(.05,c.currentTime,.35);
 o.connect(f);f.connect(g);g.connect(c.destination);o.start();crEngine={o,g}}catch(e){}}
 function engineStop(){if(!crEngine)return;try{if(audioCtx)crEngine.g.gain.setTargetAtTime(0,audioCtx.currentTime,.12);const o=crEngine.o;setTimeout(()=>{try{o.stop()}catch(e){}},450)}catch(e){}crEngine=null}
 
-// ===== НОВОГОДНЯЯ МУЗЫКА =====
-// Мелодии — «Jingle Bells»-образный мотив в мажоре, бубенцы на каждом шаге.
-const NOTE_E5=659.25,G5=783.99,C5=523.25,D5=587.33,F5=698.46,A4=440,B4=493.88,C6=1046.5;
+const NOTE_E5=659.25,G5=783.99,C5=523.25,D5=587.33,F5=698.46,A4=440,B4=493.88,A5=880,C6=1046.5;
 const MUSIC_CFG={
 menu:{bpm:280,mel:[E5,E5,E5,0,E5,E5,E5,0,E5,G5,C5,D5,E5,0,0,0],
       bass:[C5/2,0,G5/4,0,C5/2,0,G5/4,0,F5/2,0,C5/4,0,G5/2,0,C5/4,0]},
@@ -379,7 +376,6 @@ const n=cfg.mel[music.step%cfg.mel.length];
 if(n)tone(n,'triangle',.055,.24);
 const b=cfg.bass[music.step%cfg.bass.length];
 if(b)tone(b,'sine',.06,.3);
-// бубенцы Санты на каждом шаге — новогодний каркас ритма
 jingle(.028);
 music.step++}catch(e){}}
 function setMusic(m){if(music.mode===m)return;clearInterval(music.timer);music.timer=null;music.mode=m;music.step=0;if(m&&sound.on){getAudio();music.timer=setInterval(musicTick,60000/MUSIC_CFG[m].bpm)}}
@@ -387,12 +383,11 @@ function musicStop(){clearInterval(music.timer);music.timer=null;music.mode=null
 function toggleSound(){sound.on=!sound.on;
 const sm=$('sound-menu');if(sm)sm.innerText=sound.on?'🔊 Звук: вкл':'🔇 Звук: выкл';
 state.musicOn=sound.on;saveState();
-if(!sound.on){musicStop();stopRainAudio();engineStop()}
+if(!sound.on){musicStop();stopSnowAudio();engineStop()}
 else{if(music.mode)setMusic(music.mode);if(isRunner)startSnowAudio()}}
 ['touchstart','mousedown','keydown'].forEach(ev=>document.addEventListener(ev,()=>getAudio(),{passive:true}));
-document.addEventListener('visibilitychange',()=>{if(document.hidden){musicStop();stopRainAudio();engineStop();if(isRunner&&!rOver)paused=true}else{if(isRunner&&!rOver){paused=false;if(sound.on){if(!music.mode)setMusic('runner');startSnowAudio()}}else if(!isRunner&&sound.on){if(!music.mode)setMusic('menu')}}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){musicStop();stopSnowAudio();engineStop();if(isRunner&&!rOver)paused=true}else{if(isRunner&&!rOver){paused=false;if(sound.on){if(!music.mode)setMusic('runner');startSnowAudio()}}else if(!isRunner&&sound.on){if(!music.mode)setMusic('menu')}}});
 
-// ===== АМБИЕНС МЕТЕЛИ (вместо дождя) =====
 let snowAudio=null;
 function startSnowAudio(){stopSnowAudio();if(!sound.on)return;const c=getAudio();if(!c)return;
 try{const len=c.sampleRate*3,buf=c.createBuffer(1,len,c.sampleRate),ch=buf.getChannelData(0);
@@ -406,7 +401,6 @@ function stopSnowAudio(){if(!snowAudio)return;const c=audioCtx;
 try{snowAudio.g.gain.setTargetAtTime(0,c.currentTime,.2);const s=snowAudio.s;setTimeout(()=>{try{s.stop()}catch(e){}},700)}catch(e){}
 snowAudio=null}
 
-// ===== СОСТОЯНИЕ =====
 let state=null;
 try{state=JSON.parse(localStorage.getItem('mishkaV16'))}catch(e){}
 if(!state)state={wallet:0,stars:0,best:0,musicOn:true,lastDaily:'',dailyClaimed:'',streak:0};
@@ -424,7 +418,6 @@ function isAdmin(){return myUid()===ADMIN_ID}
 function mskDay(){return new Date(Date.now()+3*3600000).toISOString().slice(0,10)}
 function mskLeft(){const now=new Date(Date.now()+3*3600000);const ms=now.getUTCHours()*3600000+now.getUTCMinutes()*60000+now.getUTCSeconds()*1000;return 86400000-ms}
 
-// ===== АВАТАРКИ =====
 const AV_EMO={bear:'🐻',santa:'🎅',snow:'❄️',gift:'🎁',star:'⭐',tree:'🎄',deer:'🦌',bell:'🔔'};
 const AV_NAME={bear:'Медведь',santa:'Санта',snow:'Снежинка',gift:'Подарок',star:'Звезда',tree:'Ёлка',deer:'Олень',bell:'Колокол'};
 function avaOf(id){return AV_EMO[id]||'🐻'}
@@ -446,12 +439,12 @@ function updateHUD(){$('wallet').innerText=state.wallet;$('stars').innerText=sta
 $('hud-ava').innerText=avaOf(state.avatar);
 const cw=$('cb-wallet');if(cw)cw.innerText=state.wallet;
 $('rec-line').innerText='🌙 Рекорд забега: '+Math.floor(state.best||0);
+const bl=$('bal-line');if(bl)bl.innerText=avaOf(state.avatar)+' 🌙 '+state.wallet+' · ⭐ '+state.stars;
 const ab=$('admin-btn');if(ab)ab.style.display=isAdmin()?'block':'none'}
 
 async function apiPost(ep,body){try{const r=await fetch(API+ep,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return await r.json()}catch(e){return null}}
 async function apiGet(ep){try{const r=await fetch(API+ep);return await r.json()}catch(e){return null}}
 
-// Во время краша баланс меняет ТОЛЬКО сервер — локальный не отправляем.
 async function syncToServer(){try{if(!tg.initData)return;
 if(isCrash)return;
 const res=await fetch(API+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,wallet:state.wallet,stars:state.stars,best:state.best,gifts:state.inv.map(x=>x.g),skins:['bear'],currentSkin:'bear',avatar:state.avatar,requests:state.pendingMine||[]})});const d=await res.json();
@@ -462,13 +455,11 @@ d.grant.forEach(g=>{if(g.type==='coins'){state.wallet+=g.n;got.push('+'+g.n+' �
 else if(g.type==='stars'){state.stars+=g.n;got.push('+'+g.n+' ⭐')}})
 if(got.length){toast(got.join(' · '));sfx('cash')}}
 state.pendingMine=[];syncDirty=false;saveState()}}catch(e){}}
-// пульс изменений + тихий пульс онлайна каждые 25 с
 setInterval(()=>{if(syncDirty)syncToServer()},15000);
 setInterval(()=>{if(!isCrash)syncToServer()},25000);
 
 function closeModal(id){$(id).style.display='none';sfx('click')}
 
-// ===== ПОПОЛНЕНИЕ =====
 function topUpStars(){sfx('click');
 const c=$('topup-container');c.innerHTML='';
 [10,25,50,100,200].forEach(n=>{
@@ -483,7 +474,6 @@ const r=await apiPost('/api/topup',{initData:tg.initData||'',stars:n});
 if(r&&r.ok&&r.invoice){try{tg.openInvoice(r.invoice);return}catch(e){}}
 tg.showAlert('Сервер оплаты недоступен. Попробуй позже.');haptic('heavy')}
 
-// ===== КВЕСТЫ =====
 const questsData=[
 {id:'moons',emoji:'🌙',name:'Собери 60 лун за день',goal:60,rStars:3},
 {id:'runs',emoji:'🏃',name:'Сделай 8 забегов',goal:8,rStars:2}];
@@ -507,7 +497,6 @@ if((state.quests.prog[id]||0)<q.goal){toast('Квест ещё не выполн
 state.quests.claimed[id]=true;state.stars+=q.rStars;
 saveState();syncToServer();toast('📜 Квест выполнен! +'+q.rStars+' ⭐');sfx('cash');haptic('success');renderQuests()}
 
-// ===== ПОДАРКИ =====
 const giftsData=[
 {id:'tg15',emoji:'🧸',name:'Мишка',stars:15,coins:3000},
 {id:'tg25',emoji:'🎁',name:'Подарочек',stars:25,coins:5000}];
@@ -545,7 +534,6 @@ function sellGift(i){const it=state.inv[i];if(!it)return;const g=giftsData.find(
 state.inv.splice(i,1);state.stars+=g.stars;
 saveState();syncToServer();toast(`💰 Продано за ${g.stars} ⭐!`);sfx('cash');renderInventory()}
 
-// ===== ЗАЯВКИ АДМИНА =====
 async function fetchRequests(manual){if(!isAdmin())return;
 const r=await apiGet('/api/requests?admin='+ADMIN_ID);
 const c=$('admin-container');c.innerHTML='';
@@ -570,7 +558,6 @@ if(r&&r.ok){toast('❌ Заявка отклонена — игрок уведо
 else toast('Заявка уже исчезла',true)}
 function renderAdmin(){sfx('click');fetchRequests(true);$('admin').style.display='flex'}
 
-// ===== ЛИДЕРЫ =====
 async function openLeaderboard(){sfx('click');$('leaderboard').style.display='flex';
 const c=$('lb-container');c.innerHTML='<div style="color:#668;font-size:13px">Загружаю…</div>';
 const r=await apiGet('/api/leaderboard');
@@ -587,7 +574,6 @@ c.innerHTML+=`<div class="card${me?' me':''}" style="flex-direction:column;align
 <span style="font-size:15px">${online?'🟢 ':''}${escH(p.name)}${me?' <span style="color:#f7d774">(ты)</span>':''}</span></div>
 <div style="color:#f7d774;font-weight:bold;font-size:13px">Рекорд: ${p.best||0} · 🌙 ${p.wallet||0}</div></div>`})}
 
-// ===== ПРОКАЧКА =====
 const UPGRADES=[
 {id:'magnet',emoji:'🧲',name:'Магнит лун',desc:'+18 к радиусу притяжения лун',max:5,base:500},
 {id:'shield',emoji:'🛡',name:'Щит',desc:'+8% шанс стартового щита',max:4,base:1200}];
@@ -607,7 +593,6 @@ if(state.wallet<cost){tg.showAlert(`Не хватает лун! Нужно 🌙 
 state.wallet-=cost;state.upgrades[id]=lv+1;
 saveState();syncToServer();toast(`${u.emoji} ${u.name} → ур. ${lv+1}!`);sfx('cash');haptic('success');renderUpgrades()}
 
-// ===== БОНУС ДНЯ =====
 function dailyBonus(){sfx('click');
 const d=mskDay();
 if(state.lastDaily!==d){state.lastDaily=d;state.streak=(state.streak||0)+1}
@@ -619,7 +604,6 @@ if(streak===7){state.stars+=2;toast(`🎁 Бонус: +${moons} 🌙 и +2 ⭐! 
 else toast(`🎁 Бонус дня: +${moons} 🌙 · серия ${streak}/7 дней`);
 sfx('cash');haptic('success');saveState();syncToServer()}
 
-// ===== СТАТИСТИКА =====
 function renderStats(){sfx('click');const c=$('stats-container');const s=state.stats;
 const rows=[['Забегов сыграно',s.games],['Лун собрано','🌙 '+s.moonsEarned],
 ['Рекорд забега',Math.floor(state.best||0)],['Побед в краше',s.crashWins||0],
@@ -627,22 +611,19 @@ const rows=[['Забегов сыграно',s.games],['Лун собрано','
 c.innerHTML=rows.map(r=>`<div class="stat-row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
 $('stats').style.display='flex'}
 
-// ===== ПРИГЛАЩЕНИЕ =====
 function inviteFriend(){sfx('click');
 const link='https://t.me/'+BOT_USERNAME+'?start='+myUid();
 const txt='Заходи в Мишку 🐻 — зимний раннер и краш-ракета!';
 try{tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(txt))}
 catch(e){toast('Ссылка: '+link)}}
+
 // =========================================================
-// КРАШ v21 — зимний, сервер решает всё, клиент показывает.
+// КРАШ v22 — зимний, сервер решает всё, клиент показывает.
 // ФИКС ДВОЙНОГО ВЗРЫВА: если открыть краш в момент, когда раунд
 // уже взорвался (иксы 1.01–1.10 — полёты по 2 секунды), первый
 // опрос показывает взрыв МОЛЧА (silent=true) — звук один.
-// Локальный взрыв тоже звучит один раз: если полёт ещё не видели
-// целиком (crSawFly), взрывается молча.
-// МОМЕНТАЛЬНОЕ ПОДКЛЮЧЕНИЕ: первый опрос уходит сразу при входе,
-// дальше каждые 500 мс; если зашёл в летящий раунд — ракета уже
-// в воздухе (без звука старта, если полёт давно идёт).
+// МОМЕНТАЛЬНОЕ ПОДКЛЮЧЕНИЕ: первый опрос сразу при входе,
+// дальше каждые 500 мс.
 // Аватарки игроков в ленте ставок — анимированное кольцо.
 // =========================================================
 const ccv=$('cr-canvas'),cctx=ccv.getContext('2d');
@@ -681,7 +662,6 @@ function exitCrash(){isCrash=false;engineStop();
 $('crash-screen').style.display='none';$('menu').style.display='flex';
 setMusic('menu');updateHUD();syncToServer()}
 
-// silent=true — взрыв показывается картинкой, БЕЗ звука и вибро
 function triggerBoom(x,roundIdx,silent){if(crBoomAnim)return;
 crBoomAnim=1;crBoomT=0;crBoomX=Number(x||0);
 crBoomedIdx=(roundIdx!=null)?roundIdx:crIdx;
@@ -702,8 +682,6 @@ const prev=crPhase;
 crPhase=r.phase==='fly'?'fly':'bet';
 if(r.rate!=null)crRate=Number(r.rate)||CR_GROWTH;
 if(crPhase==='fly'&&prev!=='fly')crSawFly=true;
-// только что открыли краш, а раунд уже взорвался — показываем молча,
-// без звука: это фикс «второго взрыва»
 if(crJustOpened){crJustOpened=false;
 if(crPhase==='bet'&&r.boomX!=null&&!crBoomAnim)triggerBoom(r.boomX,r.idx-1,true)}
 else if(prev==='fly'&&crPhase==='bet'&&!crBoomAnim&&crBoomedIdx!==r.idx-1)triggerBoom(r.boomX!=null?r.boomX:0,r.idx-1);
@@ -750,7 +728,6 @@ html+=`<div class="cb-row${x.mine?' mine':''}">
 <div class="cb-mult${x.cash?' ok':''}">${mult}</div></div>`});
 l.innerHTML=html||'<div style="color:#5a7a96;font-size:12px;text-align:center;padding:8px">Ставок пока нет — будь первым! 🚀</div>'}
 
-// ===== МОДАЛКА СТАВКИ =====
 const betInput=$('bet-input');
 betInput.addEventListener('change',()=>{
 let v=parseInt(betInput.value,10);if(isNaN(v))v=BET_MIN;
@@ -866,7 +843,6 @@ renderFeedLive()}
 function updateCrashFx(){crSnow.forEach(s=>{s.y+=s.sp;s.x+=s.dr;
 if(s.y>cH){s.y=-4;s.x=Math.random()*cW}})}
 
-// Ракета: корпус, нос, стабилизаторы, пламя, мишка ВНУТРИ иллюминатора
 function drawRocket(c,x,y,tilt,scale){
 c.save();c.translate(x,y);c.rotate(tilt);c.scale(scale,scale);
 const fl=1+Math.random()*.4;
@@ -907,7 +883,6 @@ c.fillStyle=bg;c.fillRect(0,0,cW,cH);
 const neb=c.createRadialGradient(cW*.75,cH*.6,0,cW*.75,cH*.6,cW*.5);
 neb.addColorStop(0,'rgba(90,160,255,.09)');neb.addColorStop(1,'rgba(90,160,255,0)');
 c.fillStyle=neb;c.fillRect(0,0,cW,cH);
-// снежные сугробы по низу канваса
 c.fillStyle='#dfeaff';
 c.globalAlpha=.16;
 c.beginPath();c.ellipse(cW*.2,cH+8,cW*.5,26,0,0,6.28);c.fill();
@@ -968,7 +943,7 @@ c.fillText(crFloat.txt,crFloat.x,crFloat.y);c.globalAlpha=1}
 if(crFlash>.02){c.fillStyle='rgba(255,250,230,'+crFlash+')';c.fillRect(0,0,cW,cH)}
 c.restore()}
 
-// ===== РАННЕР v21: зимний, псевдо-3D, Санта, снег =====
+// ===== РАННЕР v22: зимний, псевдо-3D, Санта, снег =====
 const cv=$('game'),ctx=cv.getContext('2d');
 let W=0,H=0;
 function resizeCv(){DPR=Math.min(2,window.devicePixelRatio||1);W=window.innerWidth;H=window.innerHeight;
@@ -976,11 +951,8 @@ cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';
 ctx.setTransform(DPR,0,0,DPR,0,0);groundY=H-Math.max(70,H*.14)}
 window.addEventListener('resize',()=>{resizeCv();initBg();initSnow();if(isCrash)resizeCrash()});
 
-// Медленная скорость у всех: база 4.0, максимум 5.2.
-// Логика И графика — фиксированный шаг 1/60 с: герцовка и модель
-// телефона на скорость не влияют.
 const BASE_SPEED=4.0,MAX_SPEED=5.2,GRAV=1.0,JUMP=-11.4;
-const MOON_AVG_FRAMES=540; // луна в среднем раз в 9 с → 6–8 лун в минуту
+const MOON_AVG_FRAMES=540;
 let isRunner=false,rOver=false,paused=false;
 let speed=0,score=0,runMoons=0,dist=0,tick=0,spawnGap=3600,moonGap=MOON_AVG_FRAMES,jumpBuf=0;
 let bear={x:90,y:0,vy:0,onG:true,sq:1,rot:0};
@@ -1017,7 +989,6 @@ if(bear.onG){bear.vy=JUMP;bear.onG=false;bear.sq=.75;
 for(let i=0;i<8;i++)parts.push({x:bear.x,y:groundY,vx:-1-Math.random()*2,vy:-Math.random()*2,l:20,c:'#eaf2ff'});sfx('jump');haptic('light')}
 else if(bear.y>-40)jumpBuf=8}
 
-// Новогодние препятствия: ёлка, подарок, снеговик (псевдо-3D: растут по мере приближения)
 function spawnObs(){const pool=['tree','gift','snowman'];
 const k=pool[Math.floor(Math.random()*pool.length)];
 let o;
@@ -1107,7 +1078,6 @@ function updateRunnerHud(){$('rh-score').innerText='🏆 Счёт: '+Math.floor(
 $('rh-best').innerText='Рекорд: '+Math.floor(state.best||0);
 $('rh-moons').innerText='🌙 '+Math.floor(runMoons)+(shieldOn?' · 🛡 щит':'')}
 
-// зимние препятствия: ёлка / подарок / снеговик (рисуются в масштабе sc)
 function drawObs(o){const sc=oScale(o),c=ctx;
 c.save();
 c.translate(o.x,o.y);
@@ -1144,22 +1114,18 @@ c.fillStyle='#333';[-4,4].forEach(px=>{c.beginPath();c.arc(px,-16,1.5,0,6.28);c.
 c.restore()}
 
 function drawRunner(){ctx.clearRect(0,0,W,H);
-// Зимнее вечернее небо
 const sky=ctx.createLinearGradient(0,0,0,groundY);
 sky.addColorStop(0,'#101a38');sky.addColorStop(.45,'#2a4a74');sky.addColorStop(1,'#6a8ab0');
 ctx.fillStyle=sky;ctx.fillRect(0,0,W,groundY);
-// звёзды
 for(let i=0;i<30;i++){const sx=(i*173)%W,sy=(i*97)%(H*.35);
 ctx.globalAlpha=.25+.4*Math.abs(Math.sin(tick*.02+i));
 ctx.fillStyle='#dfeaff';ctx.fillRect(sx,sy,1.5,1.5)}
 ctx.globalAlpha=1;
-// Санта с оленями летит по небу
 if(santaObj){ctx.font='30px serif';ctx.textAlign='left';ctx.textBaseline='middle';
 ctx.globalAlpha=.95;
 ctx.fillText('🦌🦌🛷',santaObj.x,santaObj.y);
 ctx.fillText('🎅',santaObj.x+34,santaObj.y+3);
 ctx.globalAlpha=1}
-// далёкие горы (параллакс)
 mtns.forEach(m=>{const mx=m.x-(dist*.08)%2080;if(mx>-320&&mx<W+320){
 ctx.fillStyle='rgba(230,240,252,.5)';
 ctx.beginPath();ctx.moveTo(mx-40,groundY-30);
@@ -1169,13 +1135,11 @@ ctx.fillStyle='rgba(180,200,225,.5)';
 ctx.beginPath();ctx.moveTo(mx+m.w*.5,groundY-30-m.h);
 ctx.lineTo(mx+m.w*.5+26,groundY-30-m.h+22);
 ctx.lineTo(mx+m.w*.5-26,groundY-30-m.h+22);ctx.closePath();ctx.fill()}});
-// линия ёлок у горизонта (параллакс)
 treeLine.forEach(t=>{const tx=t.x-(dist*.15)%2240;if(tx>-80&&tx<W+80){
 ctx.fillStyle='rgba(20,50,40,.55)';
 ctx.beginPath();ctx.moveTo(tx,groundY-6);
 ctx.lineTo(tx+t.w/2,groundY-6-t.h);
 ctx.lineTo(tx+t.w,groundY-6);ctx.closePath();ctx.fill()}});
-// снежная земля с перспективой (псевдо-3D)
 ctx.fillStyle='#dfe8f2';ctx.fillRect(0,groundY,W,H-groundY);
 ctx.fillStyle='#f4f8ff';ctx.fillRect(0,groundY,W,4);
 for(let i=0;i<6;i++){const py=groundY+6+i*i*2.2;
@@ -1183,24 +1147,19 @@ const px=((i*260)-(dist*.9)%(1560)+1560)%1560-120;
 ctx.globalAlpha=.35-i*.04;ctx.fillStyle='#b8c8dc';
 ctx.beginPath();ctx.ellipse(px,py,70+i*8,4+i,0,0,6.28);ctx.fill()}
 ctx.globalAlpha=1;
-// бегущие штрихи на снегу (ощущение скорости)
 ctx.fillStyle='rgba(160,180,205,.35)';
 for(let x=-(dist%46);x<W;x+=46)ctx.fillRect(x,groundY+8,22,2.4);
-// снег
 ctx.fillStyle='rgba(255,255,255,.9)';
 flakes.forEach(f=>{ctx.globalAlpha=.45+.4*Math.sin(f.ph*3);
 ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,6.28);ctx.fill()});
 ctx.globalAlpha=1;
-// препятствия
 obs.forEach(drawObs);
-// луны
 pips.forEach(p=>{ctx.save();
 ctx.translate(p.x,p.y+Math.sin(p.ph)*4);
 ctx.shadowColor='#e8f2ff';ctx.shadowBlur=14;
 ctx.font='26px serif';ctx.textAlign='center';ctx.textBaseline='middle';
 ctx.fillText('🌙',0,0);
 ctx.restore()});
-// взрыв
 if(rOver&&expl){const t=expl.t,ex=expl.x,ey=expl.y;
 const fr=Math.min(130,10+t*3.4);
 const fg=ctx.createRadialGradient(ex,ey,0,ex,ey,fr);
@@ -1216,7 +1175,6 @@ if(t<28){ctx.font='20px serif';ctx.textAlign='center';
 ctx.globalAlpha=Math.max(0,1-t/28);
 ctx.fillText('🧸',ex-(t*1.4),ey-t*1.9);
 ctx.fillText('🧸',ex+(t*1.6),ey-t*1.2)}}
-// частицы
 parts.forEach(pt=>{if(pt.l<=0)return;
 if(pt.txt){ctx.globalAlpha=Math.min(1,pt.l/20);ctx.fillStyle=pt.c;ctx.font='bold 13px Segoe UI';
 ctx.fillText(pt.txt,pt.x,pt.y)}
@@ -1228,7 +1186,6 @@ if(pt.big)ctx.fillRect(pt.x-2.2,pt.y-2.2,4.4,4.4);
 else{ctx.beginPath();ctx.arc(pt.x,pt.y,2.6,0,6.28);ctx.fill()}}});
 ctx.globalAlpha=1;
 if(flashA>.02){ctx.fillStyle='rgba(255,250,240,'+flashA+')';ctx.fillRect(0,0,W,H)}
-// мишка: покачивание медленное и мягкое
 if(!rOver){const bob=bear.onG?Math.abs(Math.sin(tick*.18))*2:0;
 const bx=bear.x,by=bear.y+groundY-18-bob;
 ctx.save();ctx.translate(bx,by);ctx.rotate(bear.rot);
@@ -1239,12 +1196,10 @@ ctx.font='36px serif';ctx.textAlign='center';ctx.textBaseline='middle';
 ctx.fillText('🐻',0,0);ctx.restore()}
 ctx.restore()}
 
-// ===== ВВОД =====
 document.addEventListener('touchstart',e=>{if(isRunner&&!paused&&!rOver&&!(e.target&&e.target.closest('button')))runnerJump()},{passive:true});
 document.addEventListener('mousedown',()=>{if(isRunner&&!paused&&!rOver)runnerJump()});
 document.addEventListener('keydown',e=>{if((e.code==='Space'||e.code==='ArrowUp')&&isRunner&&!paused&&!rOver){runnerJump();e.preventDefault()}});
 
-// ===== ФОН МЕНЮ: зимняя ночь =====
 let mSnow=[],mT=0;
 function initMenuBg(){mSnow=[];
 for(let i=0;i<70;i++)mSnow.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2.2,sp:.4+Math.random()*1,dr:(Math.random()-.5)*.5})}
@@ -1253,19 +1208,15 @@ ctx.clearRect(0,0,W,H);
 const sky=ctx.createLinearGradient(0,0,0,H);
 sky.addColorStop(0,'#0a1230');sky.addColorStop(.6,'#14244a');sky.addColorStop(1,'#1a3050');
 ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
-// луна
 ctx.fillStyle='rgba(240,246,255,.9)';ctx.beginPath();ctx.arc(W*.78,H*.12,30,0,6.28);ctx.fill();
 ctx.fillStyle='#14244a';ctx.beginPath();ctx.arc(W*.78+11,H*.10,25,0,6.28);ctx.fill();
-// звёзды
 for(let i=0;i<40;i++){const sx=(i*211)%W,sy=(i*127)%(H*.5);
 ctx.globalAlpha=.3+.5*Math.abs(Math.sin(mT*.03+i));
 ctx.fillStyle='#dfeaff';ctx.fillRect(sx,sy,1.4,1.4)}
 ctx.globalAlpha=1;
-// ёлки на горизонте
 for(let i=0;i<12;i++){const tx=(i*(W/11))%W;
 ctx.fillStyle='#0e2030';
 ctx.beginPath();ctx.moveTo(tx,H*.86);ctx.lineTo(tx+16,H*.78-((i*37)%22));ctx.lineTo(tx+32,H*.86);ctx.fill()}
-// снег
 mSnow.forEach(s=>{s.y+=s.sp;s.x+=s.dr;
 if(s.y>H){s.y=-6;s.x=Math.random()*W}
 ctx.globalAlpha=.55;ctx.fillStyle='#eaf4ff';
@@ -1276,8 +1227,6 @@ for(let x=0;x<=W;x+=70)ctx.lineTo(x,H*.88-Math.sin(x*.008+mT*.002)*18);
 ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
 ctx.fillStyle='#12203a';ctx.fillRect(0,H-24,W,24)}
 
-// ===== ГЛАВНЫЙ ЦИКЛ =====
-// ВСЁ — логика, эффекты, фон — фиксированный шаг 1/60 с.
 let lastFrame=performance.now(),runnerAcc=0,crashAcc=0,menuAcc=0;
 const STEP=1000/60;
 function mainLoop(){
