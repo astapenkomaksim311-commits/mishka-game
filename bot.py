@@ -45,15 +45,19 @@ LOCK = threading.Lock()
 ONLINE_SEC = 180
 
 # ============================================================
-# КРАШ: серверные раунды с реальными ставками игроков
-# bet = окно ставок РОВНО 10 секунд, fly = полёт под икс раунда.
-# После взрыва сразу начинается окно ставок следующего раунда.
+# КРАШ: серверные раунды с реальными ставками игроков.
+# bet = окно ставок РОВНО 10 секунд, fly = полёт.
+# ГЛАВНОЕ: полёт длится МИНИМУМ 4 секунды при любом иксе —
+# раньше раунды с низким иксом (x1.01–x1.05) пролетали за доли
+# секунды, клиент их не видел, а ставки сгорали «за кадром».
+# Теперь кривая роста подстраивается: от 1.00 до точки взрыва
+# ракета идёт ровно cr_fly_ms миллисекунд, темп присылается клиенту.
 # ============================================================
 CRASH_EPOCH = 1767225600000
 CRASH_BET_MS = 10000      # окно ставок: ровно 10 секунд
-CRASH_COOL_MS = 10000     # не используется в расчётах, оставлен для совместимости
 CRASH_GROWTH = 0.06
 CRASH_MAXX = 4.1
+CRASH_MIN_FLY_MS = 4000   # минимальная видимая длительность полёта
 CRASH_FLY_MS = int(math.log(CRASH_MAXX) / CRASH_GROWTH * 1000)
 CRASH_ROUND_MS = CRASH_BET_MS + CRASH_FLY_MS  # шаг якоря для старта отсчёта
 CRASH_MIN_AMT = 10
@@ -156,7 +160,20 @@ def cr_round_idx(ms):
 
 
 def cr_fly_ms(m):
-    return int(math.log(m) / CRASH_GROWTH * 1000) if m > 1.0 else 0
+    # Полёт всегда минимум CRASH_MIN_FLY_MS: низкие иксы больше не
+    # пролетают мгновенно — кривая растёт медленнее, но раунд виден.
+    if m <= 1.0:
+        return 0
+    return max(CRASH_MIN_FLY_MS, int(math.log(m) / CRASH_GROWTH * 1000))
+
+
+def cr_rate_of(idx):
+    """Темп роста икса этого раунда: exp(rate*t) доходит ровно до точки взрыва."""
+    m = cr_mult_of(idx)
+    fly = cr_fly_ms(m)
+    if fly <= 0:
+        return CRASH_GROWTH
+    return math.log(m) / (fly / 1000.0)
 
 
 # --- КРАШ: живой якорь раундов (длительность раунда зависит от его икса) ---
@@ -193,7 +210,8 @@ def cr_mult_at(ms):
     idx, ph, t, left, _prev = cr_phase(ms)
     if ph == "bet":
         return 1.0
-    return round(min(cr_mult_of(idx), math.exp(CRASH_GROWTH * t / 1000.0)), 2)
+    rate = cr_rate_of(idx)
+    return round(min(cr_mult_of(idx), math.exp(rate * t / 1000.0)), 2)
 
 
 def cr_settle_auto(idx, ms):
@@ -236,11 +254,13 @@ def cr_state_response(user, ms):
     idx, ph, t, left, prev_idx = cr_phase(ms)
     if ph == "fly":
         cr_settle_auto(idx, ms)
-        m = round(min(cr_mult_of(idx), math.exp(CRASH_GROWTH * t / 1000.0)), 2)
+        rate = cr_rate_of(idx)
+        m = round(min(cr_mult_of(idx), math.exp(rate * t / 1000.0)), 2)
         phase = "fly"
     else:
         phase = "bet"
         m = 1.0
+        rate = cr_rate_of(idx)
     boom_happened = (ph == "bet") and (t < 3000)
     boom_x = cr_mult_of(idx - 1) if (ph == "bet" and idx > 0) else None
     with LOCK:
@@ -265,7 +285,7 @@ def cr_state_response(user, ms):
             my_wallet = int(p.get("wallet", 0) or 0)
     hist = [cr_mult_of(idx - 1 - k) for k in range(20) if idx - 1 - k >= 0]
     return {"ok": True, "now": ms, "idx": idx, "phase": phase, "t": t, "left": left,
-            "mult": m, "crashAt": cr_mult_of(idx),
+            "mult": m, "rate": rate, "crashAt": cr_mult_of(idx),
             "boomHappened": boom_happened, "boomX": boom_x,
             "nextMs": left, "bets": bets, "me": my, "wallet": my_wallet,
             "hist": hist, "online": online}
