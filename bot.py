@@ -49,9 +49,10 @@ ONLINE_SEC = 180
 # ============================================================
 # КРАШ: серверные раунды с реальными ставками игроков.
 # bet = окно ставок РОВНО 10 секунд, fly = полёт.
-# Длительность полёта для ВСЕХ иксов считается одной формулой:
-# чем выше икс, тем дольше летит ракета. Низкие иксы (1.01–1.10)
-# взрываются быстро, без искусственного замедления.
+# Длительность полёта для ВСЕХ иксов — одна формула:
+# чем выше икс, тем дольше летит ракета. Без замедлений.
+# Взрыв прошлого раунда НИКОГДА не переигрывается: сервер
+# не рассылает данные о прошлых взрывах, клиенты их не видят.
 # ============================================================
 CRASH_EPOCH = 1767225600000
 CRASH_BET_MS = 10000      # окно ставок: ровно 10 секунд
@@ -118,37 +119,6 @@ def week_num():
     return time.strftime("%G-%V")
 
 
-def crash_round(now=None):
-    EPOCH, BET_MS, COOL_MS, GROWTH = 1767225600000, 10000, 2500, 0.2
-    now = now or int(time.time() * 1000)
-
-    def c_hash(n):
-        h = n & 0xFFFFFFFF
-        h = ((h ^ (h >> 16)) * 2246822519) & 0xFFFFFFFF
-        h = ((h ^ (h >> 13)) * 3266489917) & 0xFFFFFFFF
-        h = (h ^ (h >> 16)) & 0xFFFFFFFF
-        return h / 4294967296.0
-
-    def cp_of(i):
-        r = c_hash((i * 2654435761) % 4294967296)
-        if r < 0.45:
-            return round(1.0 + (r / 0.45) * 0.6, 2)
-        if r < 0.85:
-            return round(1.6 + ((r - 0.45) / 0.4) * 1.4, 2)
-        return round(3.0 + ((r - 0.85) / 0.15) * 2.0, 2)
-
-    s, i = EPOCH, 0
-    guard = now + 86400000
-    while True:
-        cp = cp_of(i)
-        d = (int(math.log(cp) / GROWTH * 1000)) if cp > 1 else 0
-        end = s + BET_MS + d + COOL_MS
-        if end > now or s > guard:
-            return i
-        s = end
-        i += 1
-
-
 # --- КРАШ: детерминированные коэффициенты раундов (одинаково у всех) ---
 def cr_hash(n):
     h = n & 0xFFFFFFFF
@@ -168,8 +138,7 @@ def cr_mult_of(idx):
 
 def cr_fly_ms(m):
     # Одна формула для всех иксов: полёт = log(икс)/темп.
-    # Низкие иксы (1.01–1.10) взлетают и взрываются быстро,
-    # без искусственного замедления — как и 1.11 и выше.
+    # Никаких искусственных замедлений для низких иксов.
     if m <= 1.0:
         return 0
     return int(math.log(m) / CRASH_GROWTH * 1000)
@@ -269,8 +238,10 @@ def cr_state_response(user, ms):
         phase = "bet"
         m = 1.0
         rate = cr_rate_of(idx)
-    boom_happened = (ph == "bet") and (t < 3000)
-    boom_x = cr_mult_of(idx - 1) if (ph == "bet" and idx > 0) else None
+    # Взрыв прошлого раунда НЕ рассылается: ни boomHappened, ни boomX.
+    # Клиент видит взрыв только живьём, во время полёта — ровно один раз.
+    boom_happened = False
+    boom_x = None
     with LOCK:
         rd = dict(CRASH_BETS.get(idx, {}))
         online = sum(1 for p in PLAYERS.values()
@@ -729,7 +700,7 @@ def duel_join(uid, stake):
                 pa["sdelta"] = int(pa.get("sdelta", 0) or 0) - stake
                 pb["sdelta"] = int(pb.get("sdelta", 0) or 0) - stake
                 save_players()
-                rnd = crash_round()
+                rnd = cr_mult_of(int(time.time() * 1000) % 100000)
                 DUELS[q["uid"]] = {"stake": stake, "mate": uid, "created": time.time(), "round": rnd}
                 DUELS[uid] = {"stake": stake, "mate": q["uid"], "created": time.time(), "round": rnd}
                 notify_admin(f"⚔️ ДУЭЛЬ! {pa.get('name')} vs {pb.get('name')} на {stake} ⭐ (раунд #{rnd})")
