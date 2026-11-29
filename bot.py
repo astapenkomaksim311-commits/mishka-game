@@ -50,8 +50,9 @@ ONLINE_SEC = 180
 # КРАШ: серверные раунды с реальными ставками игроков.
 # bet = окно ставок РОВНО 10 секунд, fly = полёт.
 # Раунды идут строго друг за другом: ставки -> полёт -> взрыв ->
-# СРАЗУ новое окно ставок. Никаких «вторых 10 секунд» и
-# «потерянных» раундов: якорь раундов всегда точно синхронизирован.
+# СРАЗУ новое окно ставок. Сервер отдаёт РАСПИСАНИЕ ближайших
+# раундов — клиент считает фазы сам и не пропускает ни один полёт,
+# даже сверхкороткий (x1.01 ≈ 0.2 с).
 # ============================================================
 CRASH_EPOCH = 1767225600000
 CRASH_BET_MS = 10000      # окно ставок: ровно 10 секунд
@@ -243,6 +244,18 @@ def cr_state_response(user, ms):
         phase = "bet"
         m = 1.0
         rate = cr_rate_of(idx)
+    # Расписание ближайших раундов: клиент считает фазы и тайминги
+    # локально по серверному времени — ни один полёт не пропускается,
+    # даже сверхкороткий (x1.01 ≈ 0.2 с). Окно после взрыва — сразу.
+    _, start = cr_anchor(ms)
+    sched = []
+    s_idx, s_start = idx, start
+    for _ in range(8):
+        m2 = cr_mult_of(s_idx)
+        fly2 = cr_fly_ms(m2)
+        sched.append({"idx": s_idx, "start": s_start, "fly": fly2, "mult": m2})
+        s_start += CRASH_BET_MS + fly2
+        s_idx += 1
     # Взрыв прошлого раунда НЕ рассылается: клиент видит взрыв
     # только живьём, во время полёта — ровно один раз.
     boom_happened = False
@@ -272,7 +285,8 @@ def cr_state_response(user, ms):
             "mult": m, "rate": rate, "crashAt": cr_mult_of(idx),
             "boomHappened": boom_happened, "boomX": boom_x,
             "nextMs": left, "bets": bets, "me": my, "wallet": my_wallet,
-            "hist": hist, "online": online}
+            "hist": hist, "online": online,
+            "start": start, "schedule": sched}
 
 
 def player_level(p):
