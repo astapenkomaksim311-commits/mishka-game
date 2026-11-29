@@ -1,1363 +1,1213 @@
-import telebot
-import json
-import os
-import math
-import time
-import hmac
-import hashlib
-import threading
-import html
-import traceback
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qsl
-from telebot.types import LabeledPrice, InlineKeyboardMarkup, InlineKeyboardButton
-
-BOT_TOKEN = "9174710090:AAELUzQyyWbPxlZEMPtIIH0haf7ijYYNmMA"
-ADMIN_ID = 8834515141
-APP_SHORT_NAME = "app"
-BOT_USERNAME = "MishkaRunGame_bot"
-
-TOPUP_MIN = 10
-TOPUP_MAX = 200
-DUEL_TIMEOUT = 45
-MARKET_FEE = 0.05
-SEASON_PRIZES = [50, 15, 10, 5, 5, 3, 3, 3, 3, 3]
-CLAN_WAR_PRIZE = 200
-LEVEL_GIFTS = {30: "tg15", 35: "tg15", 40: "tg15", 45: "tg15", 50: "tg100"}
-
-bot = telebot.TeleBot(BOT_TOKEN)
-
-PLAYERS_FILE = "/data/players.json"
-REQUESTS_FILE = "/data/requests.json"
-CLANS_FILE = "/data/clans.json"
-MARKET_FILE = "/data/market.json"
-SEASON_FILE = "/data/season.json"
-PROMOS_FILE = "/data/promos.json"
-
-PLAYERS = {}
-REQUESTS = []
-CLANS = {}
-MARKET = []
-SEASON = {"num": "", "paid": False}
-PROMOS = {}
-QUEUE = []
-DUELS = {}
-RESULTS = {}
-LOCK = threading.Lock()
-ONLINE_SEC = 180
-
-# ============================================================
-# КРАШ: серверные раунды с реальными ставками игроков.
-# bet = окно ставок РОВНО 10 секунд, fly = полёт.
-# Низкие иксы (1.01–1.10) летят МИНИМУМ 3 секунды — медленно и
-# видно, взрыв НЕ моментальный. Высокие иксы разгоняются и
-# взрываются в своей точке, как обычно.
-# ============================================================
-CRASH_EPOCH = 1767225600000
-CRASH_BET_MS = 10000      # окно ставок: ровно 10 секунд
-CRASH_GROWTH = 0.06
-CRASH_MAXX = 4.1
-CRASH_MIN_FLY_MS = 3000   # минимальная видимая длительность полёта
-CRASH_FLY_MS = int(math.log(CRASH_MAXX) / CRASH_GROWTH * 1000)
-CRASH_ROUND_MS = CRASH_BET_MS + CRASH_FLY_MS
-CRASH_MIN_AMT = 10
-CRASH_MAX_AMT = 5000
-CRASH_BETS = {}
-
-# Каталог подарков на сервере (цены в лунах) — для покупок через /api/buygift
-GIFT_CATALOG = {
-    "tg15": {"name": "Мишка", "coins": 3000},
-    "tg25": {"name": "Подарочек", "coins": 5000},
-}
-
-
-def load_json(path, default):
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except Exception:
-        return default
-
-
-def save_json(path, obj):
-    try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(obj, f, ensure_ascii=False)
-    except Exception as e:
-        print("save error:", path, e)
-
-
-def load_all():
-    global PLAYERS, REQUESTS, CLANS, MARKET, SEASON, PROMOS
-    PLAYERS = load_json(PLAYERS_FILE, {})
-    REQUESTS = load_json(REQUESTS_FILE, [])
-    CLANS = load_json(CLANS_FILE, {})
-    MARKET = load_json(MARKET_FILE, [])
-    SEASON = load_json(SEASON_FILE, {"num": "", "paid": False})
-    PROMOS = load_json(PROMOS_FILE, {})
-    # Промокод по умолчанию: 10 активаций, по 500 лун
-    if "MISHKA10" not in PROMOS:
-        PROMOS["MISHKA10"] = {"uses": 10, "used": [], "reward": 500}
-        save_json(PROMOS_FILE, PROMOS)
-
-
-def save_players():
-    save_json(PLAYERS_FILE, PLAYERS)
-
-
-def save_all():
-    save_players()
-    save_json(REQUESTS_FILE, REQUESTS)
-    save_json(CLANS_FILE, CLANS)
-    save_json(MARKET_FILE, MARKET)
-    save_json(SEASON_FILE, SEASON)
-    save_json(PROMOS_FILE, PROMOS)
-
-
-def week_num():
-    return time.strftime("%G-%V")
-
-
-def crash_round(now=None):
-    EPOCH, BET_MS, COOL_MS, GROWTH = 1767225600000, 10000, 2500, 0.2
-    now = now or int(time.time() * 1000)
-
-    def c_hash(n):
-        h = n & 0xFFFFFFFF
-        h = ((h ^ (h >> 16)) * 2246822519) & 0xFFFFFFFF
-        h = ((h ^ (h >> 13)) * 3266489917) & 0xFFFFFFFF
-        h = (h ^ (h >> 16)) & 0xFFFFFFFF
-        return h / 4294967296.0
-
-    def cp_of(i):
-        r = c_hash((i * 2654435761) % 4294967296)
-        if r < 0.45:
-            return round(1.0 + (r / 0.45) * 0.6, 2)
-        if r < 0.85:
-            return round(1.6 + ((r - 0.45) / 0.4) * 1.4, 2)
-        return round(3.0 + ((r - 0.85) / 0.15) * 2.0, 2)
-
-    s, i = EPOCH, 0
-    guard = now + 86400000
-    while True:
-        cp = cp_of(i)
-        d = (int(math.log(cp) / GROWTH * 1000)) if cp > 1 else 0
-        end = s + BET_MS + d + COOL_MS
-        if end > now or s > guard:
-            return i
-        s = end
-        i += 1
-
-
-# --- КРАШ: детерминированные коэффициенты раундов (одинаково у всех) ---
-def cr_hash(n):
-    h = n & 0xFFFFFFFF
-    h = ((h ^ (h >> 16)) * 2246822519) & 0xFFFFFFFF
-    h = ((h ^ (h >> 13)) * 3266489917) & 0xFFFFFFFF
-    h = (h ^ (h >> 16)) & 0xFFFFFFFF
-    return h / 4294967296.0
-
-
-def cr_mult_of(idx):
-    # Куб распределения: ~50% раундов до x1.40, ~68% до x2.00,
-    # только ~13% выше x3.00 и ~1% до x4.00 — высокие иксы редки.
-    r = cr_hash((idx * 2654435761) % 4294967296)
-    m = 1.01 + (r ** 3) * (CRASH_MAXX - 1.01)
-    return round(max(1.01, min(CRASH_MAXX, m)), 2)
-
-
-def cr_fly_ms(m):
-    if m <= 1.0:
-        return 0
-    # низкие иксы (1.01–1.10): медленный видимый полёт минимум 3 секунды
-    return max(CRASH_MIN_FLY_MS, int(math.log(m) / CRASH_GROWTH * 1000))
-
-
-def cr_rate_of(idx):
-    """Темп роста икса раунда: exp(rate*t) доходит ровно до точки взрыва."""
-    m = cr_mult_of(idx)
-    fly = cr_fly_ms(m)
-    if fly <= 0:
-        return CRASH_GROWTH
-    return math.log(m) / (fly / 1000.0)
-
-
-# --- КРАШ: живой якорь раундов ---
-CRASH_ANCHOR = {"idx": None, "start": 0}
-
-
-def cr_anchor(ms):
-    if CRASH_ANCHOR["idx"] is None or ms < CRASH_ANCHOR["start"] - 2000:
-        idx = int((ms - CRASH_EPOCH) // CRASH_ROUND_MS)
-        CRASH_ANCHOR["idx"] = idx
-        CRASH_ANCHOR["start"] = CRASH_EPOCH + idx * CRASH_ROUND_MS
-    while True:
-        m = cr_mult_of(CRASH_ANCHOR["idx"])
-        dur = CRASH_BET_MS + cr_fly_ms(m)
-        if ms >= CRASH_ANCHOR["start"] + dur:
-            CRASH_ANCHOR["idx"] += 1
-            CRASH_ANCHOR["start"] += dur
-        else:
-            break
-    return CRASH_ANCHOR["idx"], CRASH_ANCHOR["start"]
-
-
-def cr_phase(ms):
-    idx, start = cr_anchor(ms)
-    off = ms - start
-    m = cr_mult_of(idx)
-    fly = cr_fly_ms(m)
-    if off < CRASH_BET_MS:
-        return idx, "bet", off, CRASH_BET_MS - off, idx
-    return idx, "fly", off - CRASH_BET_MS, CRASH_BET_MS + fly - off, idx
-
-
-def cr_mult_at(ms):
-    idx, ph, t, left, _prev = cr_phase(ms)
-    if ph == "bet":
-        return 1.0
-    rate = cr_rate_of(idx)
-    return round(min(cr_mult_of(idx), math.exp(rate * t / 1000.0)), 2)
-
-
-def cr_settle_auto(idx, ms):
-    """Авто-вывод: кому авто-икс достигнут — начисляем РОВНО его икс."""
-    with LOCK:
-        rd = CRASH_BETS.get(idx)
-        if not rd:
-            return
-        m = cr_mult_at(ms)
-        changed = False
-        for uid, b in rd.items():
-            if not b.get("cash") and b.get("auto") and m >= b["auto"]:
-                mx = round(min(b["auto"], cr_mult_of(idx)), 2)
-                win = int(b["amt"] * mx)
-                p = PLAYERS.get(uid)
-                if p:
-                    p["wallet"] = int(p.get("wallet", 0) or 0) + win
-                    p["ts"] = time.time()
-                b["cash"] = mx
-                changed = True
-        if changed:
-            save_players()
-
-
-def crash_auto_loop():
-    """Фоновый цикл: каждые ~100 мс мгновенно засчитывает авто-выводы
-    по точному иксу, без ожидания опросов клиентов."""
-    while True:
-        try:
-            ms = int(time.time() * 1000)
-            idx, ph, t, left, _prev = cr_phase(ms)
-            if ph == "fly":
-                cr_settle_auto(idx, ms)
-        except Exception:
-            pass
-        time.sleep(0.1)
-
-
-def cr_state_response(user, ms):
-    idx, ph, t, left, prev_idx = cr_phase(ms)
-    if ph == "fly":
-        cr_settle_auto(idx, ms)
-        rate = cr_rate_of(idx)
-        m = round(min(cr_mult_of(idx), math.exp(rate * t / 1000.0)), 2)
-        phase = "fly"
-    else:
-        phase = "bet"
-        m = 1.0
-        rate = cr_rate_of(idx)
-    boom_happened = (ph == "bet") and (t < 3000)
-    boom_x = cr_mult_of(idx - 1) if (ph == "bet" and idx > 0) else None
-    with LOCK:
-        rd = dict(CRASH_BETS.get(idx, {}))
-        online = sum(1 for p in PLAYERS.values()
-                     if time.time() - float(p.get("ts", 0) or 0) < ONLINE_SEC)
-    bets = []
-    for uid, b in rd.items():
-        bets.append({"uid": uid, "name": b.get("name") or "Игрок", "amt": b["amt"],
-                     "cash": bool(b.get("cash")),
-                     "mult": float(b["cash"]) if b.get("cash") else (m if ph == "fly" else 0.0)})
-    my = None
-    my_wallet = None
-    if user:
-        uid = str(user.get("id", ""))
-        b = rd.get(uid)
-        if b:
-            my = {"amt": b["amt"], "auto": b.get("auto"), "cash": bool(b.get("cash")),
-                  "mult": float(b["cash"]) if b.get("cash") else (m if ph == "fly" else 0.0)}
-        p = PLAYERS.get(uid)
-        if p:
-            my_wallet = int(p.get("wallet", 0) or 0)
-    hist = [cr_mult_of(idx - 1 - k) for k in range(20) if idx - 1 - k >= 0]
-    return {"ok": True, "now": ms, "idx": idx, "phase": phase, "t": t, "left": left,
-            "mult": m, "rate": rate, "crashAt": cr_mult_of(idx),
-            "boomHappened": boom_happened, "boomX": boom_x,
-            "nextMs": left, "bets": bets, "me": my, "wallet": my_wallet,
-            "hist": hist, "online": online}
-
-
-def player_level(p):
-    return min(50, 1 + int(p.get("best", 0) or 0) // 300)
-
-
-def ensure_season():
-    """Смена недели: выплата призов сезона и война кланов, сброс очков у ВСЕХ."""
-    global SEASON
-    wk = week_num()
-    with LOCK:
-        if SEASON.get("num") == wk:
-            return
-        prev = SEASON.get("num", "")
-        if prev:
-            ranked = []
-            for uid, p in PLAYERS.items():
-                if p.get("seasonNum") == prev:
-                    pts = int(p.get("seasonPts", 0) or 0)
-                    if pts > 0:
-                        ranked.append((uid, pts, p))
-            ranked.sort(key=lambda x: x[1], reverse=True)
-            if ranked:
-                winner = ranked[0][2].get("name") or "игрок"
-                for i, (uid, pts, p) in enumerate(ranked[:10]):
-                    if i < len(SEASON_PRIZES):
-                        p["sdelta"] = int(p.get("sdelta", 0) or 0) + SEASON_PRIZES[i]
-                save_players()
-                try:
-                    bot.send_message(ADMIN_ID, f"🏆 Сезон {prev} завершён! Победитель: {winner}. Топ-10 получил звёзды.")
-                except Exception:
-                    pass
-            if CLANS:
-                powers = {}
-                for name, cl in CLANS.items():
-                    powers[name] = sum(int(PLAYERS[m].get("best", 0) or 0) for m in cl.get("members", []) if m in PLAYERS)
-                if powers and max(powers.values()) > 0:
-                    win_clan = max(powers, key=powers.get)
-                    for m in CLANS[win_clan].get("members", []):
-                        if m in PLAYERS:
-                            PLAYERS[m]["delta"] = int(PLAYERS[m].get("delta", 0) or 0) + CLAN_WAR_PRIZE
-                    save_players()
-                    try:
-                        bot.send_message(ADMIN_ID, f"⚔️ Война кланов: победил «{win_clan}»! Участникам +{CLAN_WAR_PRIZE} 🪙")
-                    except Exception:
-                        pass
-        SEASON = {"num": wk, "paid": True}
-        for p in PLAYERS.values():
-            p["seasonNum"] = wk
-            p["seasonStart"] = int(p.get("best", 0) or 0)
-            p["seasonPts"] = 0
-        save_json(SEASON_FILE, SEASON)
-
-
-def validate_init_data(init_data):
-    try:
-        pairs = dict(parse_qsl(init_data, keep_blank_values=True))
-        given_hash = pairs.pop("hash", None)
-        if not given_hash:
-            return None
-        dcs = "\n".join(f"{k}={v}" for k, v in sorted(pairs.items()))
-        secret = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
-        calc = hmac.new(secret, dcs.encode(), hashlib.sha256).hexdigest()
-        if calc != given_hash:
-            return None
-        return json.loads(pairs.get("user", "{}"))
-    except Exception:
-        return None
-
-
-def display_name(p):
-    if p is None:
-        return "Игрок"
-    if isinstance(p, dict):
-        uname = p.get("username")
-        fname = p.get("first_name")
-    else:
-        uname = getattr(p, "username", None)
-        fname = getattr(p, "first_name", None)
-    if uname:
-        return "@" + uname
-    return fname or "Игрок"
-
-
-def esc(s):
-    return html.escape(str(s or ""), quote=False)
-
-
-def add_request(req):
-    if not isinstance(req, dict):
-        return None
-    req["time"] = req.get("time") or int(time.time() * 1000)
-    req["id"] = req.get("id") or f"{req.get('uid')}_{req['time']}"
-    with LOCK:
-        if any(r.get("id") == req["id"] for r in REQUESTS):
-            return req["id"]
-        REQUESTS.append(req)
-        save_json(REQUESTS_FILE, REQUESTS)
-    return req["id"]
-
-
-def remove_request(rid):
-    with LOCK:
-        REQUESTS[:] = [r for r in REQUESTS if r.get("id") != rid]
-        save_json(REQUESTS_FILE, REQUESTS)
-
-
-def merge_user(user, data):
-    """Баланс = клиент + серверные начисления. Очки сезона = рекорд − старт недели."""
-    uid = str(user.get("id", ""))
-    if not uid:
-        return None
-    wk = week_num()
-    with LOCK:
-        old = PLAYERS.get(uid, {})
-        delta = int(old.get("delta", 0) or 0)
-        sdelta = int(old.get("sdelta", 0) or 0)
-        grants = old.get("grants", [])
-        skins = sorted(set(old.get("skins", []) or []) | set(data.get("skins", []) or []))
-        if grants:
-            for g in grants:
-                if g.get("type") == "skin" and g.get("id") and g["id"] not in skins:
-                    skins.append(g["id"])
-            grants = []
-        best_new = max(int(old.get("best", 0) or 0), int(data.get("best", 0) or 0))
-        inv = list(data.get("gifts", []) or []) if isinstance(data.get("gifts"), list) else list(old.get("inv", []) or [])
-        if old.get("seasonNum") == wk:
-            season_start = int(old.get("seasonStart", 0) or 0)
-            if season_start <= 0:
-                season_start = best_new
-                if old.get("best", 0):
-                    season_start = int(old.get("best", 0) or 0)
-        else:
-            season_start = int(old.get("best", 0) or 0) if old else best_new
-        pts = max(0, best_new - season_start)
-        rec = {
-            "id": uid,
-            "username": (user.get("username") or "").lstrip("@"),
-            "name": user.get("first_name") or "Игрок",
-            "wallet": int(data.get("wallet", old.get("wallet", 0)) or 0) + delta,
-            "stars": int(data.get("stars", old.get("stars", 0)) or 0) + sdelta,
-            "best": best_new,
-            "inv": inv,
-            "skins": skins,
-            "currentSkin": data.get("currentSkin") if data.get("currentSkin") in skins else old.get("currentSkin") or "bear",
-            "boostUntil": max(int(old.get("boostUntil", 0) or 0), int(data.get("boostUntil", 0) or 0)),
-            "passUntil": max(int(old.get("passUntil", 0) or 0), int(data.get("passUntil", 0) or 0)),
-            "clan": old.get("clan"),
-            "gifted": old.get("gifted", []) or [],
-            "delta": 0, "sdelta": 0, "grants": [],
-            "seasonNum": wk, "seasonStart": season_start, "seasonPts": pts,
-            "ts": time.time(),
-        }
-        PLAYERS[uid] = rec
-        save_players()
-        out = dict(rec)
-        return out
-
-
-def grant_or_create(uid, kind, n):
-    with LOCK:
-        p = PLAYERS.get(uid)
-        if not p:
-            PLAYERS[uid] = {"id": uid, "username": "", "name": "Игрок",
-                            "wallet": 0, "stars": 0, "best": 0, "inv": [], "skins": [],
-                            "currentSkin": "bear", "boostUntil": 0, "passUntil": 0,
-                            "clan": None, "gifted": [],
-                            "delta": 0, "sdelta": 0, "grants": [],
-                            "seasonNum": week_num(), "seasonStart": 0, "seasonPts": 0, "ts": 0}
-            p = PLAYERS[uid]
-        if kind == "stars":
-            p["sdelta"] = int(p.get("sdelta", 0) or 0) + n
-        elif kind == "coins":
-            p["delta"] = int(p.get("delta", 0) or 0) + n
-        elif kind == "skin":
-            if n not in (p.get("skins") or []):
-                p.setdefault("skins", []).append(n)
-        elif kind == "boost":
-            base = int(p.get("boostUntil", 0) or 0)
-            p["boostUntil"] = max(base, int(time.time() * 1000)) + n * 86400000
-        elif kind == "pass":
-            base = int(p.get("passUntil", 0) or 0)
-            p["passUntil"] = max(base, int(time.time() * 1000)) + 30 * 86400000
-        save_players()
-        return True
-
-
-def notify_admin(text):
-    try:
-        bot.send_message(ADMIN_ID, text, parse_mode="HTML")
-    except Exception:
-        pass
-
-
-def notify_admin_request(req):
-    try:
-        name = esc(req.get("name") or "игрок")
-        uid = str(req.get("uid") or "?")
-        uname = (req.get("username") or "").strip()
-        markup = InlineKeyboardMarkup()
-        if uname:
-            markup.add(InlineKeyboardButton(f"💬 Написать @{uname}", url=f"https://t.me/{uname}"))
-        if req.get("type") == "stars":
-            n = req.get("n", 0)
-            markup.add(
-                InlineKeyboardButton("✅ Отправил", callback_data=f"wd_ok_{uid}_{n}"),
-                InlineKeyboardButton("❌ Отклонить", callback_data=f"wd_no_{uid}_{n}"))
-            bot.send_message(ADMIN_ID,
-                             f"💸💸💸 ВЫВОД ЗВЁЗД!\n\nИгрок: {name}\nID: <code>{uid}</code>\nСумма: {n} ⭐\n\n"
-                             f"👉 Переведи игроку {n} звёзд и нажми «Отправил».",
-                             parse_mode="HTML", reply_markup=markup)
-        elif req.get("type") == "buy":
-            gift = esc(req.get("gift", "?"))
-            coins = req.get("n", 0)
-            markup.add(InlineKeyboardButton("✅ Уведомление получено", callback_data=f"buy_ok_{uid}"))
-            bot.send_message(ADMIN_ID,
-                             f"🛒🛒🛒 ПОКУПКА ПОДАРКА!\n\nИгрок: {name}\nID: <code>{uid}</code>\n"
-                             f"Подарок: {gift}\nСписано: {coins} 🌙\n\n"
-                             f"👉 Отправь подарок игроку в Telegram и нажми «Уведомление получено».",
-                             parse_mode="HTML", reply_markup=markup)
-        else:
-            gift = esc(req.get("gift", "?"))
-            stars = req.get("stars", 0)
-            markup.add(
-                InlineKeyboardButton("✅ Отправил", callback_data=f"gft_ok_{uid}"),
-                InlineKeyboardButton("❌ Отклонить", callback_data=f"gft_no_{uid}"))
-            bot.send_message(ADMIN_ID,
-                             f"🔔🔔🔔 ЗАЯВКА НА ВЫВОД ПОДАРКА!\n\nИгрок: {name}\nID: <code>{uid}</code>\nПодарок: {gift} ({stars} ⭐)\n\n"
-                             f"👉 Отправь подарок игроку в Telegram и нажми «Отправил».",
-                             parse_mode="HTML", reply_markup=markup)
-    except Exception as e:
-        print("notify_admin_request error:", e)
-
-
-@bot.message_handler(commands=['data'])
-def cmd_data(message):
-    if message.from_user.id != ADMIN_ID:
-        return
-    now = time.time()
-    online = sum(1 for p in PLAYERS.values() if now - float(p.get("ts", 0) or 0) < ONLINE_SEC)
-    named = sum(1 for p in PLAYERS.values() if p.get("username"))
-    txt = (f"📊 <b>Данные сервера</b>\n\n"
-           f"Игроков всего: <b>{len(PLAYERS)}</b>\n"
-           f"С юзернеймом: <b>{named}</b>\n"
-           f"Онлайн (посл. {ONLINE_SEC // 60} мин): <b>{online}</b>\n"
-           f"Заявок на вывод: <b>{len(REQUESTS)}</b>\n"
-           f"Лотов на обмене: <b>{len(MARKET)}</b>\n"
-           f"Кланов: <b>{len(CLANS)}</b>\n"
-           f"Сезон: <b>{SEASON.get('num', '—')}</b>")
-    bot.send_message(message.chat.id, txt, parse_mode="HTML")
-
-
-@bot.message_handler(commands=['promocode'])
-def cmd_promocode(message):
-    if message.from_user.id != ADMIN_ID:
-        return
-    parts = message.text.split()
-    if len(parts) < 2:
-        lines = []
-        for c, p in PROMOS.items():
-            left = max(0, int(p.get("uses", 0)) - len(p.get("used", []) or []))
-            lines.append(f"«{c}» — {p.get('reward', 0)} 🌙, осталось {left}/{p.get('uses', 0)}")
-        txt = "🎟 Промокоды:\n" + ("\n".join(lines) if lines else "пока нет")
-        bot.send_message(message.chat.id, txt)
-        return
-    code = parts[1].upper()
-    try:
-        uses = int(parts[2]) if len(parts) > 2 else 10
-    except Exception:
-        uses = 10
-    try:
-        reward = int(parts[3]) if len(parts) > 3 else 500
-    except Exception:
-        reward = 500
-    with LOCK:
-        PROMOS[code] = {"uses": uses, "used": [], "reward": reward}
-        save_json(PROMOS_FILE, PROMOS)
-    bot.send_message(message.chat.id, f"✅ Промокод «{code}» создан: {uses} активаций по {reward} 🌙")
-
-
-@bot.message_handler(content_types=['successful_payment'])
-def got_payment(message):
-    payload = message.successful_payment.invoice_payload
-    amount = message.successful_payment.total_amount
-    uid = str(message.from_user.id)
-    name = display_name(message.from_user)
-
-    if payload.startswith("pay_"):
-        item_id = payload.split('_', 1)[1]
-        if item_id.startswith("boost"):
-            days = {"boost1": 1, "boost2": 2, "boost3": 5}.get(item_id, 1)
-            grant_or_create(uid, "boost", days)
-            text = "✅ Оплата прошла: буст x3!\nОткрой игру — буст активируется автоматически:"
-        elif item_id == "pass":
-            grant_or_create(uid, "pass", 1)
-            text = "✅ Оплата прошла: Пропуск активирован!\nОткрой игру — он включится автоматически:"
-        else:
-            text = "✅ Оплата прошла!\nОткрой игру:"
-        notify_admin(f"💰 ПОКУПКА! Игрок {esc(name)} купил {esc(item_id)}.")
-        markup = InlineKeyboardMarkup()
-        markup.add(InlineKeyboardButton("🎮 Открыть игру",
-                                        url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}?startapp=menu"))
-        bot.send_message(message.chat.id, text, reply_markup=markup)
-        return
-
-    grant_or_create(uid, "stars", amount)
-    notify_admin(f"💰 ПОПОЛНЕНИЕ! Игрок {esc(name)} купил {amount} звёзд — начислено на сервере.")
-    markup = InlineKeyboardMarkup()
-    markup.add(InlineKeyboardButton("🎮 Открыть игру",
-                                    url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}?startapp=menu"))
-    bot.send_message(message.chat.id,
-                     f"✅ Оплата прошла! {amount} ⭐ уже зачислены.\n"
-                     "Открой игру — звёзды будут на месте (перезайди, если она уже открыта):",
-                     reply_markup=markup)
-
-
-@bot.callback_query_handler(func=lambda c: c.data.startswith(("wd_ok_", "wd_no_", "gft_ok_", "gft_no_", "buy_ok_")))
-def cb_requests(c):
-    try:
-        d = c.data
-        if d.startswith("buy_ok_"):
-            parts = d.split("_")
-            uid = parts[2]
-            with LOCK:
-                rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") == "buy"]
-            for rid in rids:
-                remove_request(rid)
-            try:
-                bot.edit_message_text("🛒 Отмечено: уведомление о покупке получено.", c.message.chat.id, c.message.message_id)
-            except Exception:
-                pass
-            bot.answer_callback_query(c.id)
-            return
-        if d.startswith("wd_ok_") or d.startswith("wd_no_"):
-            parts = d.split("_")
-            uid, n = parts[2], int(parts[3])
-            rid = None
-            with LOCK:
-                for r in REQUESTS:
-                    if r.get("uid") == uid and r.get("type") == "stars" and int(r.get("n", 0)) == n:
-                        rid = r["id"]
-                        break
-            if d.startswith("wd_ok_"):
-                if rid:
-                    remove_request(rid)
-                try:
-                    bot.send_message(int(uid), f"✅ Админ перевёл тебе {n} ⭐! Проверь баланс Telegram.")
-                except Exception:
-                    pass
-                try:
-                    bot.edit_message_text("✅ Отмечено: звёзды переведены.", c.message.chat.id, c.message.message_id)
-                except Exception:
-                    pass
-            else:
-                if rid:
-                    remove_request(rid)
-                try:
-                    bot.send_message(int(uid), "❌ Твоя заявка на вывод отклонена админом.")
-                except Exception:
-                    pass
-                try:
-                    bot.edit_message_text("❌ Заявка отклонена.", c.message.chat.id, c.message.message_id)
-                except Exception:
-                    pass
-        else:
-            parts = d.split("_")
-            uid = parts[2]
-            with LOCK:
-                rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") not in ("stars", "buy")]
-            for rid in rids:
-                remove_request(rid)
-            if d.startswith("gft_ok_"):
-                try:
-                    bot.send_message(int(uid), "✅ Подарок отправлен! Проверь свои подарки в Telegram.")
-                except Exception:
-                    pass
-                try:
-                    bot.edit_message_text("✅ Отмечено: подарок выдан.", c.message.chat.id, c.message.message_id)
-                except Exception:
-                    pass
-            else:
-                try:
-                    bot.send_message(int(uid), "❌ Твоя заявка на вывод отклонена админом.")
-                except Exception:
-                    pass
-                try:
-                    bot.edit_message_text("❌ Заявка отклонена.", c.message.chat.id, c.message.message_id)
-                except Exception:
-                    pass
-        bot.answer_callback_query(c.id)
-    except Exception as e:
-        print("callback error:", e)
-        try:
-            bot.answer_callback_query(c.id)
-        except Exception:
-            pass
-
-
-def grant_to(uid, kind, n, note=""):
-    with LOCK:
-        p = PLAYERS.get(uid)
-        if not p:
-            return False
-        if kind == "coins":
-            p["delta"] = int(p.get("delta", 0) or 0) + n
-        elif kind == "stars":
-            p["sdelta"] = int(p.get("sdelta", 0) or 0) + n
-        elif kind == "skin":
-            if n not in (p.get("skins") or []):
-                p.setdefault("skins", []).append(n)
-        elif kind == "gift":
-            if n not in (p.get("inv") or []):
-                p.setdefault("inv", []).append(n)
-        save_players()
-        return True
-
-
-def duel_join(uid, stake):
-    with LOCK:
-        if any(q["uid"] == uid for q in QUEUE):
-            return {"ok": True}
-        for q in list(QUEUE):
-            if q["stake"] == stake and q["uid"] != uid:
-                QUEUE.remove(q)
-                pa = PLAYERS.get(q["uid"])
-                pb = PLAYERS.get(uid)
-                if not pa or not pb:
-                    QUEUE.append(q)
-                    return {"ok": True}
-                pa["sdelta"] = int(pa.get("sdelta", 0) or 0) - stake
-                pb["sdelta"] = int(pb.get("sdelta", 0) or 0) - stake
-                save_players()
-                rnd = crash_round()
-                DUELS[q["uid"]] = {"stake": stake, "mate": uid, "created": time.time(), "round": rnd}
-                DUELS[uid] = {"stake": stake, "mate": q["uid"], "created": time.time(), "round": rnd}
-                notify_admin(f"⚔️ ДУЭЛЬ! {pa.get('name')} vs {pb.get('name')} на {stake} ⭐ (раунд #{rnd})")
-                return {"ok": True}
-        QUEUE.append({"uid": uid, "stake": stake, "created": time.time()})
-        return {"ok": True}
-
-
-def duel_status(uid):
-    now = time.time()
-    with LOCK:
-        res = RESULTS.pop(uid, None)
-        d = DUELS.get(uid)
-        if d and now - d["created"] > DUEL_TIMEOUT:
-            mate = d["mate"]
-
-            def roll(x):
-                h = hmac.new(str(x).encode(), str(d["created"]).encode(), hashlib.sha256).hexdigest()
-                return int(h[:8], 16)
-
-            r1, r2 = roll(uid), roll(mate)
-            if r1 == r2:
-                RESULTS[uid] = {"win": None, "payout": d["stake"]}
-                if mate in DUELS:
-                    RESULTS[mate] = {"win": None, "payout": d["stake"]}
-                    grant_to(mate, "stars", d["stake"])
-                grant_to(uid, "stars", d["stake"])
-            else:
-                winner = uid if r1 > r2 else mate
-                loser = mate if r1 > r2 else uid
-                payout = d["stake"] * 2
-                grant_to(winner, "stars", payout)
-                RESULTS[winner] = {"win": True, "payout": payout}
-                RESULTS[loser] = {"win": False, "payout": 0}
-                notify_admin(f"⚔️ Дуэль завершена: победил {PLAYERS.get(winner, {}).get('name')} (+{payout} ⭐)")
-            DUELS.pop(uid, None)
-            DUELS.pop(mate, None)
-            save_players()
-            d = None
-            res = RESULTS.pop(uid, None)
-        if d:
-            return {"ok": True, "duel": {"stake": d["stake"]}, "result": None}
-        if res:
-            return {"ok": True, "duel": None, "result": res}
-        return {"ok": True, "duel": None, "result": None}
-
-
-def duel_cancel(uid):
-    with LOCK:
-        DUELS.pop(uid, None)
-        QUEUE[:] = [q for q in QUEUE if q["uid"] != uid]
-
-
-class ApiHandler(BaseHTTPRequestHandler):
-    protocol_version = "HTTP/1.1"
-
-    def _reply(self, code, body, ctype="application/json; charset=utf-8"):
-        self.send_response(code)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        try:
-            self.wfile.write(body)
-        except Exception:
-            pass
-
-    def do_OPTIONS(self):
-        self._reply(204, b"")
-
-    def do_GET(self):
-        try:
-            if self.path.startswith("/api/leaderboard"):
-                ensure_season()
-                now = time.time()
-                with LOCK:
-                    players = [dict(p) for p in PLAYERS.values()]
-                online = sum(1 for p in players if now - p.get("ts", 0) < ONLINE_SEC)
-                named = [p for p in players if p.get("username")]
-                named.sort(key=lambda p: p.get("best", 0), reverse=True)
-                top = [{"id": p["id"], "name": "@" + p["username"], "best": p.get("best", 0),
-                        "wallet": p.get("wallet", 0),
-                        "online": (now - p.get("ts", 0)) < ONLINE_SEC} for p in named[:20]]
-                self._reply(200, json.dumps({"ok": True, "online": online, "total": len(players),
-                                             "top": top}, ensure_ascii=False).encode("utf-8"))
-            elif self.path.startswith("/api/season"):
-                ensure_season()
-                with LOCK:
-                    ranked = sorted([(uid, p) for uid, p in PLAYERS.items()
-                                     if p.get("username") and p.get("seasonNum") == week_num()],
-                                    key=lambda kv: int(kv[1].get("seasonPts", 0) or 0), reverse=True)[:20]
-                    top = [{"id": uid, "name": "@" + p["username"],
-                            "pts": int(p.get("seasonPts", 0) or 0)}
-                           for uid, p in ranked if int(p.get("seasonPts", 0) or 0) > 0]
-                secs_left = 7 * 86400 - (time.gmtime().tm_wday * 86400 + time.gmtime().tm_hour * 3600 +
-                                         time.gmtime().tm_min * 60 + time.gmtime().tm_sec)
-                secs_left = max(0, secs_left)
-                days = secs_left // 86400
-                hours = (secs_left % 86400) // 3600
-                self._reply(200, json.dumps({"ok": True, "num": week_num(), "top": top,
-                                             "endsIn": f"{days}д {hours}ч"}, ensure_ascii=False).encode("utf-8"))
-            elif self.path.startswith("/api/clans"):
-                ensure_season()
-                with LOCK:
-                    players = dict(PLAYERS)
-                lst = []
-                for name, cl in CLANS.items():
-                    members = [m for m in cl.get("members", []) if m in players]
-                    power = sum(int(players[m].get("best", 0) or 0) for m in members)
-                    lst.append({"name": name, "members": len(members), "power": power})
-                lst.sort(key=lambda x: x["power"], reverse=True)
-                self._reply(200, json.dumps({"ok": True, "clans": lst[:20]}, ensure_ascii=False).encode("utf-8"))
-            elif self.path.startswith("/api/market"):
-                with LOCK:
-                    lst = list(MARKET)
-                self._reply(200, json.dumps({"ok": True, "list": lst[-40:]}, ensure_ascii=False).encode("utf-8"))
-            elif self.path.startswith("/api/requests"):
-                with LOCK:
-                    lst = list(REQUESTS)
-                self._reply(200, json.dumps({"ok": True, "list": lst}, ensure_ascii=False).encode("utf-8"))
-            else:
-                self._reply(404, b'{"ok": false}')
-        except Exception as e:
-            print("GET error:", e)
-            self._reply(500, b'{"ok": false}')
-
-    def do_POST(self):
-        try:
-            length = int(self.headers.get("Content-Length", 0) or 0)
-            raw = self.rfile.read(length) if length else b"{}"
-            try:
-                data = json.loads(raw)
-            except Exception:
-                data = {}
-
-            if self.path.startswith("/api/requests/done"):
-                remove_request(data.get("id"))
-                self._reply(200, b'{"ok": true}')
-
-            elif self.path.startswith("/api/sync"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                uname = (user.get("username") or "").lstrip("@")
-                if uname:
-                    with LOCK:
-                        p = PLAYERS.get(uid)
-                        if p and p.get("username") != uname:
-                            p["username"] = uname
-                            save_players()
-                        changed = False
-                        for r in REQUESTS:
-                            if r.get("uid") == uid and r.get("username") != uname:
-                                r["username"] = uname
-                                changed = True
-                        if changed:
-                            save_json(REQUESTS_FILE, REQUESTS)
-                for r in (data.get("requests") or []):
-                    if isinstance(r, dict) and str(r.get("uid") or "") == uid and r.get("id"):
-                        add_request(r)
-                rec = merge_user(user, data)
-                if not rec:
-                    self._reply(400, b'{"ok": false, "error": "bad user"}')
-                    return
-                lvl = player_level(rec)
-                now = time.time()
-                with LOCK:
-                    online = sum(1 for p in PLAYERS.values()
-                                 if now - float(p.get("ts", 0) or 0) < ONLINE_SEC)
-                payload = {"ok": True,
-                           "you": {"id": rec["id"], "name": rec["name"], "wallet": rec["wallet"],
-                                   "stars": rec["stars"], "best": rec["best"], "inv": rec.get("inv", []),
-                                   "skins": rec.get("skins", []), "currentSkin": rec.get("currentSkin"),
-                                   "boostUntil": rec.get("boostUntil", 0), "level": lvl,
-                                   "seasonPts": rec.get("seasonPts", 0)},
-                           "clanName": rec.get("clan"),
-                           "grant": [],
-                           "online": online, "total": len(PLAYERS),
-                           "week": SEASON.get("num", "")}
-                self._reply(200, json.dumps(payload, ensure_ascii=False).encode("utf-8"))
-
-            elif self.path.startswith("/api/promo"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                code = str(data.get("code", "")).strip().upper()
-                reward = 0
-                err = None
-                if not code:
-                    err = "nocode"
-                else:
-                    with LOCK:
-                        pr = PROMOS.get(code)
-                        if not pr:
-                            err = "nocode"
-                        else:
-                            used = pr.setdefault("used", [])
-                            if uid in used:
-                                err = "used"
-                            elif len(used) >= int(pr.get("uses", 0)):
-                                err = "max"
-                            else:
-                                used.append(uid)
-                                save_json(PROMOS_FILE, PROMOS)
-                                reward = int(pr.get("reward", 0))
-                                me = PLAYERS.get(uid)
-                                if me:
-                                    me["delta"] = int(me.get("delta", 0) or 0) + reward
-                                    save_players()
-                if err:
-                    self._reply(200, json.dumps({"ok": False, "error": err}).encode("utf-8"))
-                    return
-                try:
-                    bot.send_message(int(uid), f"🎟 Промокод {code} активирован! +{reward} 🌙 уже в игре.")
-                except Exception:
-                    pass
-                self._reply(200, json.dumps({"ok": True, "reward": reward}).encode("utf-8"))
-
-            elif self.path.startswith("/api/buygift"):
-                # Покупка подарка лунами: списывает сервер, кладёт подарок
-                # в инвентарь, шлёт админу сообщение в бот и создаёт заявку.
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                gid = str(data.get("gift") or "")
-                g = GIFT_CATALOG.get(gid)
-                if not g:
-                    self._reply(200, b'{"ok": false, "error": "nogift"}')
-                    return
-                price = int(g["coins"])
-                with LOCK:
-                    me = PLAYERS.get(uid)
-                    if not me:
-                        self._reply(200, b'{"ok": false, "error": "nouser"}')
-                        return
-                    if int(me.get("wallet", 0) or 0) < price:
-                        self._reply(200, b'{"ok": false, "error": "wallet"}')
-                        return
-                    me["wallet"] = int(me.get("wallet", 0) or 0) - price
-                    if gid not in (me.get("inv") or []):
-                        me.setdefault("inv", []).append(gid)
-                    me["ts"] = time.time()
-                    save_players()
-                    wallet = me["wallet"]
-                req = {"type": "buy", "uid": uid,
-                       "username": (user.get("username") or "").lstrip("@"),
-                       "name": display_name(user), "gift": g["name"], "n": price}
-                add_request(req)
-                notify_admin(f"🛒🛒🛒 ПОКУПКА ПОДАРКА!\n\nИгрок: {esc(req['name'])}\nID: <code>{uid}</code>\n"
-                             f"Подарок: {esc(g['name'])} за {price} 🌙\n\n"
-                             f"Заявка добавлена в «Заявки» в игре.")
-                self._reply(200, json.dumps({"ok": True, "wallet": wallet}).encode("utf-8"))
-
-            elif self.path.startswith("/api/request"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                req = data.get("req") or {}
-                req["uid"] = str(user.get("id", "")) or str(req.get("uid", ""))
-                req["username"] = (user.get("username") or "").lstrip("@")
-                req["name"] = display_name(user)
-                rid = add_request(req)
-                if rid:
-                    notify_admin_request(req)
-                self._reply(200, json.dumps({"ok": True, "id": rid}, ensure_ascii=False).encode("utf-8"))
-
-            elif self.path.startswith("/api/clan"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                action = data.get("action", "")
-                name = str(data.get("name", "")).strip()[:16]
-                ensure_season()
-                with LOCK:
-                    me = PLAYERS.get(uid)
-                    if not me:
-                        self._reply(200, b'{"ok": false, "error": "nouser"}')
-                        return
-                    if action == "create":
-                        if len(name) < 3 or name in CLANS:
-                            self._reply(200, b'{"ok": false, "error": "name"}')
-                            return
-                        if me.get("clan"):
-                            old_cl = CLANS.get(me["clan"])
-                            if old_cl and uid in old_cl.get("members", []):
-                                old_cl["members"].remove(uid)
-                                if not old_cl["members"]:
-                                    CLANS.pop(me["clan"], None)
-                        CLANS[name] = {"owner": uid, "members": [uid], "created": time.time()}
-                        me["clan"] = name
-                        save_players()
-                        save_json(CLANS_FILE, CLANS)
-                        self._reply(200, json.dumps({"ok": True, "clanName": name}).encode("utf-8"))
-                        return
-                    if action == "join":
-                        if name not in CLANS:
-                            self._reply(200, b'{"ok": false, "error": "noclan"}')
-                            return
-                        if len(CLANS[name].get("members", [])) >= 50:
-                            self._reply(200, b'{"ok": false, "error": "full"}')
-                            return
-                        if me.get("clan") and me["clan"] in CLANS and uid in CLANS[me["clan"]].get("members", []):
-                            CLANS[me["clan"]]["members"].remove(uid)
-                        if uid not in CLANS[name]["members"]:
-                            CLANS[name]["members"].append(uid)
-                        me["clan"] = name
-                        save_players()
-                        save_json(CLANS_FILE, CLANS)
-                        self._reply(200, json.dumps({"ok": True, "clanName": name}).encode("utf-8"))
-                        return
-                    if action == "leave":
-                        if me.get("clan") and me["clan"] in CLANS:
-                            cl = CLANS[me["clan"]]
-                            if uid in cl.get("members", []):
-                                cl["members"].remove(uid)
-                            if not cl.get("members"):
-                                CLANS.pop(me["clan"], None)
-                                save_json(CLANS_FILE, CLANS)
-                        me["clan"] = None
-                        save_players()
-                        self._reply(200, b'{"ok": true}')
-                        return
-                self._reply(200, b'{"ok": false}')
-
-            elif self.path.startswith("/api/duel"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                action = data.get("action", "")
-                if action == "join":
-                    ensure_season()
-                    stake = int(data.get("stake") or 0)
-                    if stake not in (10, 25, 50):
-                        self._reply(200, b'{"ok": false, "error": "stake"}')
-                        return
-                    with LOCK:
-                        me = PLAYERS.get(uid)
-                        if not me or (me.get("stars", 0) + me.get("sdelta", 0)) < stake:
-                            self._reply(200, b'{"ok": false, "error": "stars"}')
-                            return
-                    out = duel_join(uid, stake)
-                    self._reply(200, json.dumps(out).encode("utf-8"))
-                    return
-                if action == "cancel":
-                    duel_cancel(uid)
-                    self._reply(200, b'{"ok": true}')
-                    return
-                self._reply(200, json.dumps(duel_status(uid)).encode("utf-8"))
-
-            elif self.path.startswith("/api/market"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                action = data.get("action", "")
-                with LOCK:
-                    me = PLAYERS.get(uid)
-                    if not me:
-                        self._reply(200, b'{"ok": false, "error": "nouser"}')
-                        return
-                    if action == "add":
-                        sid = str(data.get("sid") or "")[:24]
-                        price = int(data.get("price") or 0)
-                        if not sid or price < 100:
-                            self._reply(200, b'{"ok": false, "error": "bad"}')
-                            return
-                        if sid not in (me.get("skins") or []):
-                            self._reply(200, b'{"ok": false, "error": "noskin"}')
-                            return
-                        me["skins"] = [s for s in me["skins"] if s != sid]
-                        save_players()
-                        MARKET.append({"id": f"{uid}_{int(time.time()*1000)}", "seller": uid,
-                                       "sellerName": display_name(me), "sid": sid, "price": price,
-                                       "created": int(time.time()*1000)})
-                        save_json(MARKET_FILE, MARKET)
-                        self._reply(200, b'{"ok": true}')
-                        return
-                    if action == "buy":
-                        lot_id = str(data.get("lot") or data.get("id") or "")
-                        lot = next((m for m in MARKET if m.get("id") == lot_id), None)
-                        if not lot:
-                            self._reply(200, b'{"ok": false, "error": "nolot"}')
-                            return
-                        price = int(lot.get("price", 0) or 0)
-                        if int(me.get("wallet", 0) or 0) < price:
-                            self._reply(200, b'{"ok": false, "error": "wallet"}')
-                            return
-                        me["wallet"] = int(me["wallet"]) - price
-                        seller = PLAYERS.get(lot.get("seller"))
-                        if seller:
-                            seller["delta"] = int(seller.get("delta", 0) or 0) + int(price * (1 - MARKET_FEE))
-                        sid = lot.get("sid")
-                        if sid and sid not in (me.get("skins") or []):
-                            me.setdefault("skins", []).append(sid)
-                        MARKET[:] = [m for m in MARKET if m.get("id") != lot_id]
-                        save_players()
-                        save_json(MARKET_FILE, MARKET)
-                        self._reply(200, b'{"ok": true}')
-                        return
-                self._reply(200, b'{"ok": false}')
-
-            elif self.path.startswith("/api/topup"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                try:
-                    n = int(data.get("stars") or 0)
-                except Exception:
-                    n = 0
-                if n < TOPUP_MIN or n > TOPUP_MAX:
-                    self._reply(200, b'{"ok": false, "error": "range"}')
-                    return
-                try:
-                    link = bot.create_invoice_link(
-                        provider_token="",
-                        title=f"Пополнение {n} ⭐",
-                        description=f"{n} звёзд для Mishka App",
-                        payload=f"topup_{n}",
-                        currency="XTR",
-                        prices=[LabeledPrice(label=f"{n} ⭐", amount=n)],
-                    )
-                    self._reply(200, json.dumps({"ok": True, "invoice": link}).encode("utf-8"))
-                except Exception as e:
-                    print("topup error:", e)
-                    self._reply(200, b'{"ok": false}')
-
-            elif self.path.startswith("/api/giftcoins"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                to = str(data.get("to") or "")
-                try:
-                    n = int(data.get("n") or 0)
-                except Exception:
-                    n = 0
-                if n < 10 or not to:
-                    self._reply(200, b'{"ok": false, "error": "bad"}')
-                    return
-                with LOCK:
-                    if to not in PLAYERS:
-                        self._reply(200, b'{"ok": false, "error": "nouser"}')
-                        return
-                grant_to(to, "coins", n)
-                notify_admin(f"🪙 Подарок монет: {display_name(user)} → {PLAYERS.get(to, {}).get('name')}: {n} 🪙")
-                self._reply(200, b'{"ok": true}')
-
-            # ============================================================
-            # КРАШ: состояние раунда / ставка / забрать
-            # ============================================================
-            elif self.path.startswith("/api/crash/state"):
-                user = validate_init_data(data.get("initData", ""))
-                # любой, кто смотрит краш — считается онлайн
-                if user:
-                    _uid = str(user.get("id", ""))
-                    with LOCK:
-                        _p = PLAYERS.get(_uid)
-                        if _p:
-                            _p["ts"] = time.time()
-                ms = int(time.time() * 1000)
-                cur, _start = cr_anchor(ms)
-                with LOCK:
-                    for k in [k for k in CRASH_BETS if k < cur]:
-                        CRASH_BETS.pop(k, None)
-                self._reply(200, json.dumps(cr_state_response(user, ms), ensure_ascii=False).encode("utf-8"))
-
-            elif self.path.startswith("/api/crash/bet"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                ms = int(time.time() * 1000)
-                idx, ph, t, left, _prev = cr_phase(ms)
-                if ph != "bet":
-                    self._reply(200, b'{"ok": false, "error": "closed"}')
-                    return
-                try:
-                    amt = int(data.get("amount") or 0)
-                except Exception:
-                    amt = 0
-                if amt < CRASH_MIN_AMT or amt > CRASH_MAX_AMT:
-                    self._reply(200, b'{"ok": false, "error": "range"}')
-                    return
-                auto = data.get("auto")
-                if auto is not None:
-                    try:
-                        auto = round(max(1.10, min(4.00, float(auto))), 2)
-                    except Exception:
-                        auto = None
-                with LOCK:
-                    me = PLAYERS.get(uid)
-                    if not me:
-                        self._reply(200, b'{"ok": false, "error": "nouser"}')
-                        return
-                    if int(me.get("wallet", 0) or 0) < amt:
-                        self._reply(200, b'{"ok": false, "error": "wallet"}')
-                        return
-                    rd = CRASH_BETS.setdefault(idx, {})
-                    if uid in rd:
-                        self._reply(200, b'{"ok": false, "error": "already"}')
-                        return
-                    me["wallet"] = int(me.get("wallet", 0) or 0) - amt
-                    rd[uid] = {"name": display_name(user), "amt": amt, "auto": auto, "cash": None}
-                    save_players()
-                    wallet = me["wallet"]
-                self._reply(200, json.dumps({"ok": True, "wallet": wallet}).encode("utf-8"))
-
-            elif self.path.startswith("/api/crash/cashout"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                ms = int(time.time() * 1000)
-                idx, ph, t, left, _prev = cr_phase(ms)
-                try:
-                    ridx = int(data.get("idx") or 0)
-                except Exception:
-                    ridx = idx
-                if ph != "fly" or ridx != idx:
-                    self._reply(200, b'{"ok": false, "error": "closed"}')
-                    return
-                m = cr_mult_at(ms)
-                # авто-забор: клиент прислал свой икс — засчитываем РОВНО его,
-                # а не икс на момент получения запроса
-                auto = data.get("auto")
-                if auto is not None:
-                    try:
-                        auto = round(max(1.10, min(4.00, float(auto))), 2)
-                    except Exception:
-                        auto = None
-                with LOCK:
-                    rd = CRASH_BETS.get(idx)
-                    b = rd.get(uid) if rd else None
-                    me = PLAYERS.get(uid)
-                    if not b or b.get("cash") is not None or not me:
-                        self._reply(200, b'{"ok": false, "error": "nobet"}')
-                        return
-                    if auto is not None:
-                        mx = round(min(auto, m), 2)
-                    else:
-                        mx = m
-                    win = int(b["amt"] * mx)
-                    me["wallet"] = int(me.get("wallet", 0) or 0) + win
-                    me["ts"] = time.time()
-                    b["cash"] = mx
-                    save_players()
-                    wallet = me["wallet"]
-                self._reply(200, json.dumps({"ok": True, "win": win, "mult": mx,
-                                             "wallet": wallet}).encode("utf-8"))
-
-            else:
-                self._reply(404, b'{"ok": false}')
-        except Exception as e:
-            print("POST error:", e)
-            traceback.print_exc()
-            try:
-                self._reply(500, b'{"ok": false}')
-            except Exception:
-                pass
-
-    def log_message(self, *args):
-        pass
-
-
-def run_api():
-    ports = []
-    try:
-        env_port = int(os.environ.get("PORT", 0) or 0)
-        if env_port:
-            ports.append(env_port)
-    except Exception:
-        pass
-    ports += [8080, 5000, 80]
-    for port in ports:
-        try:
-            ThreadingHTTPServer(("0.0.0.0", port), ApiHandler).serve_forever()
-        except Exception as e:
-            print("API port", port, "failed:", e)
-
-
-@bot.message_handler(commands=['start'])
-def cmd_start(message):
-    ensure_season()
-    uid = str(message.from_user.id)
-    uname = (message.from_user.username or "").lstrip("@")
-    with LOCK:
-        p = PLAYERS.get(uid)
-        if p is not None and uname and p.get("username") != uname:
-            p["username"] = uname
-            save_players()
-        changed = False
-        for r in REQUESTS:
-            if r.get("uid") == uid and uname and r.get("username") != uname:
-                r["username"] = uname
-                changed = True
-        if changed:
-            save_json(REQUESTS_FILE, REQUESTS)
-    markup = InlineKeyboardMarkup()
-    markup.add(InlineKeyboardButton("🎮 Открыть игру",
-                                    url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}"))
-    bot.send_message(message.chat.id,
-                     "Привет! Играй в игру по кнопке ниже 👇\nДля пополнения нажми ⭐ в самой игре",
-                     reply_markup=markup)
-
-
-def run_bot():
-    bot.infinity_polling(timeout=25, long_polling_timeout=25)
-
-
-if __name__ == "__main__":
-    load_all()
-    ensure_season()
-    threading.Thread(target=crash_auto_loop, daemon=True).start()
-    threading.Thread(target=run_api, daemon=True).start()
-    run_bot()
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Mishka App</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden}
+body{margin:0;background:#0a0a0f;font-family:'Segoe UI',Tahoma,sans-serif;user-select:none;color:#fff;touch-action:none}
+canvas{display:block}
+#game{position:absolute;top:0;left:0;width:100vw;height:100vh;pointer-events:none}
+#hud{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;justify-content:space-between;align-items:center;z-index:10;pointer-events:none}
+.hud-box{background:rgba(0,0,0,.65);padding:5px 10px;border-radius:14px;font-weight:bold;font-size:12px;display:flex;align-items:center;gap:4px;border:1px solid #333;backdrop-filter:blur(4px);pointer-events:auto;transition:transform .15s}
+.hud-box:active{transform:scale(.92)}
+#menu{position:absolute;inset:0;background:rgba(7,9,18,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:20;overflow-y:auto;padding:40px 0 20px}
+h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-out infinite;text-align:center}
+@keyframes glowPulse{0%,100%{text-shadow:0 0 15px rgba(90,180,255,.5)}50%{text-shadow:0 0 32px rgba(140,220,255,.95)}}
+.tagline{color:#9fc;font-size:13px;margin-bottom:4px;text-align:center}
+.rec-line{color:#f1c40f;font-size:12px;font-weight:bold;margin-bottom:10px;text-align:center}
+.btn{background:linear-gradient(135deg,#2f7fd4,#1f5fa8);color:#fff;border:none;padding:11px;border-radius:14px;font-size:15px;font-weight:900;margin:2px;width:90%;max-width:300px;box-shadow:0 4px 15px rgba(31,95,168,.5);transition:transform .12s,filter .12s;pointer-events:auto}
+.btn:active{transform:scale(.94);filter:brightness(1.2)}
+.btn-red{background:linear-gradient(135deg,#d43a3a,#a82f2f)}
+.btn-stars{background:linear-gradient(135deg,#f39c12,#d35400)}
+.btn-purple{background:linear-gradient(135deg,#8e44ad,#7d3c98)}
+.btn-green{background:linear-gradient(135deg,#27ae60,#1e8449)}
+.btn-teal{background:linear-gradient(135deg,#16a085,#0e6655)}
+.btn-ink{background:linear-gradient(135deg,#34495e,#2c3e50)}
+.btn-row{display:flex;width:90%;max-width:300px;gap:6px;margin-top:2px}
+.btn-row .btn{width:100%;margin:0;font-size:12px;padding:10px}
+.modal{position:absolute;inset:0;background:rgba(8,9,15,.97);display:none;flex-direction:column;align-items:center;padding:calc(55px + env(safe-area-inset-top)) 16px 90px;overflow-y:auto;z-index:30;animation:fadeIn .22s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.modal-header{font-size:22px;font-weight:bold;margin-bottom:12px;margin-top:5px;text-align:center}
+.modal-sub{color:#888;font-size:12px;margin-bottom:10px;text-align:center;max-width:350px}
+.close-modal{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;background:#333;color:#fff;border:none;width:36px;height:36px;border-radius:50%;font-size:18px;font-weight:bold;z-index:31;pointer-events:auto}
+.card{background:#1a1a20;border:1px solid #333;border-radius:14px;padding:12px;width:100%;max-width:350px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;animation:fadeIn .3s ease}
+.card.me{border-color:#f1c40f;background:#2a2413}
+.card-btn{color:#fff;border:none;padding:8px 13px;border-radius:9px;font-weight:bold;font-size:13px;pointer-events:auto;flex-shrink:0;margin-left:6px}
+.card-info{flex:1;text-align:center;font-weight:bold;font-size:13px;min-width:0}
+.prog-bar{height:8px;background:#333;border-radius:6px;overflow:hidden;margin-top:6px}
+.prog-fill{height:100%;background:linear-gradient(90deg,#27ae60,#2ecc71);border-radius:6px;transition:width .4s}
+.stat-row{display:flex;justify-content:space-between;width:100%;max-width:350px;background:#16161d;border:1px solid #2c2c36;border-radius:12px;padding:10px 14px;margin-bottom:6px;font-size:13px}
+.stat-row b{color:#f1c40f}
+#toast{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(20,20,26,.95);border:2px solid rgba(46,204,113,.9);color:#fff;padding:14px 20px;border-radius:16px;font-weight:bold;font-size:14px;z-index:70;display:none;text-align:center;max-width:80vw;white-space:normal;animation:popCenter .25s ease;pointer-events:none;box-shadow:0 8px 40px rgba(0,0,0,.6)}
+#toast.err{border-color:rgba(231,76,60,.95)}
+@keyframes popCenter{from{opacity:0;transform:translate(-50%,-50%) scale(.9)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+#game-over{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(20,20,25,.95);padding:18px;border-radius:18px;text-align:center;display:none;border:2px solid #e74c3c;width:90%;max-width:320px;z-index:40;animation:popCenter .25s ease}
+#runner-hud{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;flex-direction:row;justify-content:center;align-items:center;gap:6px;z-index:12;pointer-events:none;flex-wrap:wrap}
+.rh-line{background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:7px 12px;font-weight:900;font-size:13px;text-align:center;white-space:nowrap;backdrop-filter:blur(4px)}
+.rh-score{color:#7fd4ff;font-size:15px}
+.rh-best{color:#f1c40f}
+.rh-moons{color:#cfe8cf}
+/* ===== КРАШ ===== */
+#crash-screen{background:radial-gradient(ellipse at 50% 25%,#152a10 0%,#0a1806 55%,#060d04 100%);padding:calc(46px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));align-items:stretch;z-index:25}
+#cr-top{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+#cr-online{background:#12241a;border:1px solid #1e4d30;color:#4cd137;border-radius:12px;padding:8px 10px;font-weight:bold;font-size:12px}
+#cr-bal{margin-left:auto;background:#242418;border:1px solid #4a4a2a;color:#f1c40f;border-radius:14px;padding:8px 12px;font-weight:bold;font-size:14px}
+#cr-cvwrap{position:relative;width:100%;height:34vh;min-height:220px;border-radius:16px;overflow:hidden}
+#cr-canvas{width:100%;height:100%}
+#cr-mult{position:absolute;left:0;right:0;top:12%;text-align:center;font-size:48px;font-weight:900;color:#eafaea;text-shadow:0 0 34px rgba(130,255,150,.75);pointer-events:none;z-index:3;transition:color .3s}
+#cr-mult.boom{color:#ff6b6b;text-shadow:0 0 30px rgba(255,80,60,.8)}
+#cr-mult.pulse{animation:multPulse .5s ease-in-out infinite}
+@keyframes multPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+#cr-win{position:absolute;left:0;right:0;top:calc(12% + 58px);text-align:center;font-size:16px;font-weight:900;color:#f1c40f;text-shadow:0 2px 10px rgba(0,0,0,.7);pointer-events:none;z-index:3}
+#cr-chips{display:flex;gap:6px;justify-content:flex-start;overflow-x:auto;padding:4px 2px 6px;scrollbar-width:none}
+#cr-chips::-webkit-scrollbar{display:none}
+.cr-chip{background:#1c1c24;border:1px solid #2e2e3a;color:#dfe3ef;font-weight:bold;font-size:13px;padding:7px 12px;border-radius:12px;flex-shrink:0}
+.cr-chip.hot{background:#fff;color:#111;border-color:#fff}
+.cr-chip.lo{color:#4cd137}.cr-chip.mid{color:#f1c40f}.cr-chip.hi{color:#ff6b6b}
+#cr-timerline{display:flex;align-items:center;gap:8px;color:#9fd9a0;font-size:13px;font-weight:bold;padding:2px 4px}
+#cr-timerbar{flex:1;height:6px;background:#1a2b14;border-radius:4px;overflow:hidden}
+#cr-timerfill{height:100%;background:linear-gradient(90deg,#f1c40f,#e74c3c);border-radius:4px;transition:width .12s linear}
+#cr-bets{background:rgba(8,16,6,.8);border:1px solid #223a1c;border-radius:14px;padding:8px 10px;margin:6px 0;max-height:22vh;overflow-y:auto}
+.cb-head{display:flex;justify-content:space-between;color:#7a9a76;font-size:12px;font-weight:bold;padding:2px 4px 6px}
+.cb-row{display:flex;align-items:center;gap:8px;padding:5px 4px;border-top:1px solid rgba(255,255,255,.05)}
+.cb-ava{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.cb-info{flex:1;min-width:0}
+.cb-name{font-weight:bold;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb-amt{color:#f1c40f;font-size:11px;font-weight:bold}
+.cb-amt .pot{color:#8fd48f}
+.cb-mult{font-weight:900;font-size:13px;color:#cfe8cf;min-width:58px;text-align:right;flex-shrink:0}
+.cb-mult.ok{color:#4cd137}
+.cb-row.mine{background:rgba(241,196,15,.10);border-radius:10px}
+#cr-action{background:#fff;color:#111;border:none;padding:15px;border-radius:16px;font-size:17px;font-weight:900;width:100%;margin-top:4px;box-shadow:0 6px 20px rgba(255,255,255,.15);pointer-events:auto;transition:transform .1s,background .2s}
+#cr-action:active{transform:scale(.97)}
+#cr-action.cash{background:#f1c40f;box-shadow:0 6px 20px rgba(241,196,15,.4)}
+#cr-action.cool{background:#26361f;color:#9fd9a0}
+/* Модалка ставки */
+#bet-modal{position:absolute;inset:0;background:rgba(0,0,0,.75);display:none;align-items:flex-end;justify-content:center;z-index:50}
+#bet-card{background:#1c1c1e;border-radius:24px 24px 0 0;width:100%;max-width:430px;padding:20px 18px calc(18px + env(safe-area-inset-bottom));animation:slideUp .25s ease}
+@keyframes slideUp{from{transform:translateY(60px);opacity:0}to{transform:translateY(0);opacity:1}}
+#bet-title{display:flex;justify-content:space-between;align-items:center;font-size:22px;font-weight:900;margin-bottom:12px}
+#bet-close{background:transparent;border:none;color:#888;font-size:22px;font-weight:bold}
+#bet-amount{display:flex;justify-content:center;align-items:center;gap:8px;margin:6px 0 4px}
+#bet-input{width:170px;background:#26262a;border:2px solid #3a3a3e;border-radius:14px;color:#fff;font-size:40px;font-weight:900;text-align:center;outline:none;padding:6px 10px;pointer-events:auto}
+#bet-input:focus{border-color:#f1c40f}
+#bet-moon{font-size:36px}
+#bet-chips{display:flex;gap:8px;justify-content:center;margin:10px 0 6px;flex-wrap:wrap}
+.bet-chip{background:#3a3a3c;color:#fff;border:none;border-radius:14px;padding:12px 16px;font-weight:bold;font-size:14px;pointer-events:auto}
+.bet-chip:active{transform:scale(.94)}
+#bet-hint{color:#8a8a8e;font-size:12px;text-align:center;margin-bottom:14px}
+#bet-auto{display:flex;justify-content:space-between;align-items:center;margin:6px 0 14px}
+.bet-auto-label{display:flex;align-items:center;gap:10px;font-weight:bold;font-size:15px}
+#bet-auto-check{width:26px;height:26px;border:2px solid #fff;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:16px;pointer-events:auto}
+#bet-auto-check.on{background:#4cd137;border-color:#4cd137;color:#111}
+#auto-stepper{display:flex;align-items:center;gap:12px;background:#2c2c2e;border-radius:14px;padding:8px 12px}
+.stepper-btn{background:transparent;border:none;color:#fff;font-size:22px;font-weight:900;width:28px;pointer-events:auto}
+#auto-x{font-weight:bold;font-size:16px;min-width:64px;text-align:center}
+#bet-submit{background:#fff;color:#111;border:none;padding:16px;border-radius:16px;font-size:17px;font-weight:900;width:100%;pointer-events:auto}
+#bet-submit:active{transform:scale(.98)}
+/* Промокод */
+#promo-input{width:200px;background:#1a1a20;border:2px solid #3a3a3e;border-radius:12px;color:#fff;font-size:18px;font-weight:900;text-align:center;outline:none;padding:10px;text-transform:uppercase;pointer-events:auto}
+#promo-input:focus{border-color:#ff7ad9}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div class="hud-box">🌙 <span id="wallet">0</span></div>
+</div>
+
+<div id="menu">
+  <h1>🐻 Mishka</h1>
+  <div class="tagline">Раннер · луны · подарки · v21</div>
+  <div class="rec-line" id="rec-line">🌙 Рекорд забега: 0</div>
+  <button class="btn" onclick="startRunner()">🏃‍♂️ Раннер</button>
+  <button class="btn btn-green" onclick="openCrash()">🚀 Краш</button>
+  <div class="btn-row">
+    <button class="btn btn-ink" onclick="renderUpgrades()">🔨 Прокачка</button>
+    <button class="btn btn-teal" onclick="renderQuests()">📜 Квесты</button>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-green" onclick="openLeaderboard()">🏆 Лидеры</button>
+    <button class="btn btn-stars" onclick="dailyBonus()">🎁 Бонус дня</button>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-purple" onclick="renderGifts()">🎁 Подарки и вывод</button>
+    <button class="btn btn-green" onclick="renderInventory()">🎒 Инвентарь</button>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-stars" onclick="topUpStars()">⭐ Пополнить</button>
+    <button class="btn" style="background:#2a2a35" onclick="renderStats()">📊 Статистика</button>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-green" onclick="inviteFriend()">🤝 Пригласить друга</button>
+    <button class="btn btn-teal" onclick="renderPromo()">🎟 Промокод</button>
+  </div>
+  <div class="btn-row">
+    <button class="btn" id="admin-btn" style="background:#e67e22;display:none" onclick="renderAdmin()">🔔 Заявки</button>
+  </div>
+</div>
+
+<div id="crash-screen" class="modal">
+  <button class="close-modal" onclick="exitCrash()">✕</button>
+  <div id="cr-top">
+    <div id="cr-online">🟢 …</div>
+    <div id="cr-bal">🌙 <span id="cb-wallet">0</span></div>
+  </div>
+  <div id="cr-cvwrap">
+    <canvas id="cr-canvas"></canvas>
+    <div id="cr-mult">x1.00</div>
+    <div id="cr-win"></div>
+  </div>
+  <div id="cr-chips"></div>
+  <div id="cr-timerline"><span id="cr-timer">—</span><div id="cr-timerbar"><div id="cr-timerfill" style="width:0%"></div></div></div>
+  <div id="cr-bets"><div class="cb-head"><span>Пользователь</span><span>Коэффициент</span></div><div id="cb-list"></div></div>
+  <button id="cr-action" onclick="crashAction()">Отправить ставку</button>
+</div>
+
+<div id="bet-modal">
+  <div id="bet-card">
+    <div id="bet-title"><span>Новая ставка</span><button id="bet-close" onclick="closeBetModal()">✕</button></div>
+    <div id="bet-amount"><input type="number" id="bet-input" inputmode="numeric" min="10" max="5000" value="10"><span id="bet-moon">🌙</span></div>
+    <div id="bet-chips">
+      <button class="bet-chip" onclick="betSet(10)">10</button>
+      <button class="bet-chip" onclick="betAdd(100)">+ 100</button>
+      <button class="bet-chip" onclick="betAdd(500)">+ 500</button>
+      <button class="bet-chip" onclick="betAdd(2500)">+ 2 500</button>
+    </div>
+    <div id="bet-hint">от 10 лун · максимум 5 000 лун</div>
+    <div id="bet-auto">
+      <div class="bet-auto-label"><div id="bet-auto-check" class="on" onclick="toggleAuto()">✓</div>Авто вывод</div>
+      <div id="auto-stepper">
+        <button class="stepper-btn" onclick="autoStep(-1)">−</button>
+        <span id="auto-x">x 1.50</span>
+        <button class="stepper-btn" onclick="autoStep(1)">+</button>
+      </div>
+    </div>
+    <button id="bet-submit" onclick="submitBet()">Отправить ставку</button>
+  </div>
+</div>
+
+<div id="promo" class="modal">
+  <button class="close-modal" onclick="closeModal('promo')">✕</button>
+  <div class="modal-header" style="color:#ff7ad9">🎟 Промокод</div>
+  <div class="modal-sub">Введи промокод и получи луны. Один код работает один раз на игрока.</div>
+  <div style="display:flex;gap:8px;align-items:center;justify-content:center;width:100%;max-width:350px;margin:16px 0">
+    <input id="promo-input" inputmode="text" maxlength="20" placeholder="ВВЕДИ КОД">
+    <button class="card-btn" style="background:#c2185b;padding:14px 16px;font-size:14px" onclick="activatePromo()">Активировать</button>
+  </div>
+  <div id="promo-status" style="color:#8aa;font-size:12px;text-align:center"></div>
+</div>
+
+<div id="admin" class="modal">
+  <button class="close-modal" onclick="closeModal('admin')">✕</button>
+  <div class="modal-header" style="color:#e74c3c">🔔 Заявки игроков</div>
+  <div class="modal-sub">Видно имя игрока и его @юзернейм. Кнопка «Написать» открывает чат с ним в Telegram.</div>
+  <button class="btn btn-teal" style="max-width:200px;padding:8px;font-size:13px" onclick="fetchRequests(true)">🔄 Обновить</button>
+  <div id="admin-container" style="width:100%;display:flex;flex-direction:column;align-items:center;margin-top:10px"></div>
+</div>
+
+<div id="inventory" class="modal">
+  <button class="close-modal" onclick="closeModal('inventory')">✕</button>
+  <div class="modal-header" style="color:#27ae60">🎒 Инвентарь</div>
+  <div class="modal-sub">«Вывести» — заявка админу, подарок придёт в Telegram. «Продать» — сразу звёзды.</div>
+  <div id="inv-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
+</div>
+
+<div id="gifts-shop" class="modal">
+  <button class="close-modal" onclick="closeModal('gifts-shop')">✕</button>
+  <div class="modal-header" style="color:#e74c3c">🎁 Подарки и вывод</div>
+  <div class="modal-sub">Купи подарок лунами → он в инвентаре. Оттуда вывести (заявка админу) или продать за звёзды.</div>
+  <div id="gifts-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
+</div>
+
+<div id="topup" class="modal">
+  <button class="close-modal" onclick="closeModal('topup')">✕</button>
+  <div class="modal-header" style="color:#f1c40f">⭐ Пополнить звёзды</div>
+  <div class="modal-sub">От 10 до 200 ⭐ за раз. Счёт Telegram Stars откроется прямо здесь, в игре.</div>
+  <div id="topup-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
+</div>
+
+<div id="upgrades" class="modal">
+  <button class="close-modal" onclick="closeModal('upgrades')">✕</button>
+  <div class="modal-header" style="color:#34495e">🔨 Прокачка</div>
+  <div id="upg-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
+</div>
+
+<div id="quests" class="modal">
+  <button class="close-modal" onclick="closeModal('quests')">✕</button>
+  <div class="modal-header" style="color:#16a085">📜 Квесты дня</div>
+  <div class="modal-sub">Обновление каждый день в 00:00 по МСК.</div>
+  <div id="quests-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
+</div>
+
+<div id="stats" class="modal">
+  <button class="close-modal" onclick="closeModal('stats')">✕</button>
+  <div class="modal-header" style="color:#f1c40f">📊 Статистика</div>
+  <div id="stats-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
+</div>
+
+<div id="leaderboard" class="modal">
+  <button class="close-modal" onclick="closeModal('leaderboard')">✕</button>
+  <div class="modal-header" style="color:#f1c40f">🏆 Лидеры</div>
+  <div id="lb-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
+</div>
+
+<canvas id="game"></canvas>
+<div id="runner-hud">
+  <div class="rh-line rh-score" id="rh-score">🏆 Счёт: 0</div>
+  <div class="rh-line rh-best" id="rh-best">Рекорд: 0</div>
+  <div class="rh-line rh-moons" id="rh-moons">🌙 0</div>
+</div>
+<div id="game-over">
+  <h2 style="color:#e74c3c">💥 Врезался!</h2>
+  <p id="final-score" style="font-weight:bold;font-size:18px"></p>
+  <button class="btn btn-red" onclick="restartRunner()">Ещё раз</button>
+  <button class="btn" style="background:#333" onclick="exitRunner()">В меню</button>
+</div>
+
+<div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+let DPR=1;
+const tg=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:{expand(){},ready(){},showAlert:(m)=>{alert(m)},openTelegramLink:(u)=>{window.open(u,'_blank')},openInvoice:()=>{},HapticFeedback:{impactOccurred(){},notificationOccurred(){}}};
+try{tg.expand();tg.ready();
+if(tg.setBackgroundColor)tg.setBackgroundColor('#141a22');
+if(tg.setHeaderColor)tg.setHeaderColor('#141a22')}catch(e){}
+const BOT_USERNAME="MishkaRunGame_bot";
+const API="https://mishka-final-mishka-bot.mia0.amvera.tech";
+const ADMIN_ID="8834515141";
+let toastTimer=null;
+function toast(t,e){const el=$('toast');if(!el)return;el.innerText=t;el.className=e?'err':'';el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.display='none',e?3500:2400)}
+window.addEventListener('error',e=>{console.error(e.error||e.message)});
+window.addEventListener('unhandledrejection',e=>{console.error(e.reason)});
+function escH(s){return String(s||'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}
+function openChat(u){try{tg.openTelegramLink('https://t.me/'+String(u).replace(/^@/,''))}catch(e){}}
+
+// ===== ЗВУК =====
+let audioCtx=null;
+function getAudio(){if(!audioCtx){try{audioCtx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();return audioCtx}
+function tone(f,ty,v,d,w){const c=getAudio();if(!c)return;const t=c.currentTime+(w||0);
+const o=c.createOscillator(),g=c.createGain();o.type=ty;o.frequency.value=f;
+g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.01);
+g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+.05)}
+function toneSlide(f1,f2,ty,v,d,w){const c=getAudio();if(!c)return;const t=c.currentTime+(w||0);
+const o=c.createOscillator(),g=c.createGain();o.type=ty;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);
+g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+.05)}
+function noise(v,d,w){const c=getAudio();if(!c)return;const t=c.currentTime+(w||0);
+const len=Math.max(1,Math.floor(c.sampleRate*d)),buf=c.createBuffer(1,len,c.sampleRate),ch=buf.getChannelData(0);
+for(let i=0;i<len;i++)ch[i]=(Math.random()*2-1)*(1-i/len);
+const s=c.createBufferSource();s.buffer=buf;const g=c.createGain();g.gain.value=v;
+const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=900;
+s.connect(f);f.connect(g);g.connect(c.destination);s.start(t)}
+function sfx(k){try{if(!sound.on)return;
+if(k==='click'){tone(520,'sine',.10,.06);tone(780,'sine',.06,.05,.03)}
+else if(k==='jump'){toneSlide(300,540,'sine',.08,.18);toneSlide(150,260,'triangle',.05,.18)}
+else if(k==='moon'){tone(980,'triangle',.12,.07);tone(1470,'sine',.10,.12,.05);tone(1960,'sine',.06,.16,.10)}
+else if(k==='boom'){noise(.55,.9);tone(90,'sawtooth',.4,.6);tone(48,'sine',.45,1.2);toneSlide(700,26,'sine',.3,.9);noise(.3,.35,.05)}
+else if(k==='thunder'){noise(.22,.9);tone(48,'sine',.22,1.3);tone(36,'sine',.15,1.8,.25)}
+else if(k==='launch'){noise(.2,.8);toneSlide(60,320,'sawtooth',.18,1.1);toneSlide(110,520,'triangle',.12,1.2);noise(.12,1.4,.1)}
+else if(k==='tick'){tone(880,'sine',.08,.05)}
+else if(k==='go'){[660,880,1320].forEach((f,i)=>tone(f,'square',.1,.09,i*.07))}
+else if(k==='cash'){[784,1046,1318,1568].forEach((f,i)=>tone(f,'sine',.16,.2,i*.07));tone(2093,'sine',.08,.3,.3)}
+else if(k==='shield'){tone(587,'sine',.13,.16);tone(880,'sine',.13,.2,.08)}
+else if(k==='win'){[523,659,784,1046,1318].forEach((f,i)=>tone(f,'triangle',.15,.2,i*.09))}
+else if(k==='gift'){[659,784,988,1318].forEach((f,i)=>tone(f,'sine',.14,.3,i*.12))}
+}catch(e){}}
+function haptic(k){try{if(k==='heavy')tg.HapticFeedback.impactOccurred('heavy');else if(k==='light')tg.HapticFeedback.impactOccurred('light');else tg.HapticFeedback.notificationOccurred('success')}catch(e){}}
+
+// ===== ГУЛ ДВИГАТЕЛЯ =====
+let crEngine=null;
+function engineStart(){engineStop();if(!sound.on)return;const c=getAudio();if(!c)return;
+try{const o=c.createOscillator(),g=c.createGain(),f=c.createBiquadFilter();
+o.type='sawtooth';o.frequency.value=52;f.type='lowpass';f.frequency.value=230;
+g.gain.value=0;g.gain.setTargetAtTime(.05,c.currentTime,.35);
+o.connect(f);f.connect(g);g.connect(c.destination);o.start();crEngine={o,g}}catch(e){}}
+function engineStop(){if(!crEngine)return;try{if(audioCtx)crEngine.g.gain.setTargetAtTime(0,audioCtx.currentTime,.12);const o=crEngine.o;setTimeout(()=>{try{o.stop()}catch(e){}},450)}catch(e){}crEngine=null}
+
+// ===== ЗВУК ДОЖДЯ =====
+let rainNode=null;
+function startRainAudio(){stopRainAudio();if(!sound.on)return;const c=getAudio();if(!c)return;
+try{const len=c.sampleRate*2,buf=c.createBuffer(1,len,c.sampleRate),ch=buf.getChannelData(0);
+for(let i=0;i<len;i++)ch[i]=(Math.random()*2-1)*.6;
+const s=c.createBufferSource();s.buffer=buf;s.loop=true;
+const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1500;
+const hp=c.createBiquadFilter();hp.type='highpass';hp.frequency.value=250;
+const g=c.createGain();g.gain.value=0;g.gain.setTargetAtTime(.11,c.currentTime,.6);
+s.connect(lp);lp.connect(hp);hp.connect(g);g.connect(c.destination);s.start();
+rainNode={s,g}}catch(e){}}
+function stopRainAudio(){if(!rainNode)return;const c=audioCtx;
+try{rainNode.g.gain.setTargetAtTime(0,c.currentTime,.15);const s=rainNode.s;setTimeout(()=>{try{s.stop()}catch(e){}},600)}catch(e){}
+rainNode=null}
+
+// ===== МУЗЫКА =====
+const MUSIC_CFG={
+menu:{step:280,chords:[[220,261.63,329.63],[174.61,220,261.63],[261.63,329.63,392],[196,246.94,293.66]],lead:'sine',lv:.05,ld:.55,kick:false},
+runner:{step:150,chords:[[220,261.63,311.13],[196,233.08,293.66],[174.61,207.65,261.63],[196,246.94,293.66]],lead:'sine',lv:.045,ld:.3,kick:false},
+crash:{step:170,chords:[[220,277.18,329.63],[246.94,311.13,369.99],[220,277.18,329.63],[196,246.94,293.66]],lead:'triangle',lv:.05,ld:.22,kick:true}};
+const sound={on:true},music={mode:null,timer:null,step:0};
+function musicTick(){try{const c=getAudio();if(!c||!sound.on||!music.mode)return;
+if(c.state!=='running'){c.resume();return}
+const cfg=MUSIC_CFG[music.mode];if(!cfg)return;
+const ch=cfg.chords[Math.floor(music.step/8)%cfg.chords.length];
+const arp=[ch[0],ch[1],ch[2],ch[1],ch[2],ch[0],ch[1],ch[2]];
+tone(arp[music.step%8],cfg.lead,cfg.lv,cfg.ld,0,.06);
+if(cfg.kick){if(music.step%4===0)tone(ch[0]/2,'square',.07,.16);if(music.step%8===0)tone(90,'sine',.12,.08)}
+else if(music.step%8===0)tone(ch[0]/2,'sine',.07,1.6,0,.1);
+music.step++}catch(e){}}
+function setMusic(m){if(music.mode===m)return;clearInterval(music.timer);music.timer=null;music.mode=m;music.step=0;if(m&&sound.on){getAudio();music.timer=setInterval(musicTick,MUSIC_CFG[m].step)}}
+function musicStop(){clearInterval(music.timer);music.timer=null;music.mode=null}
+function toggleSound(){sound.on=!sound.on;state.musicOn=sound.on;saveState();
+if(!sound.on){musicStop();stopRainAudio();engineStop()}
+else{if(music.mode)setMusic(music.mode);if(isRunner)startRainAudio()}}
+['touchstart','mousedown','keydown'].forEach(ev=>document.addEventListener(ev,()=>getAudio(),{passive:true}));
+document.addEventListener('visibilitychange',()=>{if(document.hidden){musicStop();stopRainAudio();engineStop();if(isRunner&&!rOver)paused=true}else{if(isRunner&&!rOver){paused=false;if(sound.on){if(!music.mode)setMusic('runner');startRainAudio()}}else if(!isRunner&&sound.on){if(!music.mode)setMusic('menu')}}});
+
+// ===== СОСТОЯНИЕ =====
+let state=null;
+try{state=JSON.parse(localStorage.getItem('mishkaV16'))}catch(e){}
+if(!state)state={wallet:0,stars:0,best:0,musicOn:true,lastDaily:'',dailyClaimed:'',streak:0};
+if(!Array.isArray(state.inv))state.inv=[];
+if(!Array.isArray(state.pendingMine))state.pendingMine=[];
+if(!state.quests)state.quests={date:'',prog:{},claimed:{}};
+if(!state.upgrades)state.upgrades={magnet:0,shield:0};
+if(!state.stats)state.stats={games:0,moonsEarned:0,crashWins:0,maxMult:0};
+sound.on=state.musicOn!==false;
+
+const myUid=()=>{const u=tg.initDataUnsafe&&tg.initDataUnsafe.user;return u?String(u.id):'0'};
+const myName=()=>{const u=tg.initDataUnsafe&&tg.initDataUnsafe.user;if(!u)return'игрок';return u.username?'@'+u.username:(u.first_name||'игрок')};
+function isAdmin(){return myUid()===ADMIN_ID}
+function mskDay(){return new Date(Date.now()+3*3600000).toISOString().slice(0,10)}
+function mskLeft(){const now=new Date(Date.now()+3*3600000);const ms=now.getUTCHours()*3600000+now.getUTCMinutes()*60000+now.getUTCSeconds()*1000;return 86400000-ms}
+
+let syncDirty=false;
+function saveState(){try{localStorage.setItem('mishkaV16',JSON.stringify(state))}catch(e){}syncDirty=true;updateHUD()}
+function magnetRadius(){return 120+(state.upgrades.magnet||0)*18}
+function updateHUD(){$('wallet').innerText=state.wallet;
+const cw=$('cb-wallet');if(cw)cw.innerText=state.wallet;
+$('rec-line').innerText='🌙 Рекорд забега: '+Math.floor(state.best||0);
+const ab=$('admin-btn');if(ab)ab.style.display=isAdmin()?'block':'none'}
+
+async function apiPost(ep,body){try{const r=await fetch(API+ep,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return await r.json()}catch(e){return null}}
+async function apiGet(ep){try{const r=await fetch(API+ep);return await r.json()}catch(e){return null}}
+
+// Во время краша баланс меняет ТОЛЬКО сервер — локальный не отправляем.
+async function syncToServer(){try{if(!tg.initData)return;
+if(isCrash)return;
+const res=await fetch(API+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,wallet:state.wallet,stars:state.stars,best:state.best,gifts:state.inv.map(x=>x.g),skins:['bear'],currentSkin:'bear',requests:state.pendingMine||[]})});const d=await res.json();
+if(d.ok&&d.you){['wallet','stars','best'].forEach(k=>{const sv=(d.you[k]||0);if(sv!==(state[k]||0)){state[k]=sv}});
+if(Array.isArray(d.grant)){let got=[];
+d.grant.forEach(g=>{if(g.type==='coins'){state.wallet+=g.n;got.push('+'+g.n+' 🌙')}
+else if(g.type==='stars'){state.stars+=g.n;got.push('+'+g.n+' ⭐')}})
+if(got.length){toast(got.join(' · '));sfx('cash')}}
+state.pendingMine=[];syncDirty=false;saveState()}}catch(e){}}
+// пульс изменений + тихий пульс онлайна каждые 25 с (сидишь в игре — ты онлайн)
+setInterval(()=>{if(syncDirty)syncToServer()},15000);
+setInterval(()=>{if(!isCrash)syncToServer()},25000);
+
+function closeModal(id){$(id).style.display='none';sfx('click')}
+
+// ===== ПОПОЛНЕНИЕ =====
+function topUpStars(){sfx('click');
+const c=$('topup-container');c.innerHTML='';
+[10,25,50,100,200].forEach(n=>{
+c.innerHTML+=`<div class="card"><div style="font-size:26px">⭐</div>
+<div class="card-info">Пополнить на ${n} ⭐</div>
+<button class="card-btn" style="background:#f39c12;color:#000" onclick="doTopup(${n})">Купить</button></div>`});
+$('topup').style.display='flex'}
+async function doTopup(n){
+if(n<10||n>200){tg.showAlert('Можно от 10 до 200 ⭐ за раз');haptic('heavy');return}
+toast('Открываю счёт оплаты…');
+const r=await apiPost('/api/topup',{initData:tg.initData||'',stars:n});
+if(r&&r.ok&&r.invoice){try{tg.openInvoice(r.invoice);return}catch(e){}}
+tg.showAlert('Сервер оплаты недоступен. Попробуй позже.');haptic('heavy')}
+
+// ===== ПРОМОКОД =====
+function renderPromo(){sfx('click');
+const p=$('promo-input');if(p)p.value='';
+const st=$('promo-status');if(st)st.innerText='';
+$('promo').style.display='flex'}
+async function activatePromo(){sfx('click');
+const inp=$('promo-input');if(!inp)return;
+const code=(inp.value||'').trim().toUpperCase();
+if(!code){toast('Впиши промокод',true);haptic('heavy');return}
+const st=$('promo-status');if(st)st.innerText='Активирую…';
+const r=await apiPost('/api/promo',{initData:tg.initData||'',code:code});
+if(r&&r.ok){state.wallet+=r.reward;saveState();syncToServer();
+if(st)st.innerText='✅ Активировано: +'+r.reward+' 🌙';
+toast('🎉 Промокод активирован! +'+r.reward+' 🌙');sfx('gift');haptic('success');
+inp.value='';updateHUD()}
+else{const er=r&&r.error;const msg=er==='used'?'Ты уже активировал этот код':(er==='max'?'Активации закончились':(er==='nocode'?'Промокод не найден':'Сервер недоступен'));
+if(st)st.innerText='❌ '+msg;toast(msg,true);haptic('heavy')}}
+
+// ===== КВЕСТЫ =====
+const questsData=[
+{id:'moons',emoji:'🌙',name:'Собери 60 лун за день',goal:60,rStars:3},
+{id:'runs',emoji:'🏃',name:'Сделай 8 забегов',goal:8,rStars:2}];
+function ensureQuestDay(){const d=mskDay();if(state.quests.date!==d)state.quests={date:d,prog:{},claimed:{}}}
+function qAdd(id,n){ensureQuestDay();if(!questsData.find(q=>q.id===id))return;state.quests.prog[id]=(state.quests.prog[id]||0)+n;saveState()}
+function renderQuests(){sfx('click');ensureQuestDay();const c=$('quests-container');c.innerHTML='';
+const left=mskLeft(),h=Math.floor(left/3600000),m=Math.floor(left%3600000/60000);
+c.innerHTML+=`<div style="color:#667;font-size:11px;margin-bottom:6px;text-align:center">Смена через ${h}ч ${m}м (00:00 МСК)</div>`;
+questsData.forEach(q=>{const p=Math.min(state.quests.prog[q.id]||0,q.goal);
+const done=p>=q.goal,claimed=state.quests.claimed[q.id],pct=Math.floor(p/q.goal*100);
+c.innerHTML+=`<div class="card${done&&!claimed?' me':''}"><div style="font-size:22px">${q.emoji}</div>
+<div class="card-info">${q.name}<br>
+<div class="prog-bar"><div class="prog-fill" style="width:${pct}%"></div></div>
+<span style="font-size:11px;color:#8aa">${p}/${q.goal} · награда ⭐ ${q.rStars}</span></div>
+<button class="card-btn" style="background:${claimed?'#333':(done?'#27ae60':'#555')}" ${claimed||!done?'disabled':''} onclick="claimQuest('${q.id}')">${claimed?'✓':(done?'Забрать':'В процессе')}</button></div>`});
+$('quests').style.display='flex'}
+function claimQuest(id){sfx('click');ensureQuestDay();
+const q=questsData.find(x=>x.id===id);if(!q)return;
+if(state.quests.claimed[id]){toast('Уже забрано',true);return}
+if((state.quests.prog[id]||0)<q.goal){toast('Квест ещё не выполнен',true);haptic('heavy');return}
+state.quests.claimed[id]=true;state.stars+=q.rStars;
+saveState();syncToServer();toast('📜 Квест выполнен! +'+q.rStars+' ⭐');sfx('cash');haptic('success');renderQuests()}
+
+// ===== ПОДАРКИ =====
+const giftsData=[
+{id:'tg15',emoji:'🧸',name:'Мишка',stars:15,coins:3000},
+{id:'tg25',emoji:'🎁',name:'Подарочек',stars:25,coins:5000}];
+function renderGifts(){sfx('click');const c=$('gifts-container');c.innerHTML='';
+giftsData.forEach(g=>{
+c.innerHTML+=`<div class="card"><div style="font-size:30px">${g.emoji}</div>
+<div class="card-info">${g.name} (${g.stars} ⭐)<br>
+<span style="font-size:11px;color:#8aa">продажа: ${g.stars} ⭐ · вывод: заявка админу</span><br>
+<span style="color:#f1c40f;font-size:12px">🌙 ${g.coins}</span></div>
+<button class="card-btn" style="background:#e74c3c" onclick="buyGift('${g.id}')">Купить</button></div>`});
+$('gifts-shop').style.display='flex'}
+async function buyGift(id){sfx('click');const g=giftsData.find(x=>x.id===id);if(!g)return;
+if(state.wallet<g.coins){tg.showAlert(`Не хватает лун! Нужно 🌙 ${g.coins}, у тебя 🌙 ${state.wallet}.`);haptic('heavy');return}
+toast('Оформляю покупку…');
+const r=await apiPost('/api/buygift',{initData:tg.initData||'',gift:id});
+if(r&&r.ok&&r.wallet!=null){
+state.wallet=r.wallet;state.inv.push({g:id,ts:Date.now()});
+saveState();syncToServer();
+toast(`${g.emoji} ${g.name} куплен! Админ получил уведомление`);sfx('gift');haptic('success')}
+else{state.wallet-=g.coins;state.inv.push({g:id,ts:Date.now()});saveState();syncToServer();
+toast(`${g.emoji} ${g.name} куплен (офлайн-режим)`);sfx('gift');haptic('success')}}
+function renderInventory(){sfx('click');const c=$('inv-container');c.innerHTML='';
+if(!state.inv.length)c.innerHTML='<div style="color:#667;font-size:13px;text-align:center;margin-top:10px">Пока пусто. Купи подарок в «Подарках» 🎁</div>';
+state.inv.forEach((it,i)=>{const g=giftsData.find(x=>x.id===it.g);if(!g)return;
+c.innerHTML+=`<div class="card"><div style="font-size:28px">${g.emoji}</div>
+<div class="card-info">${g.name}<br><span style="font-size:11px;color:#8aa">продать ${g.stars} ⭐ · вывести (админ пришлёт в Telegram)</span></div>
+<div style="display:flex;gap:4px;flex-shrink:0">
+<button class="card-btn" style="background:#e67e22" onclick="withdrawGift(${i})">Вывести</button>
+<button class="card-btn" style="background:#f39c12;color:#000" onclick="sellGift(${i})">Продать</button></div></div>`});
+$('inventory').style.display='flex'}
+function withdrawGift(i){const it=state.inv[i];if(!it)return;
+state.inv.splice(i,1);state.pendingMine.push({type:'gift',id:it.g,ts:Date.now()});
+saveState();syncToServer();toast('💸 Заявка на вывод отправлена! Админ увидит её в боте и пришлёт подарок в чат.');sfx('cash');renderInventory()}
+function sellGift(i){const it=state.inv[i];if(!it)return;const g=giftsData.find(x=>x.id===it.g);if(!g)return;
+state.inv.splice(i,1);state.stars+=g.stars;
+saveState();syncToServer();toast(`💰 Продано за ${g.stars} ⭐!`);sfx('cash');renderInventory()}
+
+// ===== ЗАЯВКИ АДМИНА =====
+async function fetchRequests(manual){if(!isAdmin())return;
+const r=await apiGet('/api/requests?admin='+ADMIN_ID);
+const c=$('admin-container');c.innerHTML='';
+if(!r||!r.ok){c.innerHTML='<div style="color:#e74c3c;font-size:13px">Сервер недоступен</div>';if(manual)toast('Сервер недоступен',true);return}
+if(!r.list||!r.list.length){c.innerHTML='<div style="color:#667;font-size:13px">Заявок нет 🎉</div>';return}
+const seen=new Set();
+r.list.forEach(q=>{
+const key=q.id||`${q.uid}_${q.n||q.gift}`;
+if(seen.has(key))return;seen.add(key);
+const who=escH(q.name||'игрок');
+const un=escH(q.username||'');
+const what=q.type==='stars'?('💸 '+escH(String(q.n||''))+' ⭐'):(q.type==='buy'?('🛒 Купил '+escH(q.gift||'подарок')+' за '+escH(String(q.n||0))+' 🌙'):('🎁 '+escH(q.gift||q.label||'подарок')));
+c.innerHTML+=`<div class="card"><div class="card-info">${who}${un?` <span style="color:#8ab4f8">${un}</span>`:''}<br>
+<span style="font-size:11px;color:#8aa">${what} · ID ${escH(String(q.uid||''))}</span></div>
+${q.username?`<button class="card-btn" style="background:#2f7fd4" onclick="openChat('${un}')">💬 Написать</button>`:''}
+<button class="card-btn" style="background:#27ae60" onclick="doneReq('${q.id}')">✓</button></div>`})}
+async function doneReq(id){await apiPost('/api/requests/done',{id:id});sfx('click');toast('✓ Отмечено выполненным');fetchRequests(true)}
+function renderAdmin(){sfx('click');fetchRequests(true);$('admin').style.display='flex'}
+
+// ===== ЛИДЕРЫ =====
+async function openLeaderboard(){sfx('click');$('leaderboard').style.display='flex';
+const c=$('lb-container');c.innerHTML='<div style="color:#667;font-size:13px">Загружаю…</div>';
+const r=await apiGet('/api/leaderboard');
+if(!r||!r.ok||!r.top){c.innerHTML='<div style="color:#e74c3c;font-size:13px">Сервер недоступен</div>';return}
+const onlineNames=(r.top||[]).filter(p=>p.online).map(p=>p.name).slice(0,10);
+c.innerHTML=`<div style="text-align:center;margin-bottom:8px"><span style="color:#4cd137;font-weight:bold">🟢 Онлайн: ${r.online!=null?r.online:'—'}</span> · <span style="color:#8ab4f8;font-weight:bold">👥 Всего: ${r.total!=null?r.total:r.top.length}</span></div>`;
+if(onlineNames.length)c.innerHTML+=`<div style="color:#4cd137;font-size:12px;text-align:center;margin-bottom:8px">Сейчас в сети: ${onlineNames.map(escH).join(', ')}</div>`;
+r.top.forEach((p,i)=>{
+const medal=i===0?'🥇':(i===1?'🥈':(i===2?'🥉':''));
+const me=String(p.id)===myUid(),online=!!p.online;
+c.innerHTML+=`<div class="card${me?' me':''}" style="flex-direction:column;align-items:center;gap:4px">
+<div style="display:flex;align-items:center;gap:8px">${medal?`<span style="font-size:20px">${medal}</span>`:`<span style="font-size:16px;color:#8aa">${i+1}</span>`}
+<span style="font-size:15px">${online?'🟢 ':''}${escH(p.name)}${me?' <span style="color:#f1c40f">(ты)</span>':''}</span></div>
+<div style="color:#f1c40f;font-weight:bold;font-size:13px">Рекорд: ${p.best||0} · 🌙 ${p.wallet||0}</div></div>`})}
+
+// ===== ПРОКАЧКА =====
+const UPGRADES=[
+{id:'magnet',emoji:'🧲',name:'Магнит лун',desc:'+18 к радиусу притяжения лун',max:5,base:500},
+{id:'shield',emoji:'🛡',name:'Щит',desc:'+8% шанс стартового щита',max:4,base:1200}];
+function upgCost(u){const lv=state.upgrades[u.id]||0;return Math.round(u.base*Math.pow(2.2,lv))}
+function renderUpgrades(){sfx('click');const c=$('upg-container');c.innerHTML='';
+UPGRADES.forEach(u=>{const lv=state.upgrades[u.id]||0,maxed=lv>=u.max,cost=upgCost(u);
+c.innerHTML+=`<div class="card"><div style="font-size:24px">${u.emoji}</div>
+<div class="card-info">${u.name} · ур. ${lv}/${u.max}<br><span style="font-size:11px;color:#8aa">${u.desc}</span><br>
+<span style="color:#f1c40f;font-size:12px">🌙 ${cost}</span></div>
+<button class="card-btn" style="background:${maxed?'#333':'#34495e'}" ${maxed?'disabled':''} onclick="buyUpgrade('${u.id}')">${maxed?'MAX':'Улучшить'}</button></div>`});
+$('upgrades').style.display='flex'}
+function buyUpgrade(id){sfx('click');const u=UPGRADES.find(x=>x.id===id);if(!u)return;
+const lv=state.upgrades[id]||0;
+if(lv>=u.max){toast('Максимальный уровень',true);return}
+const cost=upgCost(u);
+if(state.wallet<cost){tg.showAlert(`Не хватает лун! Нужно 🌙 ${cost}, у тебя 🌙 ${state.wallet}.`);haptic('heavy');return}
+state.wallet-=cost;state.upgrades[id]=lv+1;
+saveState();syncToServer();toast(`${u.emoji} ${u.name} → ур. ${lv+1}!`);sfx('cash');haptic('success');renderUpgrades()}
+
+// ===== БОНУС ДНЯ =====
+function dailyBonus(){sfx('click');
+const d=mskDay();
+if(state.lastDaily!==d){state.lastDaily=d;state.streak=(state.streak||0)+1}
+if(state.dailyClaimed===d){toast('🎁 Бонус уже получен, приходи завтра!',true);return}
+const streak=Math.min(state.streak||1,7);
+const moons=2*streak;
+state.wallet+=moons;state.dailyClaimed=d;
+if(streak===7){state.stars+=2;toast(`🎁 Бонус: +${moons} 🌙 и +2 ⭐! Серия 7 дней — максимум!`)}
+else toast(`🎁 Бонус дня: +${moons} 🌙 · серия ${streak}/7 дней`);
+sfx('cash');haptic('success');saveState();syncToServer()}
+
+// ===== СТАТИСТИКА =====
+function renderStats(){sfx('click');const c=$('stats-container');const s=state.stats;
+const rows=[['Забегов сыграно',s.games],['Лун собрано','🌙 '+s.moonsEarned],
+['Рекорд забега',Math.floor(state.best||0)],['Побед в краше',s.crashWins||0],
+['Лучший множитель','x'+(s.maxMult||0).toFixed(2)]];
+c.innerHTML=rows.map(r=>`<div class="stat-row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+$('stats').style.display='flex'}
+
+// ===== ПРИГЛАЩЕНИЕ =====
+function inviteFriend(){sfx('click');
+const link='https://t.me/'+BOT_USERNAME+'?start='+myUid();
+const txt='Заходи в Мишку 🐻 — собираем луны и ловим ракету!';
+try{tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(txt))}
+catch(e){toast('Ссылка: '+link)}}
+// =========================================================
+// КРАШ v21 — сервер решает всё, клиент только показывает.
+// bet: таймер ВЕДЁТСЯ ТОЛЬКО СЕРВЕРОМ (crS.left).
+// fly: икс растёт по СЕРВЕРНОМУ темпу (rate). Взрыв строго по
+// времени сервера — низкие иксы (1.01–1.10) летят медленно
+// минимум 3 секунды, высокие ускоряются. Взрыв — один на раунд
+// (память crBoomedIdx): перезаход в краш НЕ переигрывает взрыв.
+// =========================================================
+const ccv=$('cr-canvas'),cctx=ccv.getContext('2d');
+let cW=340,cH=300;
+const CR_GROWTH=0.06;      // запасной темп, пока сервер не прислал свой
+const BET_MIN=10,BET_MAX=5000;
+let isCrash=false,crS=null;
+let crPhase='bet',crIdx=-1,crMult=1,crRate=CR_GROWTH;
+let crBet=0,crPlaced=false,crCashed=false,crFrozen=0;
+let crAutoOn=true,crAutoX=1.5,crBetAuto=null,crAutoPending=false;
+let crStars=[],crShake=0,crFlash=0;
+let crShards=[],crTrail=[],crSparks=[],crSmoke=[],crFloat=null;
+let crSyncLocal=0,crPollBusy=false,crSawFly=false;
+let crBoomAnim=0,crBoomT=0,crBoomX=0,crBoomedIdx=-1;
+let crBoomPX=0,crBoomPY=0;
+let crIgnite=0,crLastSec=-1;
+let crRows=[],crLastFeedT=0;
+let crRocketX=0,crRocketY=0;
+
+function resizeCrash(){cW=ccv.clientWidth||340;cH=ccv.clientHeight||300;
+ccv.width=cW*DPR;ccv.height=cH*DPR;cctx.setTransform(DPR,0,0,DPR,0,0);
+crStars=[];for(let i=0;i<70;i++)crStars.push({x:Math.random()*cW,y:Math.random()*cH,r:.3+Math.random()*1.3,p:Math.random()*6.28,z:.3+Math.random()*.9})}
+
+function openCrash(){sfx('click');
+$('menu').style.display='none';$('crash-screen').style.display='flex';
+isCrash=true;crS=null;crIdx=-1;crPhase='bet';crMult=1;crRate=CR_GROWTH;crPlaced=false;crCashed=false;crFrozen=0;
+crBetAuto=null;crAutoPending=false;crSawFly=false;
+crStars=[];crShards=[];crTrail=[];crSparks=[];crSmoke=[];crShake=0;crFlash=0;
+crBoomAnim=0;crBoomT=0;crIgnite=0;crFloat=null;crRows=[];
+resizeCrash();
+$('bet-auto-check').className=crAutoOn?'on':'';
+$('bet-auto-check').innerText=crAutoOn?'✓':'';
+$('auto-x').innerText='x '+crAutoX.toFixed(2);
+setMusic('crash');updateHUD();crashPoll()}
+function exitCrash(){isCrash=false;engineStop();
+$('crash-screen').style.display='none';$('menu').style.display='flex';
+setMusic('menu');updateHUD();syncToServer()}
+
+function triggerBoom(x,roundIdx,silent){if(crBoomAnim)return;
+if(roundIdx!=null&&roundIdx===crBoomedIdx)return;
+crBoomAnim=1;crBoomT=0;crBoomX=Number(x||0);
+crBoomedIdx=(roundIdx!=null)?roundIdx:crIdx;
+crBoomPX=crRocketX;crBoomPY=crRocketY;
+crShake=16;crFlash=.75;engineStop();
+if(!silent){sfx('boom');haptic('heavy')}
+crShards=[];for(let i=0;i<34;i++){const a=Math.random()*6.28,sp=2+Math.random()*6.5;
+crShards.push({x:crBoomPX,y:crBoomPY,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2.5,l:44+Math.random()*36,c:i%3===0?'#fff6cf':(i%3===1?'#ffd54a':'#ff8a3c')})}
+crSmoke=[];for(let i=0;i<10;i++){crSmoke.push({x:crBoomPX+(Math.random()-.5)*20,y:crBoomPY+(Math.random()-.5)*20,r:8+Math.random()*10,l:50+Math.random()*40})}
+crTrail=[];
+if(!silent&&crPlaced&&!crCashed){toast('💥 Ракета взорвалась на x'+crBoomX.toFixed(2)+' — ставка сгорела',true)}}
+
+async function crashPoll(){if(crPollBusy||!isCrash)return;crPollBusy=true;
+try{const r=await apiPost('/api/crash/state',{initData:tg.initData||''});
+if(r&&r.ok){
+if(r.idx!==crIdx){crIdx=r.idx;crTrail=[];crIgnite=0;crFloat=null;crLastSec=-1;crSawFly=false}
+const prev=crPhase;
+crPhase=r.phase==='fly'?'fly':'bet';
+if(r.rate!=null)crRate=Number(r.rate)||CR_GROWTH;
+if(crPhase==='fly'&&prev!=='fly')crSawFly=true;
+// взрыв прошлых раундов НЕ переигрываем: ни при входе, ни при
+// перезаходе — взрыв происходит ровно один раз за раунд
+if(prev==='fly'&&crPhase==='bet'&&!crBoomAnim&&crBoomedIdx!==r.idx-1)triggerBoom(r.boomX!=null?r.boomX:0,r.idx-1);
+crMult=r.mult;
+crPlaced=!!r.me;
+if(r.me&&r.me.cash){crCashed=true;crFrozen=r.me.mult}
+else if(!r.me){crCashed=false;crFrozen=0}
+if(r.me&&r.me.auto!=null)crBetAuto=r.me.auto;
+crS=r;crSyncLocal=Date.now();
+if(r.wallet!=null){state.wallet=r.wallet;saveState()}
+const oc=$('cr-online');if(oc)oc.innerText='🟢 Онлайн: '+(r.online||0)+' 👥';
+renderChips(r.hist||[]);
+crRows=(r.bets||[]).map(b=>({name:b.name,uid:b.uid,amt:b.amt,cash:b.cash,mlt:b.mult,mine:b.uid===myUid()}));
+if(crPhase==='fly'&&prev!=='fly'){
+// звук «полёт» только на НОВОМ старте (не при входе посреди раунда)
+if(r.t<400){sfx('launch');haptic('light');crIgnite=1}
+engineStart();crLastSec=-1;
+if($('bet-modal').style.display==='flex')closeBetModal()}
+if(crPhase==='bet'&&prev==='fly')engineStop();
+if(crPhase==='bet'&&prev!=='bet'&&!crBoomAnim)sfx('go');
+}}catch(e){}
+crPollBusy=false}
+
+function renderChips(arr){const c=$('cr-chips');if(!c)return;
+c.innerHTML=arr.map((m,i)=>{const cls=m<2?'lo':(m<3.5?'mid':'hi');
+return`<span class="cr-chip ${cls}${i===0?' hot':''}">x${Number(m).toFixed(2)}</span>`}).join('')}
+
+function renderFeedLive(){
+if(Date.now()-crLastFeedT<120)return;crLastFeedT=Date.now();
+const l=$('cb-list');if(!l)return;
+const my=myUid();
+const mNow=crPhase==='fly'?crMult:1;
+let html='';
+(crRows||[]).forEach(x=>{
+let mult;
+if(x.cash)mult='x'+Number(x.mlt).toFixed(2)+' ✓';
+else if(crPhase==='bet')mult='—';
+else mult='x'+mNow.toFixed(2);
+let pot;
+if(crPhase==='bet')pot='🌙 '+x.amt;
+else pot='🌙 '+x.amt+' → <span class="pot">'+Math.floor(x.amt*(x.cash?x.mlt:mNow))+' 🌙</span>';
+html+=`<div class="cb-row${x.mine?' mine':''}">
+<div class="cb-ava" style="background:${x.mine?'#f1c40f':'#333'}">${x.mine?'🐻':'👤'}</div>
+<div class="cb-info"><div class="cb-name">${escH(x.name)}${x.mine?' (ты)':''}</div><div class="cb-amt">${pot}</div></div>
+<div class="cb-mult${x.cash?' ok':''}">${mult}</div></div>`});
+l.innerHTML=html||'<div style="color:#5a7a58;font-size:12px;text-align:center;padding:8px">Ставок пока нет — будь первым! 🚀</div>'}
+
+// ===== МОДАЛКА СТАВКИ =====
+const betInput=$('bet-input');
+betInput.addEventListener('change',()=>{
+let v=parseInt(betInput.value,10);if(isNaN(v))v=BET_MIN;
+v=Math.max(BET_MIN,Math.min(BET_MAX,v));betInput.value=v});
+function betSet(n){betInput.value=n;sfx('click')}
+function betAdd(n){let v=parseInt(betInput.value,10)||0;v=Math.min(BET_MAX,v+n);betInput.value=v;sfx('click')}
+function openBetModal(){if(crPhase!=='bet'){toast('Ракета уже в полёте — жди следующего окна',true);return}
+if(crPlaced){toast('Ставка на этот раунд уже принята',true);return}
+betInput.value=Math.max(BET_MIN,Math.min(BET_MAX,parseInt(betInput.value,10)||BET_MIN));
+$('bet-auto-check').className=crAutoOn?'on':'';
+$('bet-auto-check').innerText=crAutoOn?'✓':'';
+$('auto-x').innerText='x '+crAutoX.toFixed(2);
+$('bet-modal').style.display='flex';sfx('click')}
+function closeBetModal(){$('bet-modal').style.display='none';sfx('click')}
+function toggleAuto(){crAutoOn=!crAutoOn;const c=$('bet-auto-check');
+c.className=crAutoOn?'on':'';c.innerText=crAutoOn?'✓':'';sfx('click')}
+function autoStep(d){crAutoX=Math.round((crAutoX+d*.1)*10)/10;
+if(crAutoX<1.10)crAutoX=1.10;if(crAutoX>4.00)crAutoX=4.00;
+$('auto-x').innerText='x '+crAutoX.toFixed(2);sfx('click')}
+async function submitBet(){sfx('click');
+if(crPhase!=='bet'){toast('Окно ставок закрыто',true);return}
+if(crPlaced){toast('Ставка уже принята',true);return}
+let amt=parseInt(betInput.value,10);
+if(isNaN(amt)){toast('Впиши сумму ставки (10–5000 🌙)',true);haptic('heavy');return}
+if(amt<BET_MIN||amt>BET_MAX){toast(`Ставка от ${BET_MIN} до ${BET_MAX} лун`,true);haptic('heavy');return}
+toast('Отправляю ставку…');
+const r=await apiPost('/api/crash/bet',{initData:tg.initData||'',amount:amt,auto:crAutoOn?crAutoX:null});
+if(r&&r.ok){state.wallet=r.wallet;saveState();
+crPlaced=true;crBet=amt;crCashed=false;crBetAuto=crAutoOn?crAutoX:null;crAutoPending=false;closeBetModal();
+toast(`🌙 Ставка ${amt} принята${crAutoOn?' · авто x'+crAutoX.toFixed(2):''}`);
+renderFeedLive()}
+else{const er=r&&r.error;
+toast(er==='closed'?'Окно ставок закрыто':(er==='already'?'Ставка уже принята':(er==='wallet'?'Не хватает лун (сервер)':'Сервер недоступен')),true);haptic('heavy')}}
+function crashAction(){sfx('click');
+if(crPhase==='bet')openBetModal();
+else if(crPhase==='fly'&&crPlaced&&!crCashed)doCashout(false)}
+async function doCashout(isAuto){if(!crPlaced||crCashed||crPhase!=='fly'||crAutoPending)return;
+crAutoPending=true;
+const payload={initData:tg.initData||'',idx:crIdx};
+if(isAuto&&crBetAuto!=null)payload.auto=crBetAuto;
+const r=await apiPost('/api/crash/cashout',payload);
+crAutoPending=false;
+if(r&&r.ok){state.wallet=r.wallet;saveState();
+crCashed=true;crFrozen=r.mult;
+crSparks=[];for(let i=0;i<22;i++){const a=Math.random()*6.28,sp=1.5+Math.random()*4;
+crSparks.push({x:crRocketX,y:crRocketY,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-1.5,l:30+Math.random()*22,c:i%2?'#f1c40f':'#ffe9a8'})}
+crFloat={txt:'+'+r.win+' 🌙',x:crRocketX,y:crRocketY-46,l:60};
+toast(`✅ Забрал x${r.mult.toFixed(2)} → +${r.win} 🌙`);sfx('cash');haptic('success');updateHUD()}
+else{const er=r&&r.error;
+// «nobet»/«closed» при живом полёте = сервер уже засчитал авто —
+// показываем «Забрано» молча, без ложного «Не успел»
+if(er==='nobet'||er==='closed'){
+crCashed=true;crFrozen=Math.round(crMult*100)/100;
+const cw=$('cb-wallet');if(cw)cw.innerText=state.wallet}
+else toast('Не успел — раунд закончился',true)}}
+
+function crashTick(){if(!isCrash)return;
+const now=Date.now();
+if(!crPollBusy&&now-crSyncLocal>500)crashPoll();
+if(!crS){$('cr-timer').innerText='Подключаюсь…';return}
+const el=now-crSyncLocal;
+const btn=$('cr-action'),tf=$('cr-timerfill'),mEl=$('cr-mult'),wEl=$('cr-win');
+if(crPhase==='bet'){
+crMult=1;
+// таймер ВЕДЁТСЯ ТОЛЬКО СЕРВЕРОМ: остаток = left минус локальная дельта.
+const left=Math.max(0,crS.left-el);
+if(left<=0&&!crPollBusy)crashPoll();
+$('cr-timer').innerText='⏱ До взлёта осталось '+Math.ceil(left/1000)+' с';
+if(tf)tf.style.width=(left/10000*100)+'%';
+if(crPlaced){btn.className='cool';btn.innerText='🌙 Ставка '+crBet+' принята'}
+else{btn.className='';btn.innerText='Сделать ставку 🌙'}
+const sec=Math.ceil(left/1000);
+if(sec!==crLastSec&&sec<=5&&sec>0){crLastSec=sec;sfx('tick')}
+if(crBoomAnim>0){
+mEl.className='boom';
+mEl.textContent='💥 x'+crBoomX.toFixed(2);
+wEl.textContent=''}
+else{
+mEl.className=sec<=3?'pulse':'';
+mEl.textContent='x1.00';mEl.style.color='#9fd9a0';
+wEl.textContent=''}}
+else if(crPhase==='fly'){
+const cap=(crS.crashAt!=null)?Number(crS.crashAt):999;
+// полная длительность полёта раунда по серверному темпу —
+// взрыв строго в момент, который знает сервер.
+// Низкие иксы (1.01–1.10) летят медленно (сервер даёт минимум 3 с),
+// высокие ускоряются — всё по одному серверному времени.
+const flyMs=Math.log(Math.max(1.0001,cap))/crRate*1000;
+crMult=Math.min(cap,Math.max(1.01,crS.mult*Math.exp(crRate*el/1000)));
+// взрыв ТОЛЬКО по времени сервера: полёт отыгрывается целиком
+if((crS.t+el)>=flyMs&&crBoomedIdx!==crIdx){
+crMult=cap;
+crPhase='bet';
+crLastSec=-1;
+triggerBoom(cap,crIdx);
+}else{
+if(crPlaced&&!crCashed&&crBetAuto!=null&&crMult>=crBetAuto)doCashout(true);
+if(tf)tf.style.width='0%';
+$('cr-timer').innerText='🚀 Полёт · забирай до взрыва!';
+if(crPlaced&&!crCashed){btn.className='cash';btn.innerText='Забрать x'+crMult.toFixed(2)+' 🌙'}
+else if(crCashed){btn.className='cool';btn.innerText='✅ Забрано x'+crFrozen.toFixed(2)}
+else{btn.className='cool';btn.innerText='Ракета летит…'}
+mEl.className='';mEl.textContent='x'+crMult.toFixed(2);mEl.style.color='#eafaea';
+wEl.textContent=crPlaced?(crCashed?('Забрано: x'+crFrozen.toFixed(2)+' → +'+Math.floor(crBet*crFrozen)+' 🌙'):('Можно забрать: '+Math.floor(crBet*crMult)+' 🌙')):'';
+if(crTrail.length>36)crTrail.shift();
+crTrail.push({x:crRocketX-30,y:crRocketY+16,l:36})}}
+crShake*=.9;crFlash=Math.max(0,crFlash-.022);crIgnite=Math.max(0,crIgnite-.03);
+crShards.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.vy+=.15;s.l--});
+crShards=crShards.filter(s=>s.l>0);
+crSparks.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.vy+=.06;s.l--});
+crSparks=crSparks.filter(s=>s.l>0);
+crSmoke.forEach(s=>{s.r+=.5;s.l--});
+crSmoke=crSmoke.filter(s=>s.l>0);
+crTrail.forEach(p=>{p.l--;p.x-=1.1;p.y+=.5});
+crTrail=crTrail.filter(p=>p.l>0);
+if(crFloat){crFloat.y-=.7;crFloat.l--;if(crFloat.l<=0)crFloat=null}
+if(crBoomAnim>0){crBoomT++;if(crBoomT>110)crBoomAnim=0}
+renderFeedLive()}
+
+function updateCrashFx(){crStars.forEach(s=>s.p+=.02+s.z*.03)}
+
+// Ракета: корпус, нос, стабилизаторы, пламя, мишка ВНУТРИ иллюминатора
+function drawRocket(c,x,y,tilt,scale){
+c.save();c.translate(x,y);c.rotate(tilt);c.scale(scale,scale);
+const fl=1+Math.random()*.4;
+const fg2=c.createLinearGradient(-26,0,-52*fl,0);
+fg2.addColorStop(0,'rgba(255,240,160,.95)');
+fg2.addColorStop(.5,'rgba(255,140,40,.75)');
+fg2.addColorStop(1,'rgba(255,60,20,0)');
+c.fillStyle=fg2;
+c.beginPath();c.moveTo(-24,-4);c.quadraticCurveTo(-40,0,-52*fl,0);c.quadraticCurveTo(-40,4,-24,6);c.closePath();c.fill();
+c.fillStyle='rgba(255,255,230,.9)';
+c.beginPath();c.ellipse(-30,0,9*fl,3,0,0,6.28);c.fill();
+const bg2=c.createLinearGradient(0,-12,0,12);
+bg2.addColorStop(0,'#5aa7e8');bg2.addColorStop(.5,'#2f6fc0');bg2.addColorStop(1,'#1c4a92');
+c.fillStyle=bg2;
+c.beginPath();c.ellipse(0,0,30,13,0,0,6.28);c.fill();
+c.fillStyle='#eef4ff';
+c.beginPath();c.ellipse(12,0,5,12.4,0,0,6.28);c.fill();
+c.beginPath();c.ellipse(22,0,3.6,10.5,0,0,6.28);c.fill();
+c.fillStyle='#e74c3c';
+c.beginPath();c.moveTo(28,-4);c.quadraticCurveTo(40,0,28,5);c.lineTo(28,-4);c.fill();
+c.beginPath();c.moveTo(-4,-12);c.lineTo(-14,-24);c.lineTo(-18,-11);c.closePath();c.fill();
+c.beginPath();c.moveTo(-4,12);c.lineTo(-14,24);c.lineTo(-18,11);c.closePath();c.fill();
+c.save();
+c.beginPath();c.arc(4,-2,10.5,0,6.28);c.clip();
+c.fillStyle='#0b1a2e';c.fillRect(-8,-14,26,26);
+c.font='18px serif';c.textAlign='center';c.textBaseline='middle';
+c.fillText('🐻',4,-1);
+c.restore();
+c.strokeStyle='#eef4ff';c.lineWidth=2.6;
+c.beginPath();c.arc(4,-2,10.5,0,6.28);c.stroke();
+c.restore()}
+
+function drawCrash(){const c=cctx;if(!c)return;
+c.clearRect(0,0,cW,cH);
+const bg=c.createRadialGradient(cW*.5,cH*.28,10,cW*.5,cH*.28,cH*1.25);
+bg.addColorStop(0,'#183512');bg.addColorStop(.55,'#0a1806');bg.addColorStop(1,'#040a02');
+c.fillStyle=bg;c.fillRect(0,0,cW,cH);
+const neb=c.createRadialGradient(cW*.75,cH*.6,0,cW*.75,cH*.6,cW*.5);
+neb.addColorStop(0,'rgba(90,220,120,.08)');neb.addColorStop(1,'rgba(90,220,120,0)');
+c.fillStyle=neb;c.fillRect(0,0,cW,cH);
+c.save();
+if(crShake>.4)c.translate((Math.random()-.5)*crShake,(Math.random()-.5)*crShake);
+const sSpd=crPhase==='fly'?1+Math.min(3,crMult):1;
+crStars.forEach(s=>{s.x-=s.z*sSpd*.55;if(s.x<-4)s.x=cW+4;
+c.globalAlpha=.25+.55*Math.abs(Math.sin(s.p));
+c.fillStyle='#dfffe0';c.beginPath();c.arc(s.x,s.y,s.r,0,6.28);c.fill()});
+c.globalAlpha=1;
+let rx=cW*.3,ry=cH*.72,tilt=-.18;
+if(crPhase==='fly'&&crS&&!crBoomAnim){
+const flyT=(crS.t+(Date.now()-crSyncLocal))/1000;
+const p=Math.min(1,flyT/22);
+rx=cW*.3+(cW*.62)*(1-Math.pow(1-p,1.8));
+ry=cH*.72-Math.min(cH*.45,(crMult-1)*cH*.09)+Math.sin(Date.now()*.005)*4;
+ry=Math.max(cH*.14,ry);
+tilt=-.42+Math.sin(Date.now()*.0038)*.05;
+crTrail.forEach(t=>{c.globalAlpha=t.l/50;
+c.fillStyle=t.l%3===0?'#ffd54a':'rgba(140,220,150,.8)';
+c.beginPath();c.arc(t.x,t.y,3.2*(t.l/36)+.6,0,6.28);c.fill()});
+c.globalAlpha=1}
+crRocketX=rx;crRocketY=ry;
+if(crBoomAnim>0){
+const grow=Math.min(1,crBoomT/40);
+const fade=crBoomT>60?Math.max(0,1-(crBoomT-60)/50):1;
+const fr=34+grow*130;
+const a=fade*.95;
+const fg3=c.createRadialGradient(crBoomPX,crBoomPY,0,crBoomPX,crBoomPY,fr);
+fg3.addColorStop(0,'rgba(255,255,220,'+a+')');
+fg3.addColorStop(.45,'rgba(255,150,40,'+a*.85+')');
+fg3.addColorStop(1,'rgba(255,60,20,0)');
+c.fillStyle=fg3;c.beginPath();c.arc(crBoomPX,crBoomPY,fr,0,6.28);c.fill();
+for(let k=0;k<3;k++){const rr=fr*1.2+k*30+crBoomT*2.2;
+c.strokeStyle='rgba(255,225,160,'+Math.max(0,a*.6-k*.18)+')';c.lineWidth=Math.max(.5,3-k*.6);
+c.beginPath();c.arc(crBoomPX,crBoomPY,rr,0,6.28);c.stroke()}
+crShards.forEach(s=>{c.globalAlpha=Math.min(1,s.l/44);
+c.fillStyle=s.c;c.fillRect(s.x-2.2,s.y-2.2,4.4,4.4)});
+crSmoke.forEach(s=>{c.globalAlpha=Math.min(.4,s.l/120);
+c.fillStyle='#666';c.beginPath();c.arc(s.x,s.y-s.r*.4,s.r,0,6.28);c.fill()});
+c.globalAlpha=1}
+else{
+if(crIgnite>0){
+c.globalAlpha=crIgnite*.6;
+const sg=c.createRadialGradient(rx-30,ry+16,0,rx-30,ry+16,55);
+sg.addColorStop(0,'rgba(255,220,150,.9)');sg.addColorStop(1,'rgba(200,200,200,0)');
+c.fillStyle=sg;c.beginPath();c.arc(rx-30,ry+16,55,0,6.28);c.fill();
+c.globalAlpha=1}
+drawRocket(c,rx,ry,tilt,crPhase==='fly'?1+.12*Math.min(1,(crMult-1)):1);
+if(crPhase==='bet'&&crIgnite<=0&&crBoomAnim<=0){c.fillStyle='#9fd9a0';c.font='bold 14px Segoe UI';c.textAlign='center';
+c.fillText('Ракета на старте',rx,ry+46)}}
+crSparks.forEach(s=>{c.globalAlpha=Math.min(1,s.l/28);
+c.fillStyle=s.c;c.fillRect(s.x-1.6,s.y-1.6,3.2,3.2)});
+c.globalAlpha=1;
+if(crFloat){c.globalAlpha=Math.min(1,crFloat.l/30);
+c.fillStyle='#f1c40f';c.font='900 20px Segoe UI';c.textAlign='center';
+c.fillText(crFloat.txt,crFloat.x,crFloat.y);c.globalAlpha=1}
+if(crFlash>.02){c.fillStyle='rgba(255,240,210,'+crFlash+')';c.fillRect(0,0,cW,cH)}
+c.restore()}
+
+// ===== РАННЕР v21: медленный, одинаковый у всех =====
+const cv=$('game'),ctx=cv.getContext('2d');
+let W=0,H=0;
+function resizeCv(){DPR=Math.min(2,window.devicePixelRatio||1);W=window.innerWidth;H=window.innerHeight;
+cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';
+ctx.setTransform(DPR,0,0,DPR,0,0);groundY=H-Math.max(70,H*.14)}
+window.addEventListener('resize',()=>{resizeCv();initBg();initRain();if(isCrash)resizeCrash()});
+
+// МЕДЛЕННАЯ СКОРОСТЬ У ВСЕХ: база 4.0, максимум 5.2.
+const BASE_SPEED=4.0,MAX_SPEED=5.2,GRAV=1.0,JUMP=-11.4;
+const MOON_AVG_FRAMES=540;
+let isRunner=false,rOver=false,paused=false;
+let speed=0,score=0,runMoons=0,dist=0,tick=0,spawnGap=3600,moonGap=MOON_AVG_FRAMES,jumpBuf=0;
+let bear={x:90,y:0,vy:0,onG:true,sq:1,rot:0};
+let obs=[],pips=[],parts=[],drops=[],splashes=[],darkClouds=[],hills=[];
+let groundY=0,shieldOn=false;
+let expl=null,flashA=0,rings=[];
+let lightT=420,lightFlash=0;
+
+function initBg(){
+darkClouds=[];for(let i=0;i<7;i++)darkClouds.push({x:Math.random()*W,y:H*.02+Math.random()*H*.16,w:120+Math.random()*160,h:34+Math.random()*26,s:.2+Math.random()*.5,a:.5+Math.random()*.35});
+hills=[];for(let i=0;i<10;i++)hills.push({x:i*220,w:180+Math.random()*120,h:50+Math.random()*60})}
+function initRain(){drops=[];for(let i=0;i<130;i++)drops.push({x:Math.random()*W,y:Math.random()*H,len:9+Math.random()*11,sp:10+Math.random()*7,w:.8+Math.random()*1});
+splashes=[]}
+
+function startRunner(){sfx('click');resizeCv();
+$('menu').style.display='none';$('game-over').style.display='none';
+$('hud').style.display='none';$('runner-hud').style.display='flex';
+isRunner=true;rOver=false;paused=false;
+speed=BASE_SPEED;score=0;runMoons=0;dist=0;tick=0;spawnGap=3600;moonGap=MOON_AVG_FRAMES;jumpBuf=0;
+bear={x:Math.max(70,W*.16),y:0,vy:0,onG:true,sq:1,rot:0};
+obs=[];pips=[];parts=[];expl=null;flashA=0;rings=[];
+shieldOn=false;lightT=420;lightFlash=0;
+initBg();initRain();
+if((state.upgrades.shield||0)>0&&Math.random()<state.upgrades.shield*.08){shieldOn=true;toast('🛡 Щит активен!');sfx('shield')}
+updateRunnerHud();
+setMusic('runner');if(sound.on)startRainAudio()}
+function restoreHud(){$('hud').style.display='flex'}
+function restartRunner(){restoreHud();startRunner()}
+function exitRunner(){isRunner=false;stopRainAudio();restoreHud();
+$('menu').style.display='flex';$('runner-hud').style.display='none';$('game-over').style.display='none';
+setMusic('menu');updateHUD()}
+
+function runnerJump(){if(!isRunner||rOver||paused)return;
+if(bear.onG){bear.vy=JUMP;bear.onG=false;bear.sq=.75;
+for(let i=0;i<8;i++)parts.push({x:bear.x,y:groundY,vx:-1-Math.random()*2,vy:-Math.random()*2,l:20,c:'#9fb2c8'});sfx('jump');haptic('light')}
+else if(bear.y>-40)jumpBuf=8}
+
+function spawnObs(){const pool=['tree','rock','spike'];
+const k=pool[Math.floor(Math.random()*pool.length)];
+let o;
+if(k==='tree')o={k,y:groundY,w:26,h:38+Math.random()*12};
+else if(k==='rock')o={k,y:groundY,w:28+Math.random()*10,h:20+Math.random()*8};
+else o={k:'spike',y:groundY,w:18,h:22+Math.random()*8};
+obs.push(Object.assign(o,{x:W+40}));
+spawnGap=1400+Math.random()*900}
+
+function runnerHit(o){if(shieldOn){shieldOn=false;sfx('shield');haptic('light');
+obs.splice(obs.indexOf(o),1);
+for(let i=0;i<12;i++)parts.push({x:o.x,y:o.y-o.h/2,vx:(Math.random()-.5)*4,vy:-Math.random()*4,l:24,c:'#9ad7ff'});
+return}
+dieRunner()}
+
+function dieRunner(){rOver=true;
+musicStop();stopRainAudio();sfx('boom');haptic('heavy');
+const ex=bear.x,ey=bear.y+groundY-18;
+expl={x:ex,y:ey,t:0};flashA=1;
+rings=[{r:8,v:6.5,a:1},{r:4,v:4,a:.95},{r:2,v:2.6,a:.9}];
+for(let i=0;i<70;i++){const a=Math.random()*6.28,sp=1.5+Math.random()*8;
+parts.push({x:ex,y:ey,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-3,l:40+Math.random()*34,grav:.14,
+c:i%4===0?'#fff6cf':(i%4===1?'#ffd54a':(i%4===2?'#ff8a3c':'#ff4d2e')),big:i%3===0})}
+for(let i=0;i<16;i++){parts.push({x:ex,y:ey,vx:(Math.random()-.5)*3,vy:-1-Math.random()*3,l:60+Math.random()*30,grav:.03,c:'rgba(70,75,85,.6)',big:true,smoke:true})}
+state.wallet+=runMoons;state.stats.games++;state.stats.moonsEarned+=runMoons;
+state.best=Math.max(state.best||0,Math.floor(score));
+qAdd('moons',runMoons);qAdd('runs',1);
+$('final-score').innerText='Счёт: '+Math.floor(score)+' · собрано 🌙 '+runMoons+(state.best===Math.floor(score)?' · НОВЫЙ РЕКОРД!':'');
+saveState();syncToServer();
+setTimeout(()=>{if(rOver)$('game-over').style.display='block'},1200);
+updateRunnerHud();updateHUD()}
+
+function updateFx(){
+for(let i=parts.length-1;i>=0;i--){const pt=parts[i];pt.x+=(pt.vx||0);pt.y+=(pt.vy||0);pt.vy=(pt.vy||0)+(pt.grav!==undefined?pt.grav:.08);
+if(pt.smoke)pt.r=(pt.r||3)+.18;
+pt.l--;if(pt.l<=0)parts.splice(i,1)}
+if(expl)expl.t++;
+if(flashA>0)flashA*=.9;
+rings.forEach(r=>{r.r+=r.v;r.v*=.95;r.a*=.93});
+if(isRunner){
+drops.forEach(d=>{d.y+=d.sp;d.x-=d.sp*.28;
+if(d.y>groundY){if(Math.random()<.35)splashes.push({x:d.x,y:groundY-2,r:1,a:.55});
+d.y=-20-Math.random()*30;d.x=Math.random()*(W+120)}});
+splashes.forEach(s=>{s.r+=.55;s.a-=.05});
+if(splashes.length>60)splashes.splice(0,splashes.length-60);
+darkClouds.forEach(c=>{c.x-=speed*.06*c.s;if(c.x<-c.w)c.x=W+c.w});
+lightT--;
+if(lightT<=0){lightFlash=.65;lightT=380+Math.random()*700;if(sound.on)sfx('thunder')}
+if(lightFlash>0)lightFlash*=.9}}
+
+function runnerTick(){if(!isRunner||paused||rOver)return;
+const target=BASE_SPEED+(MAX_SPEED-BASE_SPEED)*(1-Math.exp(-score/9000));
+speed+=(target-speed)*.03;
+dist+=speed;tick++;
+score+=speed*.024;
+spawnGap-=speed;
+if(spawnGap<=0)spawnObs();
+moonGap--;
+if(moonGap<=0){pips.push({x:W+40,y:groundY-(55+Math.random()*55),r:13,ph:Math.random()*6.28});
+moonGap=MOON_AVG_FRAMES-120+Math.floor(Math.random()*240)}
+bear.vy+=GRAV;bear.y+=bear.vy;
+if(bear.y>=0){
+if(!bear.onG){bear.sq=1.2;
+if(jumpBuf>0){bear.y=0;bear.vy=JUMP;bear.onG=false;jumpBuf=0;
+for(let i=0;i<6;i++)parts.push({x:bear.x,y:groundY,vx:-1-Math.random(),vy:-Math.random()*2,l:16,c:'#9fb2c8'});sfx('jump')}
+else{bear.y=0;bear.vy=0;bear.onG=true}}
+else{bear.y=0;bear.vy=0}}
+if(jumpBuf>0)jumpBuf--;
+bear.sq+=(1-bear.sq)*.15;
+bear.rot=bear.onG?0:Math.max(-.3,Math.min(.45,bear.vy*.035));
+if(bear.onG&&tick%4===0)parts.push({x:bear.x-8,y:groundY,vx:-1-Math.random(),vy:-Math.random()*1.2,l:16,c:'#5a6472'});
+for(let i=obs.length-1;i>=0;i--){const o=obs[i];o.x-=speed;
+if(o.x<-60){obs.splice(i,1);continue}
+const bx=bear.x,by=bear.y+groundY-16;
+if(bx+13>o.x-o.w/2+3&&bx-13<o.x+o.w/2-3&&by>o.y-o.h-6&&bear.y+groundY-4>o.y-o.h)runnerHit(o)}
+for(let i=pips.length-1;i>=0;i--){const p=pips[i];p.x-=speed;p.ph+=.05;
+const mr=magnetRadius();
+const dx=bear.x-p.x,dy=(bear.y+groundY-18)-p.y,d2=Math.sqrt(dx*dx+dy*dy);
+if(d2<mr){p.x+=dx*.2;p.y+=dy*.2}
+if(d2<32){pips.splice(i,1);runMoons++;sfx('moon');
+parts.push({x:p.x,y:p.y,vx:0,vy:-2,l:30,txt:'+1 🌙',c:'#cfd8dc'});
+continue}
+if(p.x<-30)pips.splice(i,1)}
+if(tick%12===0)updateRunnerHud()}
+
+function updateRunnerHud(){$('rh-score').innerText='🏆 Счёт: '+Math.floor(score);
+$('rh-best').innerText='Рекорд: '+Math.floor(state.best||0);
+$('rh-moons').innerText='🌙 '+Math.floor(runMoons)+(shieldOn?' · 🛡 щит':'')}
+
+function drawRunner(){ctx.clearRect(0,0,W,H);
+const sky=ctx.createLinearGradient(0,0,0,groundY);
+sky.addColorStop(0,'#232a33');sky.addColorStop(.5,'#39434f');sky.addColorStop(1,'#4c5661');
+ctx.fillStyle=sky;ctx.fillRect(0,0,W,groundY);
+ctx.save();
+if(lightFlash>.02){ctx.fillStyle='rgba(220,235,255,'+lightFlash+')';ctx.fillRect(0,0,W,H);
+ctx.strokeStyle='rgba(240,248,255,'+(lightFlash+.25)+')';ctx.lineWidth=2.5;
+ctx.beginPath();let lx=W*(.25+Math.random()*.5),ly=0;
+ctx.moveTo(lx,ly);
+for(let i=0;i<5;i++){lx+=(Math.random()-.5)*36;ly+=H*.07;ctx.lineTo(lx,ly)}
+ctx.stroke()}
+darkClouds.forEach(c=>{
+ctx.globalAlpha=c.a;ctx.fillStyle='#2c333d';
+ctx.beginPath();ctx.ellipse(c.x,c.y,c.w,c.h,0,0,6.28);ctx.fill();
+ctx.beginPath();ctx.ellipse(c.x+c.w*.45,c.y+8,c.w*.6,c.h*.75,0,0,6.28);ctx.fill();
+ctx.beginPath();ctx.ellipse(c.x-c.w*.45,c.y+10,c.w*.55,c.h*.7,0,0,6.28);ctx.fill();
+ctx.globalAlpha=c.a*.7;ctx.fillStyle='#3a424d';
+ctx.beginPath();ctx.ellipse(c.x+8,c.y-c.h*.4,c.w*.7,c.h*.6,0,0,6.28);ctx.fill();
+ctx.globalAlpha=1});
+hills.forEach(h=>{const hx=h.x-(dist*.25)%2200;if(hx>-300&&hx<W+300){
+ctx.fillStyle='rgba(52,60,72,.75)';
+ctx.beginPath();ctx.moveTo(hx-60,groundY);
+ctx.quadraticCurveTo(hx+h.w*.5,groundY-h.h,hx+h.w+60,groundY);
+ctx.fill()}});
+ctx.fillStyle='#2a313c';ctx.fillRect(0,groundY,W,H-groundY);
+ctx.fillStyle='#343d4a';ctx.fillRect(0,groundY,W,5);
+for(let i=0;i<5;i++){const px=((i*260)-(dist*.9)%(1300)+1300)%1300-100;
+ctx.globalAlpha=.5;ctx.fillStyle='#3d4a5c';
+ctx.beginPath();ctx.ellipse(px,groundY+14,52,6,0,0,6.28);ctx.fill();
+ctx.globalAlpha=.25+.15*Math.sin(tick*.1+i);
+ctx.fillStyle='#6b7d94';
+ctx.beginPath();ctx.ellipse(px,groundY+14,40,3.5,0,0,6.28);ctx.fill();ctx.globalAlpha=1}
+ctx.fillStyle='rgba(255,255,255,.05)';
+for(let x=-(dist%40);x<W;x+=40)ctx.fillRect(x,groundY+6,20,2.5);
+ctx.restore();
+ctx.strokeStyle='rgba(170,190,215,.42)';ctx.lineWidth=1.1;
+drops.forEach(d=>{ctx.globalAlpha=.25+.3*Math.random();
+ctx.beginPath();ctx.moveTo(d.x,d.y);ctx.lineTo(d.x-d.len*.28,d.y-d.len);ctx.stroke()});
+ctx.globalAlpha=1;
+splashes.forEach(s=>{if(s.a<=0)return;ctx.globalAlpha=s.a;
+ctx.strokeStyle='#8fa6bf';ctx.lineWidth=1.2;
+ctx.beginPath();ctx.ellipse(s.x,s.y,s.r*2,s.r*.7,0,0,6.28);ctx.stroke()});
+ctx.globalAlpha=1;
+obs.forEach(o=>{
+if(o.k==='tree'){ctx.fillStyle='#4a3b2f';ctx.fillRect(o.x-5,o.y-o.h,10,o.h);
+ctx.fillStyle='#2f5d3a';ctx.beginPath();ctx.arc(o.x,o.y-o.h-10,17,0,6.28);ctx.arc(o.x-12,o.y-o.h+2,12,0,6.28);ctx.arc(o.x+12,o.y-o.h+2,12,0,6.28);ctx.fill();
+ctx.fillStyle='rgba(255,255,255,.14)';ctx.beginPath();ctx.arc(o.x-5,o.y-o.h-14,7,0,6.28);ctx.fill()}
+else if(o.k==='rock'){ctx.fillStyle='#5d6773';ctx.beginPath();ctx.moveTo(o.x-o.w/2,o.y);
+ctx.lineTo(o.x-o.w*.2,o.y-o.h);ctx.lineTo(o.x+o.w*.25,o.y-o.h*.8);ctx.lineTo(o.x+o.w/2,o.y);ctx.fill();
+ctx.fillStyle='rgba(255,255,255,.18)';ctx.beginPath();ctx.arc(o.x-4,o.y-o.h+4,4,0,6.28);ctx.fill()}
+else{ctx.fillStyle='#9aa7b4';ctx.beginPath();ctx.moveTo(o.x-o.w/2,o.y);
+ctx.lineTo(o.x,o.y-o.h);ctx.lineTo(o.x+o.w/2,o.y);ctx.fill();
+ctx.fillStyle='rgba(255,255,255,.3)';ctx.beginPath();ctx.moveTo(o.x-2,o.y);ctx.lineTo(o.x,o.y-o.h);ctx.lineTo(o.x+2,o.y);ctx.fill()}});
+pips.forEach(p=>{ctx.save();
+ctx.translate(p.x,p.y+Math.sin(p.ph)*4);
+ctx.shadowColor='#e8eefc';ctx.shadowBlur=14;
+ctx.font='26px serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ctx.fillText('🌙',0,0);
+ctx.restore()});
+if(rOver&&expl){const t=expl.t,ex=expl.x,ey=expl.y;
+const fr=Math.min(130,10+t*3.4);
+const fg=ctx.createRadialGradient(ex,ey,0,ex,ey,fr);
+const coreA=Math.max(0,.95-t*.028),midA=Math.max(0,.75-t*.024);
+fg.addColorStop(0,'rgba(255,255,225,'+coreA+')');
+fg.addColorStop(.45,'rgba(255,150,40,'+midA+')');
+fg.addColorStop(1,'rgba(255,60,20,0)');
+ctx.fillStyle=fg;ctx.beginPath();ctx.arc(ex,ey,fr,0,6.28);ctx.fill();
+rings.forEach(r=>{if(r.a<=.02)return;
+ctx.strokeStyle='rgba(255,225,160,'+r.a+')';ctx.lineWidth=3.5;
+ctx.beginPath();ctx.arc(ex,ey,r.r,0,6.28);ctx.stroke()});
+if(t<28){ctx.font='20px serif';ctx.textAlign='center';
+ctx.globalAlpha=Math.max(0,1-t/28);
+ctx.fillText('🧸',ex-(t*1.4),ey-t*1.9);
+ctx.fillText('🧸',ex+(t*1.6),ey-t*1.2)}}
+parts.forEach(pt=>{if(pt.l<=0)return;
+if(pt.txt){ctx.globalAlpha=Math.min(1,pt.l/20);ctx.fillStyle=pt.c;ctx.font='bold 13px Segoe UI';
+ctx.fillText(pt.txt,pt.x,pt.y)}
+else if(pt.smoke){ctx.globalAlpha=Math.min(.5,pt.l/90);ctx.fillStyle='#555';
+ctx.beginPath();ctx.arc(pt.x,pt.y,pt.r||3,0,6.28);ctx.fill()}
+else{ctx.globalAlpha=Math.min(1,pt.l/26);
+ctx.fillStyle=pt.c;
+if(pt.big)ctx.fillRect(pt.x-2.2,pt.y-2.2,4.4,4.4);
+else{ctx.beginPath();ctx.arc(pt.x,pt.y,2.6,0,6.28);ctx.fill()}}});
+ctx.globalAlpha=1;
+if(flashA>.02){ctx.fillStyle='rgba(255,240,210,'+flashA+')';ctx.fillRect(0,0,W,H)}
+if(!rOver){const bob=bear.onG?Math.abs(Math.sin(tick*.18))*2:0;
+const bx=bear.x,by=bear.y+groundY-18-bob;
+ctx.save();ctx.translate(bx,by);ctx.rotate(bear.rot);
+const sqx=2-bear.sq;ctx.scale(sqx,bear.sq);
+if(shieldOn){ctx.strokeStyle='rgba(154,215,255,'+(.5+.3*Math.sin(tick*.2))+')';ctx.lineWidth=3;
+ctx.beginPath();ctx.arc(0,0,26+Math.sin(tick*.2)*2,0,6.28);ctx.stroke()}
+ctx.font='36px serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ctx.fillText('🐻',0,0);ctx.restore()}
+if(Math.random()<.4){ctx.globalAlpha=.14;ctx.fillStyle='#cfe0f5';
+ctx.beginPath();ctx.arc(Math.random()*W,Math.random()*H*.7,1.6,0,6.28);ctx.fill();ctx.globalAlpha=1}
+ctx.restore()}
+
+// ===== ВВОД =====
+document.addEventListener('touchstart',e=>{if(isRunner&&!paused&&!rOver&&!(e.target&&e.target.closest('button')))runnerJump()},{passive:true});
+document.addEventListener('mousedown',()=>{if(isRunner&&!paused&&!rOver)runnerJump()});
+document.addEventListener('keydown',e=>{if((e.code==='Space'||e.code==='ArrowUp')&&isRunner&&!paused&&!rOver){runnerJump();e.preventDefault()}});
+
+// ===== ФОН МЕНЮ =====
+let mSnow=[],mT=0;
+function initMenuBg(){mSnow=[];
+for(let i=0;i<60;i++)mSnow.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2,sp:.4+Math.random()*.9,dr:(Math.random()-.5)*.4})}
+function menuTick(){mT++;
+ctx.clearRect(0,0,W,H);
+const sky=ctx.createLinearGradient(0,0,0,H);
+sky.addColorStop(0,'#0a0e1e');sky.addColorStop(.6,'#141c33');sky.addColorStop(1,'#0a0f1c');
+ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ctx.fillStyle='rgba(230,240,255,.85)';ctx.beginPath();ctx.arc(W*.78,H*.12,30,0,6.28);ctx.fill();
+ctx.fillStyle='#141c33';ctx.beginPath();ctx.arc(W*.78+11,H*.10,25,0,6.28);ctx.fill();
+for(let i=0;i<40;i++){const sx=(i*211)%W,sy=(i*127)%(H*.5);
+ctx.globalAlpha=.3+.5*Math.abs(Math.sin(mT*.03+i));
+ctx.fillStyle='#dfe9ff';ctx.fillRect(sx,sy,1.4,1.4)}
+ctx.globalAlpha=1;
+mSnow.forEach(s=>{s.y+=s.sp;s.x+=s.dr;
+if(s.y>H){s.y=-6;s.x=Math.random()*W}
+ctx.globalAlpha=.55;ctx.fillStyle='#e3f2fd';
+ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,6.28);ctx.fill()});
+ctx.globalAlpha=1;
+ctx.fillStyle='#111a2e';ctx.beginPath();ctx.moveTo(0,H*.8);
+for(let x=0;x<=W;x+=70)ctx.lineTo(x,H*.8-Math.sin(x*.008+mT*.002)*26);
+ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
+ctx.fillStyle='#16213a';ctx.fillRect(0,H-26,W,26)}
+
+// ===== ГЛАВНЫЙ ЦИКЛ =====
+let lastFrame=performance.now(),runnerAcc=0,crashAcc=0,menuAcc=0;
+const STEP=1000/60;
+function mainLoop(){
+try{
+const now=performance.now();
+let dt=now-lastFrame;lastFrame=now;
+if(dt>100)dt=100;
+if(isRunner){
+if(!paused){runnerAcc+=dt;
+while(runnerAcc>=STEP){if(!rOver)runnerTick();updateFx();runnerAcc-=STEP}}
+drawRunner()}
+else if(isCrash){crashTick();crashAcc+=dt;
+while(crashAcc>=STEP){updateCrashFx();crashAcc-=STEP}
+drawCrash()}
+else{menuAcc+=dt;
+while(menuAcc>=STEP){menuTick();menuAcc-=STEP}}
+}catch(e){console.error('loop:',e)}
+requestAnimationFrame(mainLoop)}
+
+resizeCv();initBg();initRain();initMenuBg();
+$('runner-hud').style.display='none';
+updateHUD();ensureQuestDay();
+requestAnimationFrame(mainLoop);
+if(sound.on)setMusic('menu');
+try{if(tg.initData)syncToServer()}catch(e){}
+</script>
+</body>
+</html>
