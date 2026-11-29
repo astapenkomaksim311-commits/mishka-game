@@ -121,7 +121,7 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 
 <div id="menu">
   <h1>🐻 Mishka</h1>
-  <div class="tagline">Раннер · луны · подарки · v21</div>
+  <div class="tagline">Раннер · луны · подарки · v22</div>
   <div class="rec-line" id="rec-line">🌙 Рекорд забега: 0</div>
   <button class="btn" onclick="startRunner()">🏃‍♂️ Раннер</button>
   <button class="btn btn-green" onclick="openCrash()">🚀 Краш</button>
@@ -393,7 +393,6 @@ const ab=$('admin-btn');if(ab)ab.style.display=isAdmin()?'block':'none'}
 async function apiPost(ep,body){try{const r=await fetch(API+ep,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return await r.json()}catch(e){return null}}
 async function apiGet(ep){try{const r=await fetch(API+ep);return await r.json()}catch(e){return null}}
 
-// Во время краша баланс меняет ТОЛЬКО сервер — локальный не отправляем.
 async function syncToServer(){try{if(!tg.initData)return;
 if(isCrash)return;
 const res=await fetch(API+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,wallet:state.wallet,stars:state.stars,best:state.best,gifts:state.inv.map(x=>x.g),skins:['bear'],currentSkin:'bear',requests:state.pendingMine||[]})});const d=await res.json();
@@ -403,7 +402,6 @@ d.grant.forEach(g=>{if(g.type==='coins'){state.wallet+=g.n;got.push('+'+g.n+' �
 else if(g.type==='stars'){state.stars+=g.n;got.push('+'+g.n+' ⭐')}})
 if(got.length){toast(got.join(' · '));sfx('cash')}}
 state.pendingMine=[];syncDirty=false;saveState()}}catch(e){}}
-// пульс изменений + тихий пульс онлайна каждые 25 с (сидишь в игре — ты онлайн)
 setInterval(()=>{if(syncDirty)syncToServer()},15000);
 setInterval(()=>{if(!isCrash)syncToServer()},25000);
 
@@ -587,30 +585,33 @@ const txt='Заходи в Мишку 🐻 — собираем луны и ло
 try{tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(txt))}
 catch(e){toast('Ссылка: '+link)}}
 // =========================================================
-// КРАШ v21.2 — сервер решает всё, клиент только показывает.
-// bet: таймер ВЕДЁТСЯ ТОЛЬКО СЕРВЕРОМ (crS.left).
-// fly: икс растёт по СЕРВЕРНОМУ темпу (rate). Взрыв строго по
-// времени сервера, все иксы летят по одной формуле — без замедлений.
-// Взрыв — один на раунд (память crBoomedIdx): перезаход в краш
-// НЕ переигрывает взрыв прошлой игры. После взрыва — мгновенный
-// запрос нового раунда: окно ставок открывается сразу.
+// КРАШ v22 — расписание раундов с сервера.
+// Сервер отдаёт ближайшие 8 раундов (idx, start, fly, mult).
+// Клиент считает фазы и тайминги САМ по серверному времени:
+// даже сверхкороткий полёт x1.01 (0.2 с) виден всегда, окно
+// ставок после взрыва открывается мгновенно, никаких «двойных
+// 10 секунд» — и это не зависит от того, играешь ты или смотришь.
+// Взрыв — один на раунд (crBoomedIdx), перезаход не переигрывает.
 // =========================================================
 const ccv=$('cr-canvas'),cctx=ccv.getContext('2d');
 let cW=340,cH=300;
-const CR_GROWTH=0.06;      // запасной темп, пока сервер не прислал свой
+const BET_MS=10000;
 const BET_MIN=10,BET_MAX=5000;
-let isCrash=false,crS=null;
-let crPhase='bet',crIdx=-1,crMult=1,crRate=CR_GROWTH;
+let isCrash=false;
+let crSched=null,crSrvNow=0,crLocNow=0,crSyncLocal=0,crPollBusy=false;
+let crPhase='bet',crFlyT=0,crMult=1;
 let crBet=0,crPlaced=false,crCashed=false,crFrozen=0;
 let crAutoOn=true,crAutoX=1.5,crBetAuto=null,crAutoPending=false;
+let crSeenIdx=-1,crBoomedIdx=-1,crSawFly=false;
 let crStars=[],crShake=0,crFlash=0;
 let crShards=[],crTrail=[],crSparks=[],crSmoke=[],crFloat=null;
-let crSyncLocal=0,crPollBusy=false,crSawFly=false,crFirstPoll=true;
-let crBoomAnim=0,crBoomT=0,crBoomX=0,crBoomedIdx=-1;
+let crBoomAnim=0,crBoomT=0,crBoomX=0;
 let crBoomPX=0,crBoomPY=0;
 let crIgnite=0,crLastSec=-1;
 let crRows=[],crLastFeedT=0;
 let crRocketX=0,crRocketY=0;
+
+function serverMs(){return crSrvNow+(Date.now()-crLocNow)}
 
 function resizeCrash(){cW=ccv.clientWidth||340;cH=ccv.clientHeight||300;
 ccv.width=cW*DPR;ccv.height=cH*DPR;cctx.setTransform(DPR,0,0,DPR,0,0);
@@ -618,8 +619,8 @@ crStars=[];for(let i=0;i<70;i++)crStars.push({x:Math.random()*cW,y:Math.random()
 
 function openCrash(){sfx('click');
 $('menu').style.display='none';$('crash-screen').style.display='flex';
-isCrash=true;crS=null;crIdx=-1;crPhase='bet';crMult=1;crRate=CR_GROWTH;crPlaced=false;crCashed=false;crFrozen=0;
-crBetAuto=null;crAutoPending=false;crSawFly=false;crFirstPoll=true;
+isCrash=true;crSched=null;crSeenIdx=-1;crPhase='bet';crMult=1;crPlaced=false;crCashed=false;crFrozen=0;
+crBetAuto=null;crAutoPending=false;crSawFly=false;crBoomedIdx=-1;
 crStars=[];crShards=[];crTrail=[];crSparks=[];crSmoke=[];crShake=0;crFlash=0;
 crBoomAnim=0;crBoomT=0;crIgnite=0;crFloat=null;crRows=[];
 resizeCrash();
@@ -631,53 +632,32 @@ function exitCrash(){isCrash=false;engineStop();
 $('crash-screen').style.display='none';$('menu').style.display='flex';
 setMusic('menu');updateHUD();syncToServer()}
 
-function triggerBoom(x,roundIdx,silent){if(crBoomAnim)return;
+function triggerBoom(x,roundIdx){if(crBoomAnim)return;
 if(roundIdx!=null&&roundIdx===crBoomedIdx)return;
 crBoomAnim=1;crBoomT=0;crBoomX=Number(x||0);
-crBoomedIdx=(roundIdx!=null)?roundIdx:crIdx;
+if(roundIdx!=null)crBoomedIdx=roundIdx;
 crBoomPX=crRocketX;crBoomPY=crRocketY;
 crShake=16;crFlash=.75;engineStop();
-if(!silent){sfx('boom');haptic('heavy')}
+sfx('boom');haptic('heavy');
 crShards=[];for(let i=0;i<34;i++){const a=Math.random()*6.28,sp=2+Math.random()*6.5;
 crShards.push({x:crBoomPX,y:crBoomPY,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-2.5,l:44+Math.random()*36,c:i%3===0?'#fff6cf':(i%3===1?'#ffd54a':'#ff8a3c')})}
 crSmoke=[];for(let i=0;i<10;i++){crSmoke.push({x:crBoomPX+(Math.random()-.5)*20,y:crBoomPY+(Math.random()-.5)*20,r:8+Math.random()*10,l:50+Math.random()*40})}
 crTrail=[];
-if(!silent&&crPlaced&&!crCashed){toast('💥 Ракета взорвалась на x'+crBoomX.toFixed(2)+' — ставка сгорела',true)}}
+if(crPlaced&&!crCashed){toast('💥 Ракета взорвалась на x'+crBoomX.toFixed(2)+' — ставка сгорела',true)}}
 
 async function crashPoll(){if(crPollBusy||!isCrash)return;crPollBusy=true;
 try{const r=await apiPost('/api/crash/state',{initData:tg.initData||''});
-if(r&&r.ok){
-if(r.idx!==crIdx){crIdx=r.idx;crTrail=[];crIgnite=0;crFloat=null;crLastSec=-1;crSawFly=false}
-const prev=crPhase;
-crPhase=r.phase==='fly'?'fly':'bet';
-if(r.rate!=null)crRate=Number(r.rate)||CR_GROWTH;
-if(crPhase==='fly'&&prev!=='fly')crSawFly=true;
-// Первый опрос после входа: прошлый раунд помечаем как
-// «взрыв уже сыгран» — перезаход НЕ переигрывает старый взрыв.
-if(crFirstPoll){crFirstPoll=false;
-if(crPhase==='bet'&&crBoomedIdx!==r.idx-1)crBoomedIdx=r.idx-1}
-// взрыв прошлого раунда НЕ переигрывается: взрыв видит только
-// тот, кто сидел в краше во время полёта — ровно один раз
-if(prev==='fly'&&crPhase==='bet'&&!crBoomAnim&&crBoomedIdx!==r.idx-1){
-const bx=(r.hist&&r.hist[0]!=null)?r.hist[0]:crMult;
-triggerBoom(bx,r.idx-1)}
-crMult=r.mult;
+if(r&&r.ok&&r.schedule&&r.schedule.length){
+crSched=r.schedule;
+crSrvNow=r.now;crLocNow=Date.now();crSyncLocal=crLocNow;
 crPlaced=!!r.me;
 if(r.me&&r.me.cash){crCashed=true;crFrozen=r.me.mult}
 else if(!r.me){crCashed=false;crFrozen=0}
 if(r.me&&r.me.auto!=null)crBetAuto=r.me.auto;
-crS=r;crSyncLocal=Date.now();
 if(r.wallet!=null){state.wallet=r.wallet;saveState()}
 const oc=$('cr-online');if(oc)oc.innerText='🟢 Онлайн: '+(r.online||0)+' 👥';
 renderChips(r.hist||[]);
 crRows=(r.bets||[]).map(b=>({name:b.name,uid:b.uid,amt:b.amt,cash:b.cash,mlt:b.mult,mine:b.uid===myUid()}));
-if(crPhase==='fly'&&prev!=='fly'){
-// звук «полёт» только на НОВОМ старте (не при входе посреди раунда)
-if(r.t<400){sfx('launch');haptic('light');crIgnite=1}
-engineStart();crLastSec=-1;
-if($('bet-modal').style.display==='flex')closeBetModal()}
-if(crPhase==='bet'&&prev==='fly')engineStop();
-if(crPhase==='bet'&&prev!=='bet'&&!crBoomAnim)sfx('go');
 }}catch(e){}
 crPollBusy=false}
 
@@ -688,7 +668,6 @@ return`<span class="cr-chip ${cls}${i===0?' hot':''}">x${Number(m).toFixed(2)}</
 function renderFeedLive(){
 if(Date.now()-crLastFeedT<120)return;crLastFeedT=Date.now();
 const l=$('cb-list');if(!l)return;
-const my=myUid();
 const mNow=crPhase==='fly'?crMult:1;
 let html='';
 (crRows||[]).forEach(x=>{
@@ -744,7 +723,7 @@ if(crPhase==='bet')openBetModal();
 else if(crPhase==='fly'&&crPlaced&&!crCashed)doCashout(false)}
 async function doCashout(isAuto){if(!crPlaced||crCashed||crPhase!=='fly'||crAutoPending)return;
 crAutoPending=true;
-const payload={initData:tg.initData||'',idx:crIdx};
+const payload={initData:tg.initData||'',idx:crSeenIdx};
 if(isAuto&&crBetAuto!=null)payload.auto=crBetAuto;
 const r=await apiPost('/api/crash/cashout',payload);
 crAutoPending=false;
@@ -755,55 +734,74 @@ crSparks.push({x:crRocketX,y:crRocketY,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-1.5,l
 crFloat={txt:'+'+r.win+' 🌙',x:crRocketX,y:crRocketY-46,l:60};
 toast(`✅ Забрал x${r.mult.toFixed(2)} → +${r.win} 🌙`);sfx('cash');haptic('success');updateHUD()}
 else{const er=r&&r.error;
-// «nobet»/«closed» при живом полёте = сервер уже засчитал авто —
-// показываем «Забрано» молча, без ложного «Не успел»
 if(er==='nobet'||er==='closed'){
 crCashed=true;crFrozen=Math.round(crMult*100)/100;
 const cw=$('cb-wallet');if(cw)cw.innerText=state.wallet}
 else toast('Не успел — раунд закончился',true)}}
 
+// ---------- ГЛАВНАЯ ЛОГИКА: фазы по расписанию ----------
 function crashTick(){if(!isCrash)return;
 const now=Date.now();
 if(!crPollBusy&&now-crSyncLocal>500)crashPoll();
-if(!crS){$('cr-timer').innerText='Подключаюсь…';return}
-const el=now-crSyncLocal;
+if(!crSched){$('cr-timer').innerText='Подключаюсь…';renderFeedLive();return}
+const ms=serverMs();
+// найти текущий раунд по расписанию
+let cur=null,ci=-1;
+for(let i=0;i<crSched.length;i++){const s=crSched[i];
+if(ms>=s.start&&ms<s.start+BET_MS+s.fly){cur=s;ci=i;break}}
+if(!cur){
+// расписание кончилось — тянем новое
+if(!crPollBusy)crashPoll();
+$('cr-timer').innerText='Подключаюсь…';renderFeedLive();return}
 const btn=$('cr-action'),tf=$('cr-timerfill'),mEl=$('cr-mult'),wEl=$('cr-win');
-if(crPhase==='bet'){
-crMult=1;
-// таймер ВЕДЁТСЯ ТОЛЬКО СЕРВЕРОМ: остаток = left минус локальная дельта.
-const left=Math.max(0,crS.left-el);
-if(left<=0&&!crPollBusy)crashPoll();
+// новый раунд — сброс личного состояния ставки
+if(crSeenIdx!==cur.idx){crSeenIdx=cur.idx;
+crPlaced=false;crCashed=false;crFrozen=0;crBetAuto=null;crAutoPending=false;
+crTrail=[];crIgnite=0;crFloat=null;crLastSec=-1;crSawFly=false}
+const off=ms-cur.start;
+let showingNext=false,disp=cur;
+if(off>=BET_MS){
+const t=off-BET_MS;
+if(t>=cur.fly){
+// полёт раунда cur закончился: взрыв (один раз) и сразу
+// показываем СЛЕДУЮЩЕЕ окно ставок — без ожидания опроса
+if(crBoomedIdx!==cur.idx)triggerBoom(cur.mult,cur.idx);
+if(ci+1<crSched.length){disp=crSched[ci+1];showingNext=true}
+}}
+if(showingNext&&ms<disp.start){
+// микропауза между раундами — игнорируем, показываем bet disp
+crPhase='bet';crMult=1;
+const left=Math.max(0,BET_MS-(ms-disp.start));
 $('cr-timer').innerText='⏱ До взлёта осталось '+Math.ceil(left/1000)+' с';
-if(tf)tf.style.width=(left/10000*100)+'%';
+if(tf)tf.style.width=(left/BET_MS*100)+'%';
 if(crPlaced){btn.className='cool';btn.innerText='🌙 Ставка '+crBet+' принята'}
 else{btn.className='';btn.innerText='Сделать ставку 🌙'}
 const sec=Math.ceil(left/1000);
 if(sec!==crLastSec&&sec<=5&&sec>0){crLastSec=sec;sfx('tick')}
-if(crBoomAnim>0){
-mEl.className='boom';
-mEl.textContent='💥 x'+crBoomX.toFixed(2);
-wEl.textContent=''}
-else{
-mEl.className=sec<=3?'pulse':'';
-mEl.textContent='x1.00';mEl.style.color='#9fd9a0';
-wEl.textContent=''}}
-else if(crPhase==='fly'){
-const cap=(crS.crashAt!=null)?Number(crS.crashAt):999;
-// полная длительность полёта раунда по серверному темпу —
-// взрыв строго в момент, который знает сервер.
-// Все иксы летят по одной формуле: чем выше икс, тем дольше полёт.
-const flyMs=Math.log(Math.max(1.0001,cap))/crRate*1000;
-crMult=Math.min(cap,Math.max(1.01,crS.mult*Math.exp(crRate*el/1000)));
-// взрыв ТОЛЬКО по времени сервера: полёт отыгрывается целиком.
-// Сразу после взрыва запрашиваем новый раунд — окно ставок
-// открывается мгновенно, без «второго круга» 10 секунд.
-if((crS.t+el)>=flyMs&&crBoomedIdx!==crIdx){
-crMult=cap;
-crPhase='bet';
-crLastSec=-1;
-triggerBoom(cap,crIdx);
-if(!crPollBusy)crashPoll();
+if(crBoomAnim>0){mEl.className='boom';mEl.textContent='💥 x'+crBoomX.toFixed(2);wEl.textContent=''}
+else{mEl.className=sec<=3?'pulse':'';mEl.textContent='x1.00';mEl.style.color='#9fd9a0';wEl.textContent=''}
+}else if(off<BET_MS&&!showingNext){
+// обычное окно ставок текущего раунда
+crPhase='bet';crMult=1;
+const left=BET_MS-off;
+$('cr-timer').innerText='⏱ До взлёта осталось '+Math.ceil(left/1000)+' с';
+if(tf)tf.style.width=(left/BET_MS*100)+'%';
+if(crPlaced){btn.className='cool';btn.innerText='🌙 Ставка '+crBet+' принята'}
+else{btn.className='';btn.innerText='Сделать ставку 🌙'}
+const sec=Math.ceil(left/1000);
+if(sec!==crLastSec&&sec<=5&&sec>0){crLastSec=sec;sfx('tick')}
+if(crBoomAnim>0){mEl.className='boom';mEl.textContent='💥 x'+crBoomX.toFixed(2);wEl.textContent=''}
+else{mEl.className=sec<=3?'pulse':'';mEl.textContent='x1.00';mEl.style.color='#9fd9a0';wEl.textContent=''}
 }else{
+// ПОЛЁТ: икс по времени от расписания — точный и одинаковый у всех
+const t=off-BET_MS;
+crPhase='fly';crFlyT=t/1000;
+const cap=disp.mult;
+const rate=Math.log(Math.max(1.0001,cap))/(Math.max(1,disp.fly)/1000);
+crMult=Math.min(cap,Math.max(1.01,Math.exp(rate*Math.min(t,disp.fly)/1000)));
+if(!crSawFly){crSawFly=true;
+if(t<400){sfx('launch');haptic('light');crIgnite=1}
+engineStart()}
 if(crPlaced&&!crCashed&&crBetAuto!=null&&crMult>=crBetAuto)doCashout(true);
 if(tf)tf.style.width='0%';
 $('cr-timer').innerText='🚀 Полёт · забирай до взрыва!';
@@ -813,7 +811,7 @@ else{btn.className='cool';btn.innerText='Ракета летит…'}
 mEl.className='';mEl.textContent='x'+crMult.toFixed(2);mEl.style.color='#eafaea';
 wEl.textContent=crPlaced?(crCashed?('Забрано: x'+crFrozen.toFixed(2)+' → +'+Math.floor(crBet*crFrozen)+' 🌙'):('Можно забрать: '+Math.floor(crBet*crMult)+' 🌙')):'';
 if(crTrail.length>36)crTrail.shift();
-crTrail.push({x:crRocketX-30,y:crRocketY+16,l:36})}}
+crTrail.push({x:crRocketX-30,y:crRocketY+16,l:36})}
 crShake*=.9;crFlash=Math.max(0,crFlash-.022);crIgnite=Math.max(0,crIgnite-.03);
 crShards.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.vy+=.15;s.l--});
 crShards=crShards.filter(s=>s.l>0);
@@ -878,9 +876,8 @@ c.globalAlpha=.25+.55*Math.abs(Math.sin(s.p));
 c.fillStyle='#dfffe0';c.beginPath();c.arc(s.x,s.y,s.r,0,6.28);c.fill()});
 c.globalAlpha=1;
 let rx=cW*.3,ry=cH*.72,tilt=-.18;
-if(crPhase==='fly'&&crS&&!crBoomAnim){
-const flyT=(crS.t+(Date.now()-crSyncLocal))/1000;
-const p=Math.min(1,flyT/22);
+if(crPhase==='fly'&&!crBoomAnim){
+const p=Math.min(1,crFlyT/22);
 rx=cW*.3+(cW*.62)*(1-Math.pow(1-p,1.8));
 ry=cH*.72-Math.min(cH*.45,(crMult-1)*cH*.09)+Math.sin(Date.now()*.005)*4;
 ry=Math.max(cH*.14,ry);
