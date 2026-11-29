@@ -111,12 +111,11 @@ def save_all():
     save_json(CLANS_FILE, CLANS)
     save_json(MARKET_FILE, MARKET)
     save_json(SEASON_FILE, SEASON)
-        save_promo()
+    save_promo()
 
 
 def week_num():
     return time.strftime("%G-%V")
-
 
 
 def crash_round(now=None):
@@ -299,6 +298,8 @@ def cr_state_response(user, ms):
 
 def player_level(p):
     return min(50, 1 + int(p.get("best", 0) or 0) // 300)
+
+
 def ensure_season():
     """Смена недели: выплата призов сезона и война кланов, сброс очков у ВСЕХ."""
     global SEASON
@@ -556,6 +557,8 @@ def cmd_promostatus(message):
            f"Активаций: <b>{len(used)} / {PROMO_MAX}</b>\n\n"
            "Активировали:\n" + ("\n".join(lines[:20]) if lines else "— пока никто"))
     bot.send_message(message.chat.id, txt, parse_mode="HTML")
+
+
 @bot.message_handler(content_types=['successful_payment'])
 def got_payment(message):
     payload = message.successful_payment.invoice_payload
@@ -1234,6 +1237,8 @@ class ApiHandler(BaseHTTPRequestHandler):
 
     def log_message(self, *args):
         pass
+
+
 def run_api():
     ports = []
     try:
