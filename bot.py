@@ -52,8 +52,7 @@ ONLINE_SEC = 180
 # Раунды идут строго друг за другом. Сервер отдаёт РАСПИСАНИЕ
 # ближайших раундов — клиент считает фазы сам по серверному
 # времени. Авто-вывод считается по ТОЧНОМУ времени пересечения
-# икса (математически), выплата РОВНО на заданном иксе —
-# никакой зависимости от нагрузки и частоты опросов.
+# икса (математически), выплата РОВНО на заданном иксе.
 # ============================================================
 CRASH_EPOCH = 1767225600000
 CRASH_BET_MS = 10000      # окно ставок: ровно 10 секунд
@@ -63,7 +62,7 @@ CRASH_MIN_AMT = 10
 CRASH_MAX_AMT = 5000
 CRASH_BETS = {}
 
-# Каталог подарков на сервере (цены в лунах) — для покупок через /api/buygift
+# Каталог подарков на сервере (цены в лунах)
 GIFT_CATALOG = {
     "tg15": {"name": "Мишка", "coins": 3000},
     "tg25": {"name": "Подарочек", "coins": 5000},
@@ -95,9 +94,20 @@ def load_all():
     MARKET = load_json(MARKET_FILE, [])
     SEASON = load_json(SEASON_FILE, {"num": "", "paid": False})
     PROMOS = load_json(PROMOS_FILE, {})
-    # Промокод по умолчанию: 10 активаций, по 500 лун
-    if "MISHKA10" not in PROMOS:
-        PROMOS["MISHKA10"] = {"uses": 10, "used": [], "reward": 500}
+    # v23.1: дефолтные промокоды создаются ТОЛЬКО если их ещё нет.
+    # Коды, созданные командой /promocode, переживают перезапуск.
+    # Старые коды (MISHKA10) удаляются, если ещё остались.
+    _promo_changed = False
+    for legacy in ("MISHKA10",):
+        if legacy in PROMOS:
+            PROMOS.pop(legacy, None)
+            _promo_changed = True
+    if "MISHKAMAX" not in PROMOS:
+        PROMOS["MISHKAMAX"] = {"uses": 1, "used": [], "reward": 1000}
+        PROMOS["MOONBOOST26"] = {"uses": 1, "used": [], "reward": 1000}
+        PROMOS["BEARPOWER"] = {"uses": 1, "used": [], "reward": 1000}
+        _promo_changed = True
+    if _promo_changed:
         save_json(PROMOS_FILE, PROMOS)
 
 
@@ -165,14 +175,11 @@ def cr_anchor(ms):
         idx = CRASH_ANCHOR["idx"]
         start = CRASH_ANCHOR["start"]
     else:
-        # грубая оценка по средней длительности, потом уточнение шагами
         idx = int((ms - CRASH_EPOCH) // (CRASH_BET_MS + 20000))
         start = CRASH_EPOCH + idx * (CRASH_BET_MS + 20000)
-    # если ушли вперёд реального времени — откатываемся назад
     while start > ms:
         idx -= 1
         start -= cr_round_dur(idx)
-    # пока текущий раунд закончился — переходим к следующему
     while ms >= start + cr_round_dur(idx):
         start += cr_round_dur(idx)
         idx += 1
@@ -200,9 +207,8 @@ def cr_mult_at(ms):
 
 def cr_auto_cross_ms(idx, auto):
     """Точный момент пересечения авто-икса (мс от начала полёта).
-    Считается математически по формуле полёта: exp(rate*t) == auto.
-    Благодаря этому выплата засчитывается РОВНО на заданном иксе,
-    независимо от нагрузки сервера и частоты проверок."""
+    Считается математически: exp(rate*t) == auto. Выплата засчитывается
+    РОВНО на заданном иксе — независимо от нагрузки сервера."""
     cap = cr_mult_of(idx)
     if auto is None or auto <= 1.0 or auto >= cap:
         return None  # авто выше точки взрыва — не сработает никогда
@@ -213,9 +219,7 @@ def cr_auto_cross_ms(idx, auto):
 
 def cr_settle_auto(idx, ms):
     """Авто-вывод по ТОЧНОМУ времени пересечения. Начисляется ровно
-    тот икс, который задал игрок (например x1.50 — значит x1.50),
-    а не икс 'на момент проверки'. Проверка срабатывает при первом
-    же тике ПОСЛЕ пересечения — сам икс выплаты от этого не меняется."""
+    тот икс, который задал игрок, а не икс 'на момент проверки'."""
     with LOCK:
         rd = CRASH_BETS.get(idx)
         if not rd:
@@ -249,8 +253,8 @@ def cr_settle_auto(idx, ms):
 
 def crash_auto_loop():
     """Фоновый цикл: каждые ~100 мс проверяет пересечения авто-иксов.
-    Сам икс выплаты вычисляется математически — погрешность только
-    в моменте зачисления (до 100 мс), но не в его размере."""
+    Сам икс выплаты математический — погрешность только в моменте
+    зачисления (до 100 мс), но не в его размере."""
     while True:
         try:
             ms = int(time.time() * 1000)
@@ -273,9 +277,8 @@ def cr_state_response(user, ms):
         phase = "bet"
         m = 1.0
         rate = cr_rate_of(idx)
-    # Расписание ближайших раундов: клиент считает фазы и тайминги
-    # локально по серверному времени — ни один полёт не пропускается,
-    # даже сверхкороткий (x1.01 ≈ 0.2 с). Окно после взрыва — сразу.
+    # Расписание ближайших раундов: клиент считает фазы локально
+    # — ни один полёт не пропускается, даже x1.01 (0.2 с).
     _, start = cr_anchor(ms)
     sched = []
     s_idx, s_start = idx, start
@@ -285,8 +288,6 @@ def cr_state_response(user, ms):
         sched.append({"idx": s_idx, "start": s_start, "fly": fly2, "mult": m2})
         s_start += CRASH_BET_MS + fly2
         s_idx += 1
-    # Взрыв прошлого раунда НЕ рассылается: клиент видит взрыв
-    # только живьём, во время полёта — ровно один раз.
     boom_happened = False
     boom_x = None
     with LOCK:
@@ -573,6 +574,17 @@ def cmd_promocode(message):
     if message.from_user.id != ADMIN_ID:
         return
     parts = message.text.split()
+    # /promocode del КОД — удалить код навсегда (больше не работает)
+    if len(parts) >= 3 and parts[1].lower() == "del":
+        code = parts[2].upper()
+        with LOCK:
+            if code in PROMOS:
+                PROMOS.pop(code, None)
+                save_json(PROMOS_FILE, PROMOS)
+                bot.send_message(message.chat.id, f"🗑 Промокод «{code}» удалён — больше не работает")
+            else:
+                bot.send_message(message.chat.id, f"Промокода «{code}» нет")
+        return
     if len(parts) < 2:
         lines = []
         for c, p in PROMOS.items():
@@ -959,11 +971,11 @@ class ApiHandler(BaseHTTPRequestHandler):
                             else:
                                 used.append(uid)
                                 save_json(PROMOS_FILE, PROMOS)
+                                # v23.1: сервер НЕ начисляет луны — их начисляет
+                                # приложение и присылает при следующей синхронизации.
+                                # Раньше было двойное начисление (сервер + приложение),
+                                # из-за чего игроки получали вдвое больше.
                                 reward = int(pr.get("reward", 0))
-                                me = PLAYERS.get(uid)
-                                if me:
-                                    me["delta"] = int(me.get("delta", 0) or 0) + reward
-                                    save_players()
                 if err:
                     self._reply(200, json.dumps({"ok": False, "error": err}).encode("utf-8"))
                     return
@@ -1216,7 +1228,6 @@ class ApiHandler(BaseHTTPRequestHandler):
             # ============================================================
             elif self.path.startswith("/api/crash/state"):
                 user = validate_init_data(data.get("initData", ""))
-                # любой, кто смотрит краш — считается онлайн
                 if user:
                     _uid = str(user.get("id", ""))
                     with LOCK:
@@ -1241,8 +1252,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if ph != "bet":
                     self._reply(200, b'{"ok": false, "error": "closed"}')
                     return
-                # защита: ставки принимаются только пока окно открыто
-                # минимум 300 мс — ставка «на грани» не уйдёт в мёртвый раунд
+                # ставка принимается только пока окно открыто минимум 300 мс
                 if left < 300:
                     self._reply(200, b'{"ok": false, "error": "closed"}')
                     return
@@ -1294,8 +1304,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     return
                 m = cr_mult_at(ms)
                 # авто-забор: засчитываем РОВНО заданный икс (auto),
-                # а не икс на момент получения запроса — даже если запрос
-                # пришёл с опозданием на 100–200 мс из-за сети
+                # а не икс на момент получения запроса
                 auto = data.get("auto")
                 if auto is not None:
                     try:
