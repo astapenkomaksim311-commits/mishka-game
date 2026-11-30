@@ -112,6 +112,69 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 /* Промокод */
 #promo-input{width:200px;background:#1a1a20;border:2px solid #3a3a3e;border-radius:12px;color:#fff;font-size:18px;font-weight:900;text-align:center;outline:none;padding:10px;text-transform:uppercase;pointer-events:auto}
 #promo-input:focus{border-color:#ff7ad9}
+/* ============ v24: МИНЫ + АВАТАРКИ + НОВЫЕ КНОПКИ ============ */
+.btn-runner{background:linear-gradient(135deg,#4db2ff,#1f5fd0)}
+.btn-crash{background:linear-gradient(135deg,#3ddc84,#128a52)}
+.btn-mines{background:linear-gradient(135deg,#ffb340,#e8720c)}
+.btn-ny{background:linear-gradient(135deg,#e6483e,#0f9d58)}
+.btn-dark2{background:linear-gradient(135deg,#3a4468,#232b45)}
+.btn-purple2{background:linear-gradient(135deg,#b06bff,#7030d8)}
+.btn-star2{background:linear-gradient(135deg,#ffd76a,#e8a020);color:#111}
+.btn{position:relative}
+.btn::after{content:'';position:absolute;top:2px;left:3px;right:3px;height:38%;border-radius:12px 12px 40% 40%;background:rgba(255,255,255,.16);pointer-events:none}
+/* Аватарки с анимацией */
+.ava{width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:20px;position:relative;flex-shrink:0;background:#16161d;vertical-align:middle}
+.ava::before{content:'';position:absolute;inset:-4px;border-radius:50%;background:var(--grad);filter:blur(5px);opacity:.8;z-index:-1;animation:avaGlow 2.2s ease-in-out infinite alternate}
+.ava::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:2px solid transparent;border-top-color:rgba(255,255,255,.9);animation:avaSpin 3.2s linear infinite;pointer-events:none}
+@keyframes avaSpin{to{transform:rotate(360deg)}}
+@keyframes avaGlow{from{opacity:.4;transform:scale(.92)}to{opacity:.95;transform:scale(1.08)}}
+.av-snow{--grad:conic-gradient(#4db2ff,#9fd4ff,#4db2ff)}
+.av-star{--grad:conic-gradient(#f1c40f,#fff2b0,#f1c40f)}
+.av-bear{--grad:conic-gradient(#c98a4b,#f3c98a,#c98a4b)}
+.av-gift{--grad:conic-gradient(#ff5b7f,#a82f2f,#ff5b7f)}
+.av-rocket{--grad:conic-gradient(#7fd4ff,#2f6fc0,#7fd4ff)}
+.av-crown{--grad:conic-gradient(#ffe28a,#e8a020,#ffe28a)}
+.av-fire{--grad:conic-gradient(#ff8a3c,#e74c3c,#ff8a3c)}
+.av-gem{--grad:conic-gradient(#2ecc71,#1e8449,#2ecc71)}
+.av-santa{--grad:conic-gradient(#ff5b5b,#ffffff,#ff5b5b)}
+.av-tree{--grad:conic-gradient(#27ae60,#1e8449,#27ae60)}
+#hud-ava{display:inline-flex}
+/* Экран МИНЫ */
+#mines-screen{background:radial-gradient(ellipse at 50% 20%,#141c33 0%,#0a0a0f 60%,#070a10 100%);align-items:stretch;z-index:26}
+#mn-top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+#mn-fair{background:#1a2a4d;border:1px solid #2f4a86;color:#9fd4ff;border-radius:12px;padding:8px 10px;font-weight:bold;font-size:11px;pointer-events:auto;transition:transform .1s}
+#mn-fair:active{transform:scale(.93)}
+#mn-bal{margin-left:auto;background:#242418;border:1px solid #4a4a2a;color:#f1c40f;border-radius:14px;padding:8px 12px;font-weight:bold;font-size:14px}
+#mn-setup{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:8px}
+.mn-mchip{background:#1a2a4d;border:1px solid #2f4a86;color:#9fd4ff;font-weight:bold;font-size:13px;padding:8px 12px;border-radius:12px;pointer-events:auto;transition:transform .1s,background .15s}
+.mn-mchip:active{transform:scale(.9)}
+.mn-mchip.on{background:#2f7fd4;color:#fff;border-color:#2f7fd4}
+#mn-betline{display:flex;gap:6px;justify-content:center;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+#mn-bet{background:#1a1a20;border:2px solid #3a3a3e;border-radius:12px;color:#fff;font-size:18px;font-weight:900;text-align:center;outline:none;width:110px;padding:8px;pointer-events:auto}
+#mn-bet:focus{border-color:#f1c40f}
+#mn-bet:disabled{opacity:.5}
+#mn-start{background:linear-gradient(135deg,#27ae60,#1e8449);color:#fff;border:none;padding:13px 22px;border-radius:14px;font-size:15px;font-weight:900;box-shadow:0 5px 0 #0b4d28;pointer-events:auto;transition:transform .1s}
+#mn-start:active{transform:translateY(3px) scale(.97)}
+#mn-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;max-width:400px;width:100%;margin:0 auto}
+.mn-cell{aspect-ratio:1;border-radius:12px;background:linear-gradient(145deg,#232c52,#171e3c);border:1px solid #35406e;display:flex;align-items:center;justify-content:center;font-size:20px;pointer-events:auto;transition:transform .12s,background .2s;box-shadow:0 3px 0 #10152e}
+.mn-cell:active{transform:scale(.9)}
+.mn-cell.safe{background:linear-gradient(145deg,#1e5c38,#0f3a22);border-color:#27ae60;animation:cellPop .3s ease}
+.mn-cell.bomb{background:linear-gradient(145deg,#7a2030,#3d0f18);border-color:#e74c3c;animation:cellShake .4s ease}
+.mn-cell.reveal-mine{background:#3d0f18;border-color:#7a2030}
+.mn-cell.dim{opacity:.45;pointer-events:none}
+@keyframes cellPop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes cellShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+#mn-status{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px}
+#mn-info{color:#9fd4ff;font-weight:bold;font-size:13px;flex:1;text-align:center}
+#mn-cash{background:linear-gradient(135deg,#f1c40f,#e8a020);color:#111;border:none;padding:13px 20px;border-radius:14px;font-size:15px;font-weight:900;box-shadow:0 5px 0 #9c6a06;pointer-events:auto;transition:transform .1s}
+#mn-cash:active{transform:translateY(3px) scale(.97)}
+#mn-cash:disabled{opacity:.4;box-shadow:none}
+#mn-hist{display:flex;gap:6px;overflow-x:auto;padding:6px 2px;scrollbar-width:none}
+#mn-hist::-webkit-scrollbar{display:none}
+.mn-hchip{background:#1a2a4d;border:1px solid #2f4a86;color:#2ecc71;font-weight:bold;font-size:12px;padding:5px 10px;border-radius:10px;flex-shrink:0}
+.mn-hchip.lost{color:#ff8a8a}
+#fair-box{background:#16161d;border:1px solid #2c3760;border-radius:14px;padding:12px;width:100%;max-width:360px;font-size:12px;color:#b8c8ee;word-break:break-all;margin-bottom:8px}
+#fair-box b{color:#f1c40f}
 </style>
 </head>
 <body>
@@ -123,8 +186,10 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
   <h1>🐻 Mishka</h1>
   <div class="tagline">Раннер · луны · подарки · v22.3</div>
   <div class="rec-line" id="rec-line">🌙 Рекорд забега: 0</div>
-  <button class="btn" onclick="startRunner()">🏃‍♂️ Раннер</button>
-  <button class="btn btn-green" onclick="openCrash()">🚀 Краш</button>
+  <button class="btn btn-runner" onclick="startRunner()">🏂 Раннер — снежные трассы</button>
+<button class="btn btn-crash" onclick="openCrash()">🚀 Краш</button>
+<button class="btn btn-mines" onclick="openMines()">💣 Мины — 7×7, до 48 мин</button>
+
   <div class="btn-row">
     <button class="btn btn-ink" onclick="renderUpgrades()">🔨 Прокачка</button>
     <button class="btn btn-teal" onclick="renderQuests()">📜 Квесты</button>
@@ -255,6 +320,40 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
   <div id="lb-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
 </div>
 
+<!-- ===== v24: НОВЫЕ ЭКРАНЫ ===== -->
+<div id="mines-screen" class="modal">
+  <button class="close-modal" onclick="exitMines()">✕</button>
+  <div id="mn-top">
+    <button id="mn-fair" onclick="openFair()">🔍 Проверка честности</button>
+    <div id="mn-bal">🌙 <span id="mn-wallet">0</span></div>
+  </div>
+  <div id="mn-setup"></div>
+  <div id="mn-betline">
+    <input id="mn-bet" inputmode="numeric" value="10">
+    <button class="mn-mchip" onclick="mnSetBet(10)">10</button>
+    <button class="mn-mchip" onclick="mnAddBet(100)">+100</button>
+    <button class="mn-mchip" onclick="mnAddBet(500)">+500</button>
+    <button id="mn-start" onclick="mnStart()">Игра 🎄</button>
+  </div>
+  <div id="mn-grid"></div>
+  <div id="mn-status"><div id="mn-info">Выбери мины и сумму</div><button id="mn-cash" onclick="mnCashout()" disabled style="display:none">Забрать</button></div>
+  <div id="mn-hist"></div>
+</div>
+
+<div id="fair" class="modal">
+  <button class="close-modal" onclick="closeModal('fair')">✕</button>
+  <div class="modal-header" style="color:#9fd4ff">🔍 Проверка честности</div>
+  <div class="modal-sub">Хэш раунда известен до первого вскрытия. Сид раскрывается после конца раунда — позиции мин можно пересчитать и убедиться, что их не подменяли.</div>
+  <div id="fair-box"></div>
+</div>
+
+<div id="avatars" class="modal">
+  <button class="close-modal" onclick="closeModal('avatars')">✕</button>
+  <div class="modal-header" style="color:#f1c40f">✨ Аватарки</div>
+  <div class="modal-sub">Выбранная аватарка переливается и видна всем: в краше, минах, раннере и Лидерах.</div>
+  <div id="av-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
+</div>
+
 <canvas id="game"></canvas>
 <div id="runner-hud">
   <div class="rh-line rh-score" id="rh-score">🏆 Счёт: 0</div>
@@ -344,9 +443,10 @@ rainNode=null}
 
 // ===== МУЗЫКА =====
 const MUSIC_CFG={
-menu:{step:280,chords:[[220,261.63,329.63],[174.61,220,261.63],[261.63,329.63,392],[196,246.94,293.66]],lead:'sine',lv:.05,ld:.55,kick:false},
-runner:{step:150,chords:[[220,261.63,311.13],[196,233.08,293.66],[174.61,207.65,261.63],[196,246.94,293.66]],lead:'sine',lv:.045,ld:.3,kick:false},
-crash:{step:170,chords:[[220,277.18,329.63],[246.94,311.13,369.99],[220,277.18,329.63],[196,246.94,293.66]],lead:'triangle',lv:.05,ld:.22,kick:true}};
+menu:{step:260,chords:[[659,784,1046],[587,740,988],[523,659,880],[587,740,988]],lead:'triangle',lv:.05,ld:.5,kick:false},
+runner:{step:150,chords:[[659,659,784],[659,659,784],[659,784,1046],[587,740,988]],lead:'triangle',lv:.05,ld:.26,kick:true},
+crash:{step:170,chords:[[440,523,659],[494,587,740],[440,523,659],[392,494,587]],lead:'triangle',lv:.05,ld:.22,kick:true},
+mines:{step:280,chords:[[523,659,784],[440,523,659],[494,587,740],[523,659,784]],lead:'sine',lv:.04,ld:.4,kick:false}};
 const sound={on:true},music={mode:null,timer:null,step:0};
 function musicTick(){try{const c=getAudio();if(!c||!sound.on||!music.mode)return;
 if(c.state!=='running'){c.resume();return}
@@ -396,7 +496,7 @@ async function apiGet(ep){try{const r=await fetch(API+ep);return await r.json()}
 // Во время краша баланс меняет ТОЛЬКО сервер — локальный не отправляем.
 async function syncToServer(){try{if(!tg.initData)return;
 if(isCrash)return;
-const res=await fetch(API+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,wallet:state.wallet,stars:state.stars,best:state.best,gifts:state.inv.map(x=>x.g),skins:['bear'],currentSkin:'bear',requests:state.pendingMine||[]})});const d=await res.json();
+const res=await fetch(API+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,wallet:state.wallet,stars:state.stars,best:state.best,avatar:state.avatar,gifts:state.inv.map(x=>x.g),skins:['bear'],currentSkin:'bear',requests:state.pendingMine||[]})});const d=await res.json();
 if(d.ok&&d.you){['wallet','stars','best'].forEach(k=>{const sv=(d.you[k]||0);if(sv!==(state[k]||0)){state[k]=sv}});
 if(Array.isArray(d.grant)){let got=[];
 d.grant.forEach(g=>{if(g.type==='coins'){state.wallet+=g.n;got.push('+'+g.n+' 🌙')}
@@ -586,6 +686,73 @@ const txt='Заходи в Мишку 🐻 — собираем луны и ло
 try{tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(txt))}
 catch(e){toast('Ссылка: '+link)}}
 // =========================================================
+// ===== v24: АВАТАРКИ + НОВОГОДНИЕ ЗВУКИ + МЕТЕЛЬ =====
+if(!state.avatar)state.avatar='snow';
+
+const AVATARS=[
+{id:'snow',e:'❄️'},{id:'star',e:'⭐'},{id:'bear',e:'🐻'},{id:'gift',e:'🎁'},
+{id:'rocket',e:'🚀'},{id:'crown',e:'👑'},{id:'fire',e:'🔥'},{id:'gem',e:'💎'},
+{id:'santa',e:'🎅'},{id:'tree',e:'🎄'}];
+function avaHTML(aid,size){const a=AVATARS.find(x=>x.id===aid)||AVATARS[0];
+return`<span class="ava av-${a.id}" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.55)}px">${a.e}</span>`}
+function renderAvatars(){sfx('click');const c=$('av-container');c.innerHTML='';
+AVATARS.forEach(a=>{
+const on=state.avatar===a.id;
+c.innerHTML+=`<div class="card${on?' me':''}" onclick="pickAvatar('${a.id}')" style="cursor:pointer">
+${avaHTML(a.id,52)}
+<div class="card-info">${a.e} Аватарка</div>
+<button class="card-btn" style="background:${on?'#1e8449':'#2f7fd4'}">${on?'✓ Выбрана':'Выбрать'}</button></div>`});
+$('avatars').style.display='flex'}
+function pickAvatar(id){sfx('bell');haptic('light');state.avatar=id;saveState();
+renderAvatars();updateHUD();
+toast('✨ Аватарка обновлена — её увидят все')}
+
+// Новые версии функций перекрывают старые объявления — так задумано.
+function updateHUD(){const w=$('wallet');if(w)w.innerText=state.wallet;
+const cw=$('cb-wallet');if(cw)cw.innerText=state.wallet;
+const mw=$('mn-wallet');if(mw)mw.innerText=state.wallet;
+const ha=$('hud-ava');if(ha)ha.innerHTML=avaHTML(state.avatar,26);
+const rl=$('rec-line');if(rl)rl.innerText='🌙 Рекорд забега: '+Math.floor(state.best||0);
+const ab=$('admin-btn');if(ab)ab.style.display=isAdmin()?'block':'none'}
+
+// Колокольчики — база новогодних звуков
+function bell(v,w){tone(1046,'triangle',v,.28,w||0);tone(1319,'triangle',v*.85,.3,(w||0)+.08);tone(1568,'triangle',v*.7,.35,(w||0)+.16)}
+
+// Новогодний sfx — перекрывает старый sfx целиком
+function sfx(k){try{if(!sound.on)return;
+if(k==='click'){tone(660,'sine',.10,.06);tone(990,'sine',.06,.05,.03)}
+else if(k==='jump'){toneSlide(300,540,'sine',.08,.18);bell(.05,.02)}
+else if(k==='moon'){tone(1175,'triangle',.12,.08);tone(1568,'triangle',.10,.14,.05);tone(2093,'sine',.06,.18,.10)}
+else if(k==='boom'){noise(.55,.9);tone(90,'sawtooth',.4,.6);tone(48,'sine',.45,1.2);toneSlide(700,26,'sine',.3,.9)}
+else if(k==='thunder'){noise(.22,.9);tone(48,'sine',.22,1.3)}
+else if(k==='launch'){noise(.2,.8);toneSlide(60,320,'sawtooth',.18,1.1);bell(.08,.15)}
+else if(k==='tick'){tone(880,'sine',.08,.05)}
+else if(k==='go'){[660,880,1320].forEach((f,i)=>tone(f,'square',.1,.09,i*.07))}
+else if(k==='cash'){[784,1046,1318,1568].forEach((f,i)=>tone(f,'sine',.16,.2,i*.07));tone(2093,'sine',.08,.3,.3)}
+else if(k==='shield'){tone(587,'sine',.13,.16);tone(880,'sine',.13,.2,.08)}
+else if(k==='win'){[659,784,1046,1319,1568].forEach((f,i)=>tone(f,'triangle',.15,.28,i*.09));bell(.1,.5)}
+else if(k==='gift'){[659,784,988,1318].forEach((f,i)=>tone(f,'sine',.14,.3,i*.12))}
+else if(k==='bell'){bell(.13,0)}
+else if(k==='present'){[784,988,1175,1568].forEach((f,i)=>tone(f,'triangle',.13,.25,i*.06))}
+else if(k==='santa'){tone(880,'triangle',.09,.3);tone(988,'triangle',.09,.3,.2);tone(1175,'triangle',.1,.4,.4)}
+else if(k==='cellok'){tone(880,'triangle',.14,.12);bell(.08,.1)}
+else if(k==='cellboom'){noise(.5,.7);tone(80,'sawtooth',.4,.5);toneSlide(600,30,'sine',.3,.7)}
+}catch(e){}}
+
+// Метель вместо дождя: переопределяем startRainAudio/stopRainAudio,
+// все старые вызовы (toggleSound, visibilitychange) работают как раньше
+let snowNode=null;
+function startRainAudio(){stopRainAudio();if(!sound.on)return;const c=getAudio();if(!c)return;
+try{const len=c.sampleRate*2,buf=c.createBuffer(1,len,c.sampleRate),ch=buf.getChannelData(0);
+for(let i=0;i<len;i++)ch[i]=(Math.random()*2-1)*.5;
+const s=c.createBufferSource();s.buffer=buf;s.loop=true;
+const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=700;
+const g=c.createGain();g.gain.value=0;g.gain.setTargetAtTime(.07,c.currentTime,.8);
+s.connect(lp);lp.connect(g);g.connect(c.destination);s.start();
+snowNode={s,g}}catch(e){}}
+function stopRainAudio(){if(!snowNode)return;const c=audioCtx;
+try{snowNode.g.gain.setTargetAtTime(0,c.currentTime,.15);const s=snowNode.s;setTimeout(()=>{try{s.stop()}catch(e){}},600)}catch(e){}
+snowNode=null}
 // КРАШ v22.3 — расписание раундов + ВИДИМЫЙ взрыв + точный авто.
 // Раунды идут вплотную: конец полёта раунда N = старт окна N+1.
 // Взрыв отыгрывается В НАЧАЛЕ следующего окна: клиент запоминает
