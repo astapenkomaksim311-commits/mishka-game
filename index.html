@@ -495,7 +495,7 @@ async function apiGet(ep){try{const r=await fetch(API+ep);return await r.json()}
 
 // Во время краша баланс меняет ТОЛЬКО сервер — локальный не отправляем.
 async function syncToServer(){try{if(!tg.initData)return;
-if(isCrash)return;
+if(isCrash||isMines)return;
 const res=await fetch(API+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,wallet:state.wallet,stars:state.stars,best:state.best,avatar:state.avatar,gifts:state.inv.map(x=>x.g),skins:['bear'],currentSkin:'bear',requests:state.pendingMine||[]})});const d=await res.json();
 if(d.ok&&d.you){['wallet','stars','best'].forEach(k=>{const sv=(d.you[k]||0);if(sv!==(state[k]||0)){state[k]=sv}});
 if(Array.isArray(d.grant)){let got=[];
@@ -1351,6 +1351,142 @@ ctx.fillStyle='#111a2e';ctx.beginPath();ctx.moveTo(0,H*.8);
 for(let x=0;x<=W;x+=70)ctx.lineTo(x,H*.8-Math.sin(x*.008+mT*.002)*26);
 ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
 ctx.fillStyle='#16213a';ctx.fillRect(0,H-26,W,26)}
+
+// ===== v24 ПАТЧ 5: МИНЫ 7×7 =====
+let isMines=false;
+let mnMines=3;
+let mnGame=null;
+let mnBusy=false;
+let mnHist=[];
+const MN_MIN=10,MN_MAX=5000;
+
+// Честный множитель: 0.97 * C(49,i)/C(49-m,i)
+// Чем больше мин — тем выше иксы с первой же клетки.
+function mnMult(mines,picks){
+if(picks<=0)return 1;
+let m=.97;
+for(let j=0;j<picks;j++)m*=(49-j)/(49-mines-j);
+return Math.floor(m*100)/100}
+
+async function sha256hex(s){const b=new TextEncoder().encode(s);
+const h=await crypto.subtle.digest('SHA-256',b);
+return[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+
+function openMines(){sfx('click');
+$('menu').style.display='none';$('mines-screen').style.display='flex';
+isMines=true;setMusic('mines');updateHUD();
+renderMinesSetup();
+if(mnGame)renderMinesActive();else renderMinesIdle()}
+function exitMines(){isMines=false;
+$('mines-screen').style.display='none';$('menu').style.display='flex';
+setMusic('menu');updateHUD();syncToServer()}
+
+function renderMinesSetup(){const c=$('mn-setup');if(!c)return;
+const counts=[1,3,5,10,15,24,36,48];
+c.innerHTML=counts.map(n=>`<button class="mn-mchip${n===mnMines?' on':''}" onclick="mnSetMines(${n})">${n} 💣</button>`).join('')+
+`<div style="width:100%;text-align:center;color:#9fd4ff;font-size:11px;margin-top:4px">
+При ${mnMines} мин: 1-я клетка x${mnMult(mnMines,1).toFixed(2)} · 5 клеток x${mnMult(mnMines,5).toFixed(2)} · максимум x${mnMult(mnMines,48).toFixed(2)}</div>`}
+function mnSetMines(n){if(mnGame||mnBusy){toast('Раунд уже идёт',true);return}
+mnMines=n;sfx('click');haptic('light');renderMinesSetup()}
+
+function renderMinesIdle(){const g=$('mn-grid');if(!g)return;
+g.innerHTML='';
+for(let i=0;i<49;i++){const d=document.createElement('div');
+d.className='mn-cell';d.style.opacity='.3';d.textContent='❄️';g.appendChild(d)}
+$('mn-info').innerText='Выбери мины и сумму';}
+
+function renderMinesActive(){const g=$('mn-grid');if(!g)return;
+g.innerHTML='';
+for(let i=0;i<49;i++){const d=document.createElement('div');
+d.className='mn-cell';d.textContent='❄️';
+if(mnGame.picked.includes(i)){d.className='mn-cell safe';d.textContent='🐻'}
+else{d.setAttribute('onclick',`mnPick(${i})`)}
+g.appendChild(d)}
+const m=mnMult(mnGame.mines,mnGame.picked.length);
+$('mn-info').innerText=`Иксы: x${m.toFixed(2)} · забрать ${Math.floor(mnGame.bet*m)} 🌙 · осталось ${49-mnGame.mines-mnGame.picked.length} клеток`;
+const cb=$('mn-cash');
+if(mnGame.picked.length>0){cb.style.display='block';cb.disabled=false;
+cb.innerText=`Забрать ${Math.floor(mnGame.bet*m)} 🌙`}
+else{cb.style.display='block';cb.disabled=true}}
+
+function renderMinesHist(){const h=$('mn-hist');if(!h)return;
+h.innerHTML=mnHist.slice(-6).reverse().map(x=>`<span class="mn-hchip${x.ok?'':' lost'}">${x.ok?'✓ x'+x.m.toFixed(2):'💥 x'+x.m.toFixed(2)} · ${x.n}</span>`).join('')}
+
+async function mnStart(){if(mnBusy)return;
+if(mnGame){toast('Довирай текущий раунд',true);return}
+let bet=parseInt($('mn-bet').value,10);
+if(isNaN(bet)||bet<MN_MIN||bet>MN_MAX){toast(`Ставка от ${MN_MIN} до ${MN_MAX} лун`,true);haptic('heavy');return}
+if(bet>state.wallet){toast('Не хватает лун',true);haptic('heavy');return}
+mnBusy=true;
+$('mn-info').innerText='Открываю раунд…';
+const r=await apiPost('/api/mines/start',{initData:tg.initData||'',mines:mnMines,bet:bet});
+mnBusy=false;
+if(r&&r.ok&&r.game){state.wallet=r.wallet;saveState();
+mnGame={id:r.game.id,mines:r.game.mines,bet:bet,picked:[],mult:1,hash:r.game.hash,seed:null};
+renderMinesActive();sfx('go');haptic('light')}
+else{const er=r&&r.error;
+$('mn-info').innerText=er==='wallet'?'Не хватает лун (сервер)':(er==='busy'?'У тебя уже открыт раунд':'Сервер недоступен — пока мины работают только с обновлённым bot.py');
+toast($('mn-info').innerText,true);haptic('heavy')}}
+
+async function mnPick(i){if(!mnGame||mnBusy)return;
+if(mnGame.picked.includes(i))return;
+mnBusy=true;
+const r=await apiPost('/api/mines/pick',{initData:tg.initData||'',gameId:mnGame.id,cell:i});
+mnBusy=false;
+if(r&&r.ok){
+if(r.boom){
+// Мишина клетка — эффектный взрыв
+sfx('cellboom');haptic('heavy');
+const cells=$('mn-grid').children;
+cells[i].className='mn-cell bomb';cells[i].textContent='💥';
+if(Array.isArray(r.mines))r.mines.forEach(mj=>{if(mj!==i){cells[mj].className='mn-cell reveal-mine';cells[mj].textContent='💣'}});
+mnHist.push({ok:false,m:mnMult(mnGame.mines,mnGame.picked.length),n:r.seed?'x?':mnGame.mines+' м'});
+const last={hash:mnGame.hash,seed:r.seed||null,mines:mnGame.mines,bet:mnGame.bet};
+mnGame=null;mnFairLast=last;
+$('mn-info').innerText='💥 Мина! Раунд проигран';
+$('mn-cash').style.display='none';
+setTimeout(renderMinesIdle,900);renderMinesHist()}
+else{
+mnGame.picked.push(i);mnGame.mult=r.mult||mnMult(mnGame.mines,mnGame.picked.length);
+if(r.wallet!=null){state.wallet=r.wallet;saveState()}
+sfx('cellok');haptic('light');
+renderMinesActive()}}
+else{toast('Сервер недоступен',true)}}
+
+async function mnCashout(){if(!mnGame||mnGame.picked.length===0||mnBusy)return;
+mnBusy=true;
+const r=await apiPost('/api/mines/cashout',{initData:tg.initData||'',gameId:mnGame.id});
+mnBusy=false;
+if(r&&r.ok){
+sfx('win');haptic('success');
+state.wallet=r.wallet;saveState();
+const m=r.mult||mnMult(mnGame.mines,mnGame.picked.length);
+mnHist.push({ok:true,m:m,n:'+'+r.win});
+const cells=$('mn-grid').children;
+if(Array.isArray(r.mines))r.mines.forEach(mj=>{cells[mj].className='mn-cell reveal-mine';cells[mj].textContent='💣'});
+mnGame=null;mnFairLast={hash:r.hash||mnFairLastHash,seed:r.seed,mines:mnMines,bet:mnSetBet0};
+$('mn-info').innerText=`🎉 Забрал x${m.toFixed(2)} → +${r.win} 🌙`;
+$('mn-cash').style.display='none';
+renderMinesHist();updateHUD()}
+else{toast('Не удалось забрать — сервер недоступен',true);haptic('heavy')}}
+
+// Честность: показываем хэш раунда, после конца — сид и проверку
+let mnFairLast=null;
+async function openFair(){sfx('click');
+const b=$('fair-box');
+if(!mnGame&&!mnFairLast){b.innerHTML='<div style="color:#8899bb">Пока нет раундов. Начни игру — хэш появится здесь до первого вскрытия.</div>';$('fair').style.display='flex';return}
+let html='';
+const g=mnGame||mnFairLast;
+if(g){html+=`<div><b>Мин:</b> ${g.mines} · <b>Ставка:</b> ${g.bet} 🌙<br><b>Хэш (был известен до вскрытия):</b><br>${g.hash}<br>`;
+if(g.seed){const calc=await sha256hex(g.seed);
+const ok=calc===g.hash;
+html+=`<br><b>Сид (раскрыт после раунда):</b><br>${g.seed}<br><br>Проверка: SHA-256(сид) = ${calc}<br>${ok?'<span style="color:#2ecc71">✅ Совпало — мины честные, позиции мин предсказаны заранее и не менялись</span>':'<span style="color:#e74c3c">❌ Не совпало — раунд скомпрометирован</span>'}`}
+else html+='<br>Сид раскроется, когда раунд закончится (вскрыл мину или забрал выигрыш).';
+html+='</div>'}
+b.innerHTML=html;$('fair').style.display='flex'}
+
+function mnSetBet(n){$('mn-bet').value=n;sfx('click')}
+function mnAddBet(n){let v=parseInt($('mn-bet').value,10)||0;v=Math.min(MN_MAX,v+n);$('mn-bet').value=v;sfx('click')}
 
 // ===== ГЛАВНЫЙ ЦИКЛ =====
 let lastFrame=performance.now(),runnerAcc=0,crashAcc=0,menuAcc=0;
