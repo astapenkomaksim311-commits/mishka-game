@@ -1107,7 +1107,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             # ============================================================
             # v24 МИНЫ: старт / вскрытие / забрать / состояние
             # ============================================================
-                        elif self.path.startswith("/api/mines/pick"):
+            elif self.path.startswith("/api/mines/pick"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
                     self._reply(401, b'{"ok": false, "error": "auth"}')
