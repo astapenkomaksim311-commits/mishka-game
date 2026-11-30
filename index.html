@@ -112,14 +112,11 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 /* Промокод */
 #promo-input{width:200px;background:#1a1a20;border:2px solid #3a3a3e;border-radius:12px;color:#fff;font-size:18px;font-weight:900;text-align:center;outline:none;padding:10px;text-transform:uppercase;pointer-events:auto}
 #promo-input:focus{border-color:#ff7ad9}
-/* ============ v24: МИНЫ + АВАТАРКИ + НОВЫЕ КНОПКИ ============ */
+/* ============ КНОПКИ ============ */
 .btn-runner{background:linear-gradient(135deg,#4db2ff,#1f5fd0)}
 .btn-crash{background:linear-gradient(135deg,#3ddc84,#128a52)}
 .btn-mines{background:linear-gradient(135deg,#ffb340,#e8720c)}
-.btn-ny{background:linear-gradient(135deg,#e6483e,#0f9d58)}
 .btn-dark2{background:linear-gradient(135deg,#3a4468,#232b45)}
-.btn-purple2{background:linear-gradient(135deg,#b06bff,#7030d8)}
-.btn-star2{background:linear-gradient(135deg,#ffd76a,#e8a020);color:#111}
 .btn{position:relative}
 .btn::after{content:'';position:absolute;top:2px;left:3px;right:3px;height:38%;border-radius:12px 12px 40% 40%;background:rgba(255,255,255,.16);pointer-events:none}
 /* Аватарки с анимацией (мягкое сияние вместо белого кольца) */
@@ -155,9 +152,10 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 #mn-betline{display:flex;gap:6px;justify-content:center;align-items:center;margin-bottom:8px;flex-wrap:wrap}
 #mn-bet{background:#1a1a20;border:2px solid #3a3a3e;border-radius:12px;color:#fff;font-size:18px;font-weight:900;text-align:center;outline:none;width:110px;padding:8px;pointer-events:auto}
 #mn-bet:focus{border-color:#f1c40f}
-#mn-bet:disabled{opacity:.5}
+#mn-bet:disabled{opacity:.4}
 #mn-start{background:linear-gradient(135deg,#27ae60,#1e8449);color:#fff;border:none;padding:13px 22px;border-radius:14px;font-size:15px;font-weight:900;box-shadow:0 5px 0 #0b4d28;pointer-events:auto;transition:transform .1s}
 #mn-start:active{transform:translateY(3px) scale(.97)}
+#mn-start:disabled{opacity:.4;box-shadow:none;transform:none}
 #mn-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;max-width:400px;width:100%;margin:0 auto}
 .mn-cell{aspect-ratio:1;border-radius:12px;background:linear-gradient(145deg,#232c52,#171e3c);border:1px solid #35406e;display:flex;align-items:center;justify-content:center;font-size:20px;pointer-events:auto;transition:transform .12s,background .2s;box-shadow:0 3px 0 #10152e}
 .mn-cell:active{transform:scale(.9)}
@@ -172,9 +170,11 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 #mn-cash{background:linear-gradient(135deg,#f1c40f,#e8a020);color:#111;border:none;padding:13px 20px;border-radius:14px;font-size:15px;font-weight:900;box-shadow:0 5px 0 #9c6a06;pointer-events:auto;transition:transform .1s}
 #mn-cash:active{transform:translateY(3px) scale(.97)}
 #mn-cash:disabled{opacity:.4;box-shadow:none}
-#mn-hist{display:flex;gap:6px;overflow-x:auto;padding:6px 2px;scrollbar-width:none}
-#mn-hist::-webkit-scrollbar{display:none}
-.mn-hchip{background:#1a2a4d;border:1px solid #2f4a86;color:#2ecc71;font-weight:bold;font-size:12px;padding:5px 10px;border-radius:10px;flex-shrink:0}
+/* Полная история мин: вертикальная, с прокруткой */
+#mn-hist-wrap{margin-top:8px;width:100%;max-width:400px}
+#mn-hist-title{color:#8a97c0;font-size:12px;font-weight:bold;margin:2px 4px 4px}
+#mn-hist{display:flex;flex-direction:column;gap:4px;max-height:170px;overflow-y:auto;padding:6px 2px;border:1px solid #232c52;border-radius:12px;background:rgba(10,12,26,.6)}
+.mn-hchip{background:#1a2a4d;border:1px solid #2f4a86;color:#2ecc71;font-weight:bold;font-size:12px;padding:5px 10px;border-radius:10px;flex-shrink:0;align-self:flex-start}
 .mn-hchip.lost{color:#ff8a8a}
 #fair-box{background:#16161d;border:1px solid #2c3760;border-radius:14px;padding:12px;width:100%;max-width:360px;font-size:12px;color:#b8c8ee;word-break:break-all;margin-bottom:8px}
 #fair-box b{color:#f1c40f}
@@ -187,12 +187,11 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 
 <div id="menu">
   <h1>🐻 Mishka</h1>
-  <div class="tagline">Раннер · луны · подарки · v25</div>
+  <div class="tagline">Раннер · луны · подарки · v26</div>
   <div class="rec-line" id="rec-line">🌙 Рекорд забега: 0</div>
   <button class="btn btn-runner" onclick="startRunner()">🏂 Раннер — снежные трассы</button>
-<button class="btn btn-crash" onclick="openCrash()">🚀 Краш</button>
-<button class="btn btn-mines" onclick="openMines()">💣 Мины — 7×7, до 48 мин</button>
-
+  <button class="btn btn-crash" onclick="openCrash()">🚀 Краш</button>
+  <button class="btn btn-mines" onclick="openMines()">💣 Мины — 7×7, до 48 мин</button>
   <div class="btn-row">
     <button class="btn btn-ink" onclick="renderUpgrades()">🔨 Прокачка</button>
     <button class="btn btn-teal" onclick="renderQuests()">📜 Квесты</button>
@@ -275,7 +274,7 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 <div id="admin" class="modal">
   <button class="close-modal" onclick="closeModal('admin')">✕</button>
   <div class="modal-header" style="color:#e74c3c">🔔 Заявки игроков</div>
-  <div class="modal-sub">Видно имя игрока и его @юзернейм. «Принять»/«Отклонить» — игроку придёт уведомление в чат.</div>
+  <div class="modal-sub">«Принять» / «Отклонить» — игроку придёт уведомление в чат с ботом.</div>
   <button class="btn btn-teal" style="max-width:200px;padding:8px;font-size:13px" onclick="fetchRequests(true)">🔄 Обновить</button>
   <div id="admin-container" style="width:100%;display:flex;flex-direction:column;align-items:center;margin-top:10px"></div>
 </div>
@@ -326,7 +325,6 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
   <div id="lb-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
 </div>
 
-<!-- ===== v24: НОВЫЕ ЭКРАНЫ ===== -->
 <div id="mines-screen" class="modal">
   <button class="close-modal" onclick="exitMines()">✕</button>
   <div id="mn-top">
@@ -336,14 +334,17 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
   <div id="mn-setup"></div>
   <div id="mn-betline">
     <input id="mn-bet" inputmode="numeric" value="10">
-    <button class="mn-mchip" onclick="mnSetBet(10)">10</button>
-    <button class="mn-mchip" onclick="mnAddBet(100)">+100</button>
-    <button class="mn-mchip" onclick="mnAddBet(500)">+500</button>
+    <button class="mn-mchip" id="mn-chip-10" onclick="mnSetBet(10)">10</button>
+    <button class="mn-mchip" id="mn-chip-100" onclick="mnAddBet(100)">+100</button>
+    <button class="mn-mchip" id="mn-chip-500" onclick="mnAddBet(500)">+500</button>
     <button id="mn-start" onclick="mnStart()">Игра 🎄</button>
   </div>
   <div id="mn-grid"></div>
   <div id="mn-status"><div id="mn-info">Выбери мины и сумму</div><button id="mn-cash" onclick="mnCashout()" disabled style="display:none">Забрать</button></div>
-  <div id="mn-hist"></div>
+  <div id="mn-hist-wrap">
+    <div id="mn-hist-title">📜 История раундов</div>
+    <div id="mn-hist"></div>
+  </div>
 </div>
 
 <div id="fair" class="modal">
@@ -391,7 +392,7 @@ window.addEventListener('unhandledrejection',e=>{console.error(e.reason)});
 function escH(s){return String(s||'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}
 function openChat(u){try{tg.openTelegramLink('https://t.me/'+String(u).replace(/^@/,''))}catch(e){}}
 
-// ===== ЗВУК =====
+// ===== ЗВУК (базовый, перекрывается новогодним ниже) =====
 let audioCtx=null;
 function getAudio(){if(!audioCtx){try{audioCtx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();return audioCtx}
 function tone(f,ty,v,d,w){const c=getAudio();if(!c)return;const t=c.currentTime+(w||0);
@@ -407,13 +408,12 @@ for(let i=0;i<len;i++)ch[i]=(Math.random()*2-1)*(1-i/len);
 const s=c.createBufferSource();s.buffer=buf;const g=c.createGain();g.gain.value=v;
 const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=900;
 s.connect(f);f.connect(g);g.connect(c.destination);s.start(t)}
-function sfx(k){try{if(!sound.on)return;
+function sfxBase(k){try{if(!sound.on)return;
 if(k==='click'){tone(520,'sine',.10,.06);tone(780,'sine',.06,.05,.03)}
 else if(k==='jump'){toneSlide(300,540,'sine',.08,.18);toneSlide(150,260,'triangle',.05,.18)}
 else if(k==='moon'){tone(980,'triangle',.12,.07);tone(1470,'sine',.10,.12,.05);tone(1960,'sine',.06,.16,.10)}
-else if(k==='boom'){noise(.55,.9);tone(90,'sawtooth',.4,.6);tone(48,'sine',.45,1.2);toneSlide(700,26,'sine',.3,.9);noise(.3,.35,.05)}
-else if(k==='thunder'){noise(.22,.9);tone(48,'sine',.22,1.3);tone(36,'sine',.15,1.8,.25)}
-else if(k==='launch'){noise(.2,.8);toneSlide(60,320,'sawtooth',.18,1.1);toneSlide(110,520,'triangle',.12,1.2);noise(.12,1.4,.1)}
+else if(k==='boom'){noise(.55,.9);tone(90,'sawtooth',.4,.6);tone(48,'sine',.45,1.2);toneSlide(700,26,'sine',.3,.9)}
+else if(k==='launch'){noise(.2,.8);toneSlide(60,320,'sawtooth',.18,1.1)}
 else if(k==='tick'){tone(880,'sine',.08,.05)}
 else if(k==='go'){[660,880,1320].forEach((f,i)=>tone(f,'square',.1,.09,i*.07))}
 else if(k==='cash'){[784,1046,1318,1568].forEach((f,i)=>tone(f,'sine',.16,.2,i*.07));tone(2093,'sine',.08,.3,.3)}
@@ -432,7 +432,7 @@ g.gain.value=0;g.gain.setTargetAtTime(.05,c.currentTime,.35);
 o.connect(f);f.connect(g);g.connect(c.destination);o.start();crEngine={o,g}}catch(e){}}
 function engineStop(){if(!crEngine)return;try{if(audioCtx)crEngine.g.gain.setTargetAtTime(0,audioCtx.currentTime,.12);const o=crEngine.o;setTimeout(()=>{try{o.stop()}catch(e){}},450)}catch(e){}crEngine=null}
 
-// ===== ЗВУК ДОЖДЯ (переопределяется ниже на метель) =====
+// ===== ЗВУК ДОЖДЯ (переопределяется метелью ниже) =====
 let rainNode=null;
 function startRainAudio(){stopRainAudio();if(!sound.on)return;const c=getAudio();if(!c)return;
 try{const len=c.sampleRate*2,buf=c.createBuffer(1,len,c.sampleRate),ch=buf.getChannelData(0);
@@ -477,6 +477,7 @@ try{state=JSON.parse(localStorage.getItem('mishkaV16'))}catch(e){}
 if(!state)state={wallet:0,stars:0,best:0,musicOn:true,lastDaily:'',dailyClaimed:'',streak:0};
 if(!Array.isArray(state.inv))state.inv=[];
 if(!Array.isArray(state.pendingMine))state.pendingMine=[];
+if(!Array.isArray(state.mnHist))state.mnHist=[];
 if(!state.quests)state.quests={date:'',prog:{},claimed:{}};
 if(!state.upgrades)state.upgrades={magnet:0,shield:0};
 if(!state.stats)state.stats={games:0,moonsEarned:0,crashWins:0,maxMult:0};
@@ -491,7 +492,7 @@ function mskLeft(){const now=new Date(Date.now()+3*3600000);const ms=now.getUTCH
 let syncDirty=false;
 function saveState(){try{localStorage.setItem('mishkaV16',JSON.stringify(state))}catch(e){}syncDirty=true;updateHUD()}
 function magnetRadius(){return 120+(state.upgrades.magnet||0)*18}
-function updateHUD(){$('wallet').innerText=state.wallet;
+function updateHUDBase(){$('wallet').innerText=state.wallet;
 const cw=$('cb-wallet');if(cw)cw.innerText=state.wallet;
 $('rec-line').innerText='🌙 Рекорд забега: '+Math.floor(state.best||0);
 const ab=$('admin-btn');if(ab)ab.style.display=isAdmin()?'block':'none'}
@@ -499,7 +500,7 @@ const ab=$('admin-btn');if(ab)ab.style.display=isAdmin()?'block':'none'}
 async function apiPost(ep,body){try{const r=await fetch(API+ep,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return await r.json()}catch(e){return null}}
 async function apiGet(ep){try{const r=await fetch(API+ep);return await r.json()}catch(e){return null}}
 
-// Во время краша и мин баланс меняет ТОЛЬКО сервер — локальный не отправляем.
+// Во время краша и мин баланс меняет ТОЛЬКО сервер.
 async function syncToServer(){try{if(!tg.initData)return;
 if(isCrash||isMines)return;
 const res=await fetch(API+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,wallet:state.wallet,stars:state.stars,best:state.best,avatar:state.avatar,gifts:state.inv.map(x=>x.g),skins:['bear'],currentSkin:'bear',requests:state.pendingMine||[]})});const d=await res.json();
@@ -625,13 +626,13 @@ const un=escH(q.username||'');
 const what=q.type==='stars'?('💸 '+escH(String(q.n||''))+' ⭐'):(q.type==='buy'?('🛒 Купил '+escH(q.gift||'подарок')+' за '+escH(String(q.n||0))+' 🌙'):('🎁 '+escH(q.gift||q.label||'подарок')));
 c.innerHTML+=`<div class="card"><div class="card-info">${who}${un?` <span style="color:#8ab4f8">${un}</span>`:''}<br>
 <span style="font-size:11px;color:#8aa">${what} · ID ${escH(String(q.uid||''))}</span></div>
-${q.username?`<button class="card-btn" style="background:#2f7fd4" onclick="openChat('${un}')">💬 Написать</button>`:''}
-<button class="card-btn" style="background:#e74c3c" onclick="doneReq('${q.id}',true)">✕ Отклонить</button>
-<button class="card-btn" style="background:#27ae60" onclick="doneReq('${q.id}')">✓ Принять</button></div>`})}
+${q.username?`<button class="card-btn" style="background:#2f7fd4" onclick="openChat('${un}')">💬</button>`:''}
+<button class="card-btn" style="background:#e74c3c" onclick="doneReq('${q.id}',true)">✕</button>
+<button class="card-btn" style="background:#27ae60" onclick="doneReq('${q.id}')">✓</button></div>`})}
 async function doneReq(id,cancel){await apiPost('/api/requests/done',{id:id,cancel:!!cancel});sfx('click');toast(cancel?'✕ Отклонено — игроку придёт уведомление':'✓ Принято — игроку придёт уведомление');fetchRequests(true)}
 function renderAdmin(){sfx('click');fetchRequests(true);$('admin').style.display='flex'}
 
-// ===== ЛИДЕРЫ =====
+// ===== ЛИДЕРЫ (топ-50 + аватарки + онлайн) =====
 async function openLeaderboard(){sfx('click');$('leaderboard').style.display='flex';
 const c=$('lb-container');c.innerHTML='<div style="color:#667;font-size:13px">Загружаю…</div>';
 const r=await apiGet('/api/leaderboard');
@@ -695,7 +696,7 @@ const txt='Заходи в Мишку 🐻 — собираем луны и ло
 try{tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(txt))}
 catch(e){toast('Ссылка: '+link)}}
 // =========================================================
-// ===== v24: АВАТАРКИ + НОВОГОДНИЕ ЗВУКИ + МЕТЕЛЬ =====
+// ===== АВАТАРКИ + НОВОГОДНИЕ ЗВУКИ + МЕТЕЛЬ =====
 if(!state.avatar)state.avatar='snow';
 
 const AVATARS=[
@@ -716,7 +717,7 @@ function pickAvatar(id){sfx('bell');haptic('light');state.avatar=id;saveState();
 renderAvatars();updateHUD();
 toast('✨ Аватарка обновлена — её увидят все')}
 
-// Новые версии функций перекрывают старые объявления — так задумано.
+// updateHUD с аватаркой и балансом мин
 function updateHUD(){const w=$('wallet');if(w)w.innerText=state.wallet;
 const cw=$('cb-wallet');if(cw)cw.innerText=state.wallet;
 const mw=$('mn-wallet');if(mw)mw.innerText=state.wallet;
@@ -724,16 +725,15 @@ const ha=$('hud-ava');if(ha)ha.innerHTML=avaHTML(state.avatar,26);
 const rl=$('rec-line');if(rl)rl.innerText='🌙 Рекорд забега: '+Math.floor(state.best||0);
 const ab=$('admin-btn');if(ab)ab.style.display=isAdmin()?'block':'none'}
 
-// Колокольчики — база новогодних звуков
+// Колокольчики
 function bell(v,w){tone(1046,'triangle',v,.28,w||0);tone(1319,'triangle',v*.85,.3,(w||0)+.08);tone(1568,'triangle',v*.7,.35,(w||0)+.16)}
 
-// Новогодний sfx — перекрывает старый sfx целиком
+// Новогодний sfx — перекрывает базовый
 function sfx(k){try{if(!sound.on)return;
 if(k==='click'){tone(660,'sine',.10,.06);tone(990,'sine',.06,.05,.03)}
 else if(k==='jump'){toneSlide(300,540,'sine',.08,.18);bell(.05,.02)}
 else if(k==='moon'){tone(1175,'triangle',.12,.08);tone(1568,'triangle',.10,.14,.05);tone(2093,'sine',.06,.18,.10)}
 else if(k==='boom'){noise(.55,.9);tone(90,'sawtooth',.4,.6);tone(48,'sine',.45,1.2);toneSlide(700,26,'sine',.3,.9)}
-else if(k==='thunder'){noise(.22,.9);tone(48,'sine',.22,1.3)}
 else if(k==='launch'){noise(.2,.8);toneSlide(60,320,'sawtooth',.18,1.1);bell(.08,.15)}
 else if(k==='tick'){tone(880,'sine',.08,.05)}
 else if(k==='go'){[660,880,1320].forEach((f,i)=>tone(f,'square',.1,.09,i*.07))}
@@ -746,10 +746,10 @@ else if(k==='present'){[784,988,1175,1568].forEach((f,i)=>tone(f,'triangle',.13,
 else if(k==='santa'){tone(880,'triangle',.09,.3);tone(988,'triangle',.09,.3,.2);tone(1175,'triangle',.1,.4,.4)}
 else if(k==='cellok'){tone(880,'triangle',.14,.12);bell(.08,.1)}
 else if(k==='cellboom'){noise(.5,.7);tone(80,'sawtooth',.4,.5);toneSlide(600,30,'sine',.3,.7)}
+else sfxBase(k)
 }catch(e){}}
 
-// Метель вместо дождя: переопределяем startRainAudio/stopRainAudio,
-// все старые вызовы (toggleSound, visibilitychange) работают как раньше
+// Метель вместо дождя
 let snowNode=null;
 function startRainAudio(){stopRainAudio();if(!sound.on)return;const c=getAudio();if(!c)return;
 try{const len=c.sampleRate*2,buf=c.createBuffer(1,len,c.sampleRate),ch=buf.getChannelData(0);
@@ -901,7 +901,6 @@ toast(er==='closed'?'Окно ставок закрыто':(er==='already'?'Ст
 function crashAction(){sfx('click');
 if(crPhase==='bet')openBetModal();
 else if(crPhase==='fly'&&crPlaced&&!crCashed){
-// при включённом авто ручная кнопка НЕ работает — забирает только автомат
 if(crBetAuto!=null){toast('🤖 Авто вывод включён — заберёт автоматически на x'+crBetAuto.toFixed(2));return}
 doCashout(false)}}
 async function doCashout(isAuto){if(!crPlaced||crCashed||crPhase!=='fly'||crAutoPending)return;
@@ -965,7 +964,7 @@ if(crPlaced&&!crCashed&&crBetAuto!=null&&crMult>=crBetAuto)doCashout(true);
 if(tf)tf.style.width='0%';
 $('cr-timer').innerText='🚀 Полёт · забирай до взрыва!';
 if(crPlaced&&!crCashed){
-if(crBetAuto!=null){btn.className='cool';btn.innerText='🤖 Авто x'+crBetAuto.toFixed(2)+' · сейчас x'+crMult.toFixed(2)}
+if(crBetAuto!=null){btn.className='cool';btn.innerText='🤖 Авto x'+crBetAuto.toFixed(2)+' · сейчас x'+crMult.toFixed(2)}
 else{btn.className='cash';btn.innerText='Забрать x'+crMult.toFixed(2)+' 🌙'}}
 else if(crCashed){btn.className='cool';btn.innerText='✅ Забрано x'+crFrozen.toFixed(2)}
 else{btn.className='cool';btn.innerText='Ракета летит…'}
@@ -989,7 +988,6 @@ renderFeedLive()}
 
 function updateCrashFx(){crStars.forEach(s=>s.p+=.02+s.z*.03)}
 
-// Ракета: корпус, нос, стабилизаторы, пламя, мишка ВНУТРИ иллюминатора
 function drawRocket(c,x,y,tilt,scale){
 c.save();c.translate(x,y);c.rotate(tilt);c.scale(scale,scale);
 const fl=1+Math.random()*.4;
@@ -1356,19 +1354,17 @@ for(let x=0;x<=W;x+=70)ctx.lineTo(x,H*.8-Math.sin(x*.008+mT*.002)*26);
 ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
 ctx.fillStyle='#16213a';ctx.fillRect(0,H-26,W,26)}
 
-// ===== МИНЫ 7×7: восстановление раунда, честный отклик, иксы с потолком =====
+// ===== МИНЫ 7×7: лестница иксов, блокировка ставки, полная история =====
 let isMines=false;
 let mnMines=3;
 let mnGame=null;
-let mnHist=[];
 const MN_MIN=10,MN_MAX=5000;
 
 function mnMult(mines,picks){
 if(picks<=0)return 1;
-const safe=49-mines;
-if(safe<=0)return 350;
-const target=350*mines/48;
-return Math.floor(Math.pow(target,picks/safe)*100)/100}
+let m=.99;
+for(let j=0;j<picks;j++)m*=(49-j)/(49-mines-j);
+return Math.floor(Math.min(m,100)*100)/100}
 
 async function sha256hex(s){const b=new TextEncoder().encode(s);
 const h=await crypto.subtle.digest('SHA-256',b);
@@ -1381,7 +1377,7 @@ renderMinesActive()}
 function openMines(){sfx('click');
 $('menu').style.display='none';$('mines-screen').style.display='flex';
 isMines=true;setMusic('mines');updateHUD();
-renderMinesSetup();
+renderMinesSetup();renderMinesHist();
 if(mnGame){renderMinesActive();return}
 renderMinesIdle();
 apiPost('/api/mines/state',{initData:tg.initData||''}).then(r=>{
@@ -1393,10 +1389,14 @@ setMusic('menu');updateHUD();syncToServer()}
 
 function renderMinesSetup(){const c=$('mn-setup');if(!c)return;
 const counts=[1,3,5,10,15,24,36,48];
-const mp=49-mnMines;
+const safe=49-mnMines;
+const shown=Math.min(3,safe);
+const ladder=[];
+for(let i=1;i<=shown;i++)ladder.push(`${i}-я клетка x${mnMult(mnMines,i).toFixed(2)}`);
+ladder.push(`максимум x${mnMult(mnMines,safe).toFixed(2)}`);
 c.innerHTML=counts.map(n=>`<button class="mn-mchip${n===mnMines?' on':''}" onclick="mnSetMines(${n})">${n} 💣</button>`).join('')+
 `<div style="width:100%;text-align:center;color:#9fd4ff;font-size:11px;margin-top:4px">
-При ${mnMines} мин: 1-я клетка x${mnMult(mnMines,1).toFixed(2)} · 5 клеток x${mnMult(mnMines,5).toFixed(2)} · максимум (${mp} клеток) x${mnMult(mnMines,mp).toFixed(2)}</div>`}
+При ${mnMines} мин: ${ladder.join(' · ')}</div>`}
 function mnSetMines(n){if(mnGame){toast('Довирай текущий раунд',true);return}
 mnMines=n;sfx('click');haptic('light');renderMinesSetup()}
 
@@ -1405,7 +1405,9 @@ g.innerHTML='';
 for(let i=0;i<49;i++){const d=document.createElement('div');
 d.className='mn-cell';d.style.opacity='.3';d.textContent='❄️';g.appendChild(d)}
 $('mn-info').innerText='Выбери мины и сумму';
-$('mn-cash').style.display='none'}
+$('mn-cash').style.display='none';
+const bi=$('mn-bet');if(bi)bi.disabled=false;
+const st=$('mn-start');if(st)st.disabled=false}
 
 function renderMinesActive(){const g=$('mn-grid');if(!g)return;
 g.innerHTML='';
@@ -1416,15 +1418,29 @@ if(idx===mnGame.picked.length-1)d.style.animation='cellPop .3s ease'}
 else{d.className='mn-cell';d.textContent='❄️';d.setAttribute('onclick',`mnPick(${i})`)}
 g.appendChild(d)}
 const k=mnGame.picked.length;
+const safe=49-mnGame.mines;
 const m=k>0?mnGame.mult:mnMult(mnGame.mines,1);
-$('mn-info').innerText=`Иксы: x${m.toFixed(2)} · забрать ${Math.floor(mnGame.bet*m)} 🌙 · осталось ${49-mnGame.mines-k} клеток`;
+const nx=mnMult(mnGame.mines,Math.min(k+1,safe));
+if(k===0)$('mn-info').innerText=`1-я клетка: x${nx.toFixed(2)} → забрать ${Math.floor(mnGame.bet*nx)} 🌙 · осталось ${safe} клеток`;
+else $('mn-info').innerText=`Сейчас x${m.toFixed(2)} (${Math.floor(mnGame.bet*m)} 🌙) · след. клетка x${nx.toFixed(2)} · осталось ${safe-k}`;
 const cb=$('mn-cash');
 if(k>0){cb.style.display='block';cb.disabled=false;
 cb.innerText=`Забрать ${Math.floor(mnGame.bet*m)} 🌙`}
-else{cb.style.display='block';cb.disabled=true}}
+else{cb.style.display='block';cb.disabled=true}
+const bi=$('mn-bet');if(bi)bi.disabled=true;
+const st=$('mn-start');if(st)st.disabled=true;
+$('mn-start').innerText='Раунд идёт…'}
 
 function renderMinesHist(){const h=$('mn-hist');if(!h)return;
-h.innerHTML=mnHist.slice(-6).reverse().map(x=>`<span class="mn-hchip${x.ok?'':' lost'}">${x.ok?'✓ x'+x.m.toFixed(2):'💥 x'+x.m.toFixed(2)} · ${x.n}</span>`).join('')}
+if(!Array.isArray(state.mnHist))state.mnHist=[];
+if(!state.mnHist.length){h.innerHTML='<div style="color:#55607a;font-size:12px;text-align:center;padding:4px">История пуста — сыграй первый раунд</div>';return}
+h.innerHTML=state.mnHist.map(x=>`<span class="mn-hchip${x.ok?'':' lost'}">${x.ok?'✓':'💥'} x${Number(x.m).toFixed(2)} · ${x.n}</span>`).join('');
+h.scrollTop=h.scrollHeight}
+
+function mnPush(ok,m,n){if(!Array.isArray(state.mnHist))state.mnHist=[];
+state.mnHist.push({ok:ok,m:m,n:n});
+if(state.mnHist.length>50)state.mnHist=state.mnHist.slice(-50);
+saveState();renderMinesHist()}
 
 async function mnStart(){if(mnGame)return;
 let bet=parseInt($('mn-bet').value,10);
@@ -1439,7 +1455,7 @@ else{const er=r&&r.error;
 if(er==='busy'){
 const s=await apiPost('/api/mines/state',{initData:tg.initData||''});
 if(s&&s.ok&&s.game){mnRestore(s.game);toast('↩️ Вернул твой незавершённый раунд')}
-else toast('Сервер занят — перезапусти мини-апп',true)}
+else toast('Раунд ещё на сервере — подожди пару минут, он освободится сам',true)}
 else{$('mn-info').innerText=er==='wallet'?'Не хватает лун (сервер)':'Сервер недоступен';
 toast($('mn-info').innerText,true);haptic('heavy')}}}
 
@@ -1447,7 +1463,6 @@ function mnPick(i){if(!mnGame)return;
 if(mnGame.picked.includes(i))return;
 const cells=$('mn-grid').children;
 const cell=cells[i];
-// подсветка выбора сразу, результат (мишка/бомба) — после ответа сервера
 if(cell){cell.classList.add('safe');cell.style.opacity='.55'}
 haptic('light');
 apiPost('/api/mines/pick',{initData:tg.initData||'',gameId:mnGame.id,cell:i}).then(r=>{
@@ -1455,7 +1470,6 @@ if(!mnGame)return;
 if(r&&r.ok&&!r.boom){
 mnGame.picked.push(i);
 mnGame.mult=(r.mult!=null)?r.mult:mnMult(mnGame.mines,mnGame.picked.length);
-if(r.wallet!=null){state.wallet=r.wallet;saveState()}
 sfx('cellok');
 renderMinesActive()}
 else if(r&&r.ok&&r.boom){
@@ -1475,12 +1489,13 @@ setTimeout(()=>{if(d.textContent==='❄️'){d.className='mn-cell bomb';d.textCo
 else if(mnGame&&mnGame.picked.indexOf(j)>=0){d.className='mn-cell safe';d.textContent='🐻'}
 else{d.className='mn-cell';d.textContent='❄️';d.style.opacity='.3'}}
 sfx('cellboom');haptic('heavy');
-if(mnGame)mnHist.push({ok:false,m:mnGame.mult,n:'-'+mnGame.bet});
+if(mnGame)mnPush(false,mnGame.mult,'-'+mnGame.bet);
 mnFairLast={hash:(r&&r.hash)||mnGame.hash,seed:r.seed,mines:r.minesN!=null?r.minesN:mnGame.mines,bet:mnGame.bet};
 mnGame=null;
 $('mn-info').innerText='💥 Мина! Раунд проигран';
 $('mn-cash').style.display='none';
-renderMinesHist();
+const bi=$('mn-bet');if(bi)bi.disabled=false;
+const st=$('mn-start');if(st){st.disabled=false;st.innerText='Игра 🎄'}
 setTimeout(renderMinesIdle,1500)}
 
 async function mnCashout(){if(!mnGame||mnGame.picked.length===0)return;
@@ -1490,7 +1505,7 @@ if(r&&r.ok){
 sfx('win');haptic('success');
 state.wallet=r.wallet;saveState();
 const m=r.mult||g2.mult;
-mnHist.push({ok:true,m:m,n:'+'+r.win});
+mnPush(true,m,'+'+r.win);
 const cells=$('mn-grid').children;
 for(let j=0;j<cells.length;j++){const d=cells[j];
 d.removeAttribute('onclick');
@@ -1500,6 +1515,8 @@ mnFairLast={hash:r.hash,seed:r.seed,mines:g2.mines,bet:g2.bet};
 mnGame=null;
 $('mn-info').innerText=`🎉 Забрал x${m.toFixed(2)} → +${r.win} 🌙`;
 $('mn-cash').style.display='none';
+const bi=$('mn-bet');if(bi)bi.disabled=false;
+const st=$('mn-start');if(st){st.disabled=false;st.innerText='Игра 🎄'}
 renderMinesHist();updateHUD()}
 else{toast('Не удалось забрать — сервер недоступен',true);haptic('heavy')}}
 
@@ -1517,8 +1534,10 @@ else html+='<br>Сид раскроется, когда раунд законч�
 html+='</div>'}
 b.innerHTML=html;$('fair').style.display='flex'}
 
-function mnSetBet(n){$('mn-bet').value=n;sfx('click')}
-function mnAddBet(n){let v=parseInt($('mn-bet').value,10)||0;v=Math.min(MN_MAX,v+n);$('mn-bet').value=v;sfx('click')}
+function mnSetBet(n){if(mnGame){toast('Во время раунда ставку менять нельзя',true);return}
+$('mn-bet').value=n;sfx('click')}
+function mnAddBet(n){if(mnGame){toast('Во время раунда ставку менять нельзя',true);return}
+let v=parseInt($('mn-bet').value,10)||0;v=Math.min(MN_MAX,v+n);$('mn-bet').value=v;sfx('click')}
 
 // ===== ГЛАВНЫЙ ЦИКЛ =====
 let lastFrame=performance.now(),runnerAcc=0,crashAcc=0,menuAcc=0;
