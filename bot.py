@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
 from telebot.types import LabeledPrice, InlineKeyboardMarkup, InlineKeyboardButton
 
-BOT_TOKEN = "9174710090:AAELUzQyyWbPxlZEMPtIIH0haf7ijYYNmMA"
+BOT_TOKEN = "9174710090:AAELUzQyyWbPxlZEMPtIIH0haf7ijYYNmMA"  # ⚠️ ЗАМЕНИ на новый после /revoke в @BotFather!
 ADMIN_ID = 8834515141
 APP_SHORT_NAME = "app"
 BOT_USERNAME = "MishkaRunGame_bot"
@@ -46,6 +46,8 @@ RESULTS = {}
 LOCK = threading.Lock()
 ONLINE_SEC = 180
 
+AVATAR_IDS = ["snow", "star", "bear", "gift", "rocket", "crown", "fire", "gem", "santa", "tree"]
+
 # ============================================================
 # КРАШ: серверные раунды с реальными ставками игроков.
 # bet = окно ставок РОВНО 10 секунд, fly = полёт.
@@ -55,18 +57,28 @@ ONLINE_SEC = 180
 # икса (математически), выплата РОВНО на заданном иксе.
 # ============================================================
 CRASH_EPOCH = 1767225600000
-CRASH_BET_MS = 10000      # окно ставок: ровно 10 секунд
+CRASH_BET_MS = 10000
 CRASH_GROWTH = 0.06
 CRASH_MAXX = 4.1
 CRASH_MIN_AMT = 10
 CRASH_MAX_AMT = 5000
 CRASH_BETS = {}
 
-# Каталог подарков на сервере (цены в лунах)
-GIFT_CATALOG = {
-    "tg15": {"name": "Мишка", "coins": 3000},
-    "tg25": {"name": "Подарочек", "coins": 5000},
-}
+# ============================================================
+# v24 МИНЫ 7x7 с provably fair:
+# - при старте создаётся случайный seed, игроку отдаётся ТОЛЬКО
+#   его SHA-256-хэш (seed保密 до конца раунда);
+# - позиции мин детерминированно выводятся из seed:
+#   cell_k = sha256(seed + ":" + k) — их может пересчитать любой;
+# - после конца раунда (взрыв или забрал) seed раскрывается,
+#   игрок сверяет SHA-256(seed) == hash и пересчитывает позиции.
+# ============================================================
+MINES_CELL = 49
+MINES_MIN = 1
+MINES_MAX = 48
+MINES_BET_MIN = 10
+MINES_BET_MAX = 5000
+MINES_GAMES = {}
 
 
 def load_json(path, default):
@@ -94,9 +106,6 @@ def load_all():
     MARKET = load_json(MARKET_FILE, [])
     SEASON = load_json(SEASON_FILE, {"num": "", "paid": False})
     PROMOS = load_json(PROMOS_FILE, {})
-    # v23.1: дефолтные промокоды создаются ТОЛЬКО если их ещё нет.
-    # Коды, созданные командой /promocode, переживают перезапуск.
-    # Старые коды (MISHKA10) удаляются, если ещё остались.
     _promo_changed = False
     for legacy in ("MISHKA10",):
         if legacy in PROMOS:
@@ -138,22 +147,18 @@ def cr_hash(n):
 
 
 def cr_mult_of(idx):
-    # Куб распределения: ~50% раундов до x1.40, ~68% до x2.00,
-    # только ~13% выше x3.00 и ~1% до x4.00 — высокие иксы редки.
     r = cr_hash((idx * 2654435761) % 4294967296)
     m = 1.01 + (r ** 3) * (CRASH_MAXX - 1.01)
     return round(max(1.01, min(CRASH_MAXX, m)), 2)
 
 
 def cr_fly_ms(m):
-    # Одна формула для всех иксов: полёт = log(икс)/темп.
     if m <= 1.0:
         return 0
     return int(math.log(m) / CRASH_GROWTH * 1000)
 
 
 def cr_rate_of(idx):
-    """Темп роста икса раунда: exp(rate*t) доходит ровно до точки взрыва."""
     m = cr_mult_of(idx)
     fly = cr_fly_ms(m)
     if fly <= 0:
@@ -162,11 +167,9 @@ def cr_rate_of(idx):
 
 
 def cr_round_dur(idx):
-    """Длительность раунда: окно ставок + полёт этого раунда."""
     return CRASH_BET_MS + cr_fly_ms(cr_mult_of(idx))
 
 
-# --- КРАШ: якорь раундов (точно синхронизирован, без перепрыгов) ---
 CRASH_ANCHOR = {"idx": None, "start": 0}
 
 
@@ -206,20 +209,15 @@ def cr_mult_at(ms):
 
 
 def cr_auto_cross_ms(idx, auto):
-    """Точный момент пересечения авто-икса (мс от начала полёта).
-    Считается математически: exp(rate*t) == auto. Выплата засчитывается
-    РОВНО на заданном иксе — независимо от нагрузки сервера."""
     cap = cr_mult_of(idx)
     if auto is None or auto <= 1.0 or auto >= cap:
-        return None  # авто выше точки взрыва — не сработает никогда
+        return None
     fly = cr_fly_ms(cap)
     rate = math.log(cap) / (fly / 1000.0)
     return int(math.log(auto) / rate * 1000)
 
 
 def cr_settle_auto(idx, ms):
-    """Авто-вывод по ТОЧНОМУ времени пересечения. Начисляется ровно
-    тот икс, который задал игрок, а не икс 'на момент проверки'."""
     with LOCK:
         rd = CRASH_BETS.get(idx)
         if not rd:
@@ -239,7 +237,7 @@ def cr_settle_auto(idx, ms):
             if cross is None:
                 continue
             if t_fly >= cross:
-                mx = round(auto, 2)  # РОВНО икс игрока, не текущий
+                mx = round(auto, 2)
                 win = int(b["amt"] * mx)
                 p = PLAYERS.get(uid)
                 if p:
@@ -252,9 +250,6 @@ def cr_settle_auto(idx, ms):
 
 
 def crash_auto_loop():
-    """Фоновый цикл: каждые ~100 мс проверяет пересечения авто-иксов.
-    Сам икс выплаты математический — погрешность только в моменте
-    зачисления (до 100 мс), но не в его размере."""
     while True:
         try:
             ms = int(time.time() * 1000)
@@ -277,8 +272,6 @@ def cr_state_response(user, ms):
         phase = "bet"
         m = 1.0
         rate = cr_rate_of(idx)
-    # Расписание ближайших раундов: клиент считает фазы локально
-    # — ни один полёт не пропускается, даже x1.01 (0.2 с).
     _, start = cr_anchor(ms)
     sched = []
     s_idx, s_start = idx, start
@@ -296,7 +289,10 @@ def cr_state_response(user, ms):
                      if time.time() - float(p.get("ts", 0) or 0) < ONLINE_SEC)
     bets = []
     for uid, b in rd.items():
-        bets.append({"uid": uid, "name": b.get("name") or "Игрок", "amt": b["amt"],
+        p = PLAYERS.get(uid) or {}
+        bets.append({"uid": uid, "name": b.get("name") or "Игрок",
+                     "avatar": p.get("avatar") or "snow",
+                     "amt": b["amt"],
                      "cash": bool(b.get("cash")),
                      "mult": float(b["cash"]) if b.get("cash") else (m if ph == "fly" else 0.0)})
     my = None
@@ -319,12 +315,39 @@ def cr_state_response(user, ms):
             "start": start, "schedule": sched}
 
 
+# ============================================================
+# v24 МИНЫ: provably fair helpers
+# ============================================================
+def mn_positions(seed, n_mines):
+    """Позиции мин детерминированно из seed. Может пересчитать любой:
+    k-й выбор = sha256(seed + ':' + k), берём остаток от деления на
+    количество оставшихся клеток и вытаскиваем элемент."""
+    arr = list(range(MINES_CELL))
+    pos = []
+    k = 0
+    while len(pos) < n_mines and arr:
+        h = int(hashlib.sha256(f"{seed}:{k}".encode()).hexdigest()[:12], 16)
+        c = h % len(arr)
+        pos.append(arr.pop(c))
+        k += 1
+    return pos
+
+
+def mn_mult_of(mines, picks):
+    """Честный множитель: 0.97 * C(49,i)/C(49-m,i) — та же формула, что в клиенте."""
+    if picks <= 0:
+        return 1.0
+    m = 0.97
+    for j in range(picks):
+        m *= (MINES_CELL - j) / (MINES_CELL - mines - j)
+    return math.floor(m * 100) / 100.0
+
+
 def player_level(p):
     return min(50, 1 + int(p.get("best", 0) or 0) // 300)
 
 
 def ensure_season():
-    """Смена недели: выплата призов сезона и война кланов, сброс очков у ВСЕХ."""
     global SEASON
     wk = week_num()
     with LOCK:
@@ -425,7 +448,6 @@ def remove_request(rid):
 
 
 def merge_user(user, data):
-    """Баланс = клиент + серверные начисления. Очки сезона = рекорд − старт недели."""
     uid = str(user.get("id", ""))
     if not uid:
         return None
@@ -452,6 +474,9 @@ def merge_user(user, data):
         else:
             season_start = int(old.get("best", 0) or 0) if old else best_new
         pts = max(0, best_new - season_start)
+        # v24: аватарка — принимает только валидные id, иначе прежняя
+        av = data.get("avatar")
+        avatar = av if av in AVATAR_IDS else (old.get("avatar") or "snow")
         rec = {
             "id": uid,
             "username": (user.get("username") or "").lstrip("@"),
@@ -462,6 +487,7 @@ def merge_user(user, data):
             "inv": inv,
             "skins": skins,
             "currentSkin": data.get("currentSkin") if data.get("currentSkin") in skins else old.get("currentSkin") or "bear",
+            "avatar": avatar,
             "boostUntil": max(int(old.get("boostUntil", 0) or 0), int(data.get("boostUntil", 0) or 0)),
             "passUntil": max(int(old.get("passUntil", 0) or 0), int(data.get("passUntil", 0) or 0)),
             "clan": old.get("clan"),
@@ -482,7 +508,7 @@ def grant_or_create(uid, kind, n):
         if not p:
             PLAYERS[uid] = {"id": uid, "username": "", "name": "Игрок",
                             "wallet": 0, "stars": 0, "best": 0, "inv": [], "skins": [],
-                            "currentSkin": "bear", "boostUntil": 0, "passUntil": 0,
+                            "currentSkin": "bear", "avatar": "snow", "boostUntil": 0, "passUntil": 0,
                             "clan": None, "gifted": [],
                             "delta": 0, "sdelta": 0, "grants": [],
                             "seasonNum": week_num(), "seasonStart": 0, "seasonPts": 0, "ts": 0}
@@ -565,6 +591,7 @@ def cmd_data(message):
            f"Заявок на вывод: <b>{len(REQUESTS)}</b>\n"
            f"Лотов на обмене: <b>{len(MARKET)}</b>\n"
            f"Кланов: <b>{len(CLANS)}</b>\n"
+           f"Активных раундов мин: <b>{len(MINES_GAMES)}</b>\n"
            f"Сезон: <b>{SEASON.get('num', '—')}</b>")
     bot.send_message(message.chat.id, txt, parse_mode="HTML")
 
@@ -574,7 +601,6 @@ def cmd_promocode(message):
     if message.from_user.id != ADMIN_ID:
         return
     parts = message.text.split()
-    # /promocode del КОД — удалить код навсегда (больше не работает)
     if len(parts) >= 3 and parts[1].lower() == "del":
         code = parts[2].upper()
         with LOCK:
@@ -845,6 +871,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 named.sort(key=lambda p: p.get("best", 0), reverse=True)
                 top = [{"id": p["id"], "name": "@" + p["username"], "best": p.get("best", 0),
                         "wallet": p.get("wallet", 0),
+                        "avatar": p.get("avatar") or "snow",
                         "online": (now - p.get("ts", 0)) < ONLINE_SEC} for p in named[:20]]
                 self._reply(200, json.dumps({"ok": True, "online": online, "total": len(players),
                                              "top": top}, ensure_ascii=False).encode("utf-8"))
@@ -855,6 +882,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                                      if p.get("username") and p.get("seasonNum") == week_num()],
                                     key=lambda kv: int(kv[1].get("seasonPts", 0) or 0), reverse=True)[:20]
                     top = [{"id": uid, "name": "@" + p["username"],
+                            "avatar": p.get("avatar") or "snow",
                             "pts": int(p.get("seasonPts", 0) or 0)}
                            for uid, p in ranked if int(p.get("seasonPts", 0) or 0) > 0]
                 secs_left = 7 * 86400 - (time.gmtime().tm_wday * 86400 + time.gmtime().tm_hour * 3600 +
@@ -898,8 +926,44 @@ class ApiHandler(BaseHTTPRequestHandler):
             except Exception:
                 data = {}
 
+            # ============================================================
+            # v24: ОТМЕНА ЗАЯВКИ (кнопка ❌ в игре).
+            # cancel=true — заявку убрать и сообщить игроку.
+            # Для покупки — вернуть луны, для вывода подарка — вернуть
+            # подарок в инвентарь, чтобы игрок не терял то, что оплатил.
+            # ============================================================
             if self.path.startswith("/api/requests/done"):
-                remove_request(data.get("id"))
+                rid = data.get("id")
+                cancel = bool(data.get("cancel"))
+                req = None
+                with LOCK:
+                    req = next((r for r in REQUESTS if r.get("id") == rid), None)
+                if req:
+                    uid = str(req.get("uid") or "")
+                    if cancel:
+                        remove_request(rid)
+                        if req.get("type") == "buy":
+                            grant_to(uid, "coins", int(req.get("n", 0) or 0))
+                            try:
+                                bot.send_message(int(uid), f"❌ Админ отменил заявку — {req.get('n', 0)} 🌙 возвращены. Перезайди в игру.")
+                            except Exception:
+                                pass
+                        elif req.get("type") == "gift":
+                            gid = req.get("id_gift") or req.get("gid") or None
+                            if gid:
+                                grant_to(uid, "gift", gid)
+                            try:
+                                bot.send_message(int(uid), "❌ Админ отменил заявку — подарок вернулся в инвентарь. Перезайди в игру.")
+                            except Exception:
+                                pass
+                        else:
+                            try:
+                                bot.send_message(int(uid), "❌ Твоя заявка отклонена админом.")
+                            except Exception:
+                                pass
+                        notify_admin(f"❌ Заявка {esc(rid)} отменена в приложении (игрок {esc(req.get('name'))})")
+                    else:
+                        remove_request(rid)
                 self._reply(200, b'{"ok": true}')
 
             elif self.path.startswith("/api/sync"):
@@ -934,12 +998,19 @@ class ApiHandler(BaseHTTPRequestHandler):
                 with LOCK:
                     online = sum(1 for p in PLAYERS.values()
                                  if now - float(p.get("ts", 0) or 0) < ONLINE_SEC)
+                mg = MINES_GAMES.get(uid)
+                mines_active = None
+                if mg:
+                    mines_active = {"id": uid, "mines": mg["mines"], "bet": mg["bet"],
+                                    "picked": mg["picked"], "hash": mg["hash"]}
                 payload = {"ok": True,
                            "you": {"id": rec["id"], "name": rec["name"], "wallet": rec["wallet"],
                                    "stars": rec["stars"], "best": rec["best"], "inv": rec.get("inv", []),
                                    "skins": rec.get("skins", []), "currentSkin": rec.get("currentSkin"),
+                                   "avatar": rec.get("avatar") or "snow",
                                    "boostUntil": rec.get("boostUntil", 0), "level": lvl,
                                    "seasonPts": rec.get("seasonPts", 0)},
+                           "minesActive": mines_active,
                            "clanName": rec.get("clan"),
                            "grant": [],
                            "online": online, "total": len(PLAYERS),
@@ -971,10 +1042,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                             else:
                                 used.append(uid)
                                 save_json(PROMOS_FILE, PROMOS)
-                                # v23.1: сервер НЕ начисляет луны — их начисляет
-                                # приложение и присылает при следующей синхронизации.
-                                # Раньше было двойное начисление (сервер + приложение),
-                                # из-за чего игроки получали вдвое больше.
                                 reward = int(pr.get("reward", 0))
                 if err:
                     self._reply(200, json.dumps({"ok": False, "error": err}).encode("utf-8"))
@@ -986,8 +1053,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._reply(200, json.dumps({"ok": True, "reward": reward}).encode("utf-8"))
 
             elif self.path.startswith("/api/buygift"):
-                # Покупка подарка лунами: списывает сервер, кладёт подарок
-                # в инвентарь, шлёт админу сообщение в бот и создаёт заявку.
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
                     self._reply(401, b'{"ok": false, "error": "auth"}')
@@ -1015,7 +1080,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                     wallet = me["wallet"]
                 req = {"type": "buy", "uid": uid,
                        "username": (user.get("username") or "").lstrip("@"),
-                       "name": display_name(user), "gift": g["name"], "n": price}
+                       "name": display_name(user), "gift": g["name"], "n": price,
+                       "id_gift": gid}
                 add_request(req)
                 notify_admin(f"🛒🛒🛒 ПОКУПКА ПОДАРКА!\n\nИгрок: {esc(req['name'])}\nID: <code>{uid}</code>\n"
                              f"Подарок: {esc(g['name'])} за {price} 🌙\n\n"
@@ -1031,10 +1097,140 @@ class ApiHandler(BaseHTTPRequestHandler):
                 req["uid"] = str(user.get("id", "")) or str(req.get("uid", ""))
                 req["username"] = (user.get("username") or "").lstrip("@")
                 req["name"] = display_name(user)
+                if req.get("type") == "gift" and req.get("id"):
+                    req["id_gift"] = req.get("id")
                 rid = add_request(req)
                 if rid:
                     notify_admin_request(req)
                 self._reply(200, json.dumps({"ok": True, "id": rid}, ensure_ascii=False).encode("utf-8"))
+
+            # ============================================================
+            # v24 МИНЫ: старт / вскрытие / забрать / состояние
+            # ============================================================
+            elif self.path.startswith("/api/mines/start"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                try:
+                    mines = int(data.get("mines") or 0)
+                    bet = int(data.get("bet") or 0)
+                except Exception:
+                    mines, bet = 0, 0
+                if not (MINES_MIN <= mines <= MINES_MAX):
+                    self._reply(200, b'{"ok": false, "error": "range"}')
+                    return
+                if bet < MINES_BET_MIN or bet > MINES_BET_MAX:
+                    self._reply(200, b'{"ok": false, "error": "range"}')
+                    return
+                with LOCK:
+                    me = PLAYERS.get(uid)
+                    if not me:
+                        self._reply(200, b'{"ok": false, "error": "nouser"}')
+                        return
+                    if uid in MINES_GAMES:
+                        self._reply(200, b'{"ok": false, "error": "busy"}')
+                        return
+                    if int(me.get("wallet", 0) or 0) < bet:
+                        self._reply(200, b'{"ok": false, "error": "wallet"}')
+                        return
+                    me["wallet"] = int(me.get("wallet", 0) or 0) - bet
+                    me["ts"] = time.time()
+                    save_players()
+                    wallet = me["wallet"]
+                seed = f"{uid}:{int(time.time()*1000)}:{os.urandom(8).hex()}"
+                ghash = hashlib.sha256(seed.encode()).hexdigest()
+                MINES_GAMES[uid] = {"mines": mines, "bet": bet, "seed": seed,
+                                    "hash": ghash, "picked": [], "created": time.time()}
+                self._reply(200, json.dumps({"ok": True, "wallet": wallet,
+                                             "game": {"id": uid, "mines": mines, "bet": bet, "hash": ghash}}).encode("utf-8"))
+
+            elif self.path.startswith("/api/mines/pick"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                try:
+                    cell = int(data.get("cell", -1))
+                except Exception:
+                    cell = -1
+                with LOCK:
+                    g = MINES_GAMES.get(uid)
+                    if not g:
+                        self._reply(200, b'{"ok": false, "error": "nogame"}')
+                        return
+                    if cell < 0 or cell >= MINES_CELL or cell in g["picked"]:
+                        self._reply(200, b'{"ok": false, "error": "bad"}')
+                        return
+                    mines = mn_positions(g["seed"], g["mines"])
+                    me = PLAYERS.get(uid)
+                    if me:
+                        me["ts"] = time.time()
+                        save_players()
+                    if cell in mines:
+                        pos = list(mines)
+                        seed = g["seed"]
+                        ghash = g["hash"]
+                        mmines, mbet = g["mines"], g["bet"]
+                        MINES_GAMES.pop(uid, None)
+                        self._reply(200, json.dumps({"ok": True, "boom": True,
+                                                     "mines": pos, "seed": seed, "hash": ghash,
+                                                     "minesN": mmines, "bet": mbet}).encode("utf-8"))
+                        return
+                    g["picked"].append(cell)
+                    mult = mn_mult_of(g["mines"], len(g["picked"]))
+                    self._reply(200, json.dumps({"ok": True, "mult": mult}).encode("utf-8"))
+                        return  # (недостижимо, но сохраняет структуру)
+                self._reply(200, b'{"ok": false}')
+
+            elif self.path.startswith("/api/mines/cashout"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                with LOCK:
+                    g = MINES_GAMES.get(uid)
+                    if not g:
+                        self._reply(200, b'{"ok": false, "error": "nogame"}')
+                        return
+                    if not g["picked"]:
+                        self._reply(200, b'{"ok": false, "error": "nopick"}')
+                        return
+                    mult = mn_mult_of(g["mines"], len(g["picked"]))
+                    win = int(g["bet"] * mult)
+                    pos = mn_positions(g["seed"], g["mines"])
+                    seed, ghash = g["seed"], g["hash"]
+                    me = PLAYERS.get(uid)
+                    if not me:
+                        MINES_GAMES.pop(uid, None)
+                        self._reply(200, b'{"ok": false, "error": "nouser"}')
+                        return
+                    me["wallet"] = int(me.get("wallet", 0) or 0) + win
+                    me["ts"] = time.time()
+                    save_players()
+                    wallet = me["wallet"]
+                    MINES_GAMES.pop(uid, None)
+                self._reply(200, json.dumps({"ok": True, "win": win, "mult": mult,
+                                             "mines": pos, "seed": seed, "hash": ghash,
+                                             "wallet": wallet}).encode("utf-8"))
+
+            elif self.path.startswith("/api/mines/state"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                with LOCK:
+                    g = MINES_GAMES.get(uid)
+                    if not g:
+                        self._reply(200, b'{"ok": false, "game": false}')
+                        return
+                    out = {"ok": True, "game": {"id": uid, "mines": g["mines"], "bet": g["bet"],
+                                                "picked": g["picked"], "hash": g["hash"]}}
+                self._reply(200, json.dumps(out).encode("utf-8"))
 
             elif self.path.startswith("/api/clan"):
                 user = validate_init_data(data.get("initData", ""))
@@ -1252,7 +1448,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if ph != "bet":
                     self._reply(200, b'{"ok": false, "error": "closed"}')
                     return
-                # ставка принимается только пока окно открыто минимум 300 мс
                 if left < 300:
                     self._reply(200, b'{"ok": false, "error": "closed"}')
                     return
@@ -1303,8 +1498,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                     self._reply(200, b'{"ok": false, "error": "closed"}')
                     return
                 m = cr_mult_at(ms)
-                # авто-забор: засчитываем РОВНО заданный икс (auto),
-                # а не икс на момент получения запроса
                 auto = data.get("auto")
                 if auto is not None:
                     try:
