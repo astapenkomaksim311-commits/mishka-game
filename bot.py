@@ -1107,46 +1107,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             # ============================================================
             # v24 МИНЫ: старт / вскрытие / забрать / состояние
             # ============================================================
-            elif self.path.startswith("/api/mines/start"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                try:
-                    mines = int(data.get("mines") or 0)
-                    bet = int(data.get("bet") or 0)
-                except Exception:
-                    mines, bet = 0, 0
-                if not (MINES_MIN <= mines <= MINES_MAX):
-                    self._reply(200, b'{"ok": false, "error": "range"}')
-                    return
-                if bet < MINES_BET_MIN or bet > MINES_BET_MAX:
-                    self._reply(200, b'{"ok": false, "error": "range"}')
-                    return
-                with LOCK:
-                    me = PLAYERS.get(uid)
-                    if not me:
-                        self._reply(200, b'{"ok": false, "error": "nouser"}')
-                        return
-                    if uid in MINES_GAMES:
-                        self._reply(200, b'{"ok": false, "error": "busy"}')
-                        return
-                    if int(me.get("wallet", 0) or 0) < bet:
-                        self._reply(200, b'{"ok": false, "error": "wallet"}')
-                        return
-                    me["wallet"] = int(me.get("wallet", 0) or 0) - bet
-                    me["ts"] = time.time()
-                    save_players()
-                    wallet = me["wallet"]
-                seed = f"{uid}:{int(time.time()*1000)}:{os.urandom(8).hex()}"
-                ghash = hashlib.sha256(seed.encode()).hexdigest()
-                MINES_GAMES[uid] = {"mines": mines, "bet": bet, "seed": seed,
-                                    "hash": ghash, "picked": [], "created": time.time()}
-                self._reply(200, json.dumps({"ok": True, "wallet": wallet,
-                                             "game": {"id": uid, "mines": mines, "bet": bet, "hash": ghash}}).encode("utf-8"))
-
-            elif self.path.startswith("/api/mines/pick"):
+                        elif self.path.startswith("/api/mines/pick"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
                     self._reply(401, b'{"ok": false, "error": "auth"}')
@@ -1182,8 +1143,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     g["picked"].append(cell)
                     mult = mn_mult_of(g["mines"], len(g["picked"]))
                     self._reply(200, json.dumps({"ok": True, "mult": mult}).encode("utf-8"))
-                        return  # (недостижимо, но сохраняет структуру)
-                self._reply(200, b'{"ok": false}')
+                    return
 
             elif self.path.startswith("/api/mines/cashout"):
                 user = validate_init_data(data.get("initData", ""))
