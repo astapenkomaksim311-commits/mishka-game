@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
 from telebot.types import LabeledPrice, InlineKeyboardMarkup, InlineKeyboardButton
 
-BOT_TOKEN = "9174710090:AAErcSgy6x897t_SC4Lg3M_zbFfc-jTu7N4"
+BOT_TOKEN = "СЮДА_ТОКЕН"
 ADMIN_ID = 8834515141
 APP_SHORT_NAME = "app"
 BOT_USERNAME = "MishkaRunGame_bot"
@@ -312,15 +312,15 @@ def mn_positions(seed, n_mines):
 
 
 def mn_mult_of(mines, picks):
-    """Плавные иксы с потолком: максимум (все безопасные клетки) = 350*мин/48.
-    При 1 мине: 1-я клетка x1.04, максимум x7.29. При 48 минах: максимум x350."""
+    """Честная лестница как в обычных минах: 0.99 * произведение шансов.
+    1-я клетка всегда x1.01+; потолок x100 (при 48 минах максимум x48.51)."""
     if picks <= 0:
         return 1.0
-    safe = MINES_CELL - mines
-    if safe <= 0:
-        return 350.0
-    target = 350.0 * mines / 48.0
-    return math.floor(math.pow(target, picks / safe) * 100) / 100.0
+    m = 0.99
+    for j in range(picks):
+        m *= (MINES_CELL - j) / (MINES_CELL - mines - j)
+    m = min(m, 100.0)
+    return math.floor(m * 100) / 100.0
 
 
 def player_level(p):
