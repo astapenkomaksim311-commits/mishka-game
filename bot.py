@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
 from telebot.types import LabeledPrice, InlineKeyboardMarkup, InlineKeyboardButton
 
-BOT_TOKEN = "9174710090:AAHyAnYhh_g7S8IzA68oKZQS-VKvqosnFoc"
+BOT_TOKEN = "СЮДА_ТОКЕН"
 ADMIN_ID = 8834515141
 APP_SHORT_NAME = "app"
 BOT_USERNAME = "MishkaRunGame_bot"
@@ -48,14 +48,6 @@ ONLINE_SEC = 180
 
 AVATAR_IDS = ["snow", "star", "bear", "gift", "rocket", "crown", "fire", "gem", "santa", "tree"]
 
-# ============================================================
-# КРАШ: серверные раунды с реальными ставками игроков.
-# bet = окно ставок РОВНО 10 секунд, fly = полёт.
-# Раунды идут строго друг за другом. Сервер отдаёт РАСПИСАНИЕ
-# ближайших раундов — клиент считает фазы сам по серверному
-# времени. Авто-вывод считается по ТОЧНОМУ времени пересечения
-# икса (математически), выплата РОВНО на заданном иксе.
-# ============================================================
 CRASH_EPOCH = 1767225600000
 CRASH_BET_MS = 10000
 CRASH_GROWTH = 0.06
@@ -64,15 +56,6 @@ CRASH_MIN_AMT = 10
 CRASH_MAX_AMT = 5000
 CRASH_BETS = {}
 
-# ============================================================
-# v24 МИНЫ 7x7 с provably fair:
-# - при старте создаётся случайный seed, игроку отдаётся ТОЛЬКО
-#   его SHA-256-хэш (seed скрыт до конца раунда);
-# - позиции мин детерминированно выводятся из seed:
-#   cell_k = sha256(seed + ":" + k) — их может пересчитать любой;
-# - после конца раунда (взрыв или забрал) seed раскрывается,
-#   игрок сверяет SHA-256(seed) == hash и пересчитывает позиции.
-# ============================================================
 MINES_CELL = 49
 MINES_MIN = 1
 MINES_MAX = 48
@@ -80,7 +63,6 @@ MINES_BET_MIN = 10
 MINES_BET_MAX = 5000
 MINES_GAMES = {}
 
-# Каталог подарков на сервере (цены в лунах)
 GIFT_CATALOG = {
     "tg15": {"name": "Мишка", "coins": 3000},
     "tg25": {"name": "Подарочек", "coins": 5000},
@@ -112,8 +94,6 @@ def load_all():
     MARKET = load_json(MARKET_FILE, [])
     SEASON = load_json(SEASON_FILE, {"num": "", "paid": False})
     PROMOS = load_json(PROMOS_FILE, {})
-    # Дефолтные промокоды создаются ТОЛЬКО если их ещё нет.
-    # Коды, созданные командой /promocode, переживают перезапуск.
     _promo_changed = False
     for legacy in ("MISHKA10",):
         if legacy in PROMOS:
@@ -145,7 +125,6 @@ def week_num():
     return time.strftime("%G-%V")
 
 
-# --- КРАШ: детерминированные коэффициенты раундов (одинаково у всех) ---
 def cr_hash(n):
     h = n & 0xFFFFFFFF
     h = ((h ^ (h >> 16)) * 2246822519) & 0xFFFFFFFF
@@ -155,22 +134,18 @@ def cr_hash(n):
 
 
 def cr_mult_of(idx):
-    # Куб распределения: ~50% раундов до x1.40, ~68% до x2.00,
-    # только ~13% выше x3.00 и ~1% до x4.00 — высокие иксы редки.
     r = cr_hash((idx * 2654435761) % 4294967296)
     m = 1.01 + (r ** 3) * (CRASH_MAXX - 1.01)
     return round(max(1.01, min(CRASH_MAXX, m)), 2)
 
 
 def cr_fly_ms(m):
-    # Одна формула для всех иксов: полёт = log(икс)/темп.
     if m <= 1.0:
         return 0
     return int(math.log(m) / CRASH_GROWTH * 1000)
 
 
 def cr_rate_of(idx):
-    """Темп роста икса раунда: exp(rate*t) доходит ровно до точки взрыва."""
     m = cr_mult_of(idx)
     fly = cr_fly_ms(m)
     if fly <= 0:
@@ -179,11 +154,9 @@ def cr_rate_of(idx):
 
 
 def cr_round_dur(idx):
-    """Длительность раунда: окно ставок + полёт этого раунда."""
     return CRASH_BET_MS + cr_fly_ms(cr_mult_of(idx))
 
 
-# --- КРАШ: якорь раундов (точно синхронизирован, без перепрыгов) ---
 CRASH_ANCHOR = {"idx": None, "start": 0}
 
 
@@ -192,7 +165,7 @@ def cr_anchor(ms):
         idx = CRASH_ANCHOR["idx"]
         start = CRASH_ANCHOR["start"]
     else:
-        idx = int((ms - CRASH_EPOCH) // (CRASH_BET_MS + 20000))
+        idx = int((ms - CRASH_EPOCH) / (CRASH_BET_MS + 20000))
         start = CRASH_EPOCH + idx * (CRASH_BET_MS + 20000)
     while start > ms:
         idx -= 1
@@ -223,7 +196,6 @@ def cr_mult_at(ms):
 
 
 def cr_auto_cross_ms(idx, auto):
-    """Точный момент пересечения авто-икса (мс от начала полёта)."""
     cap = cr_mult_of(idx)
     if auto is None or auto <= 1.0 or auto >= cap:
         return None
@@ -233,8 +205,6 @@ def cr_auto_cross_ms(idx, auto):
 
 
 def cr_settle_auto(idx, ms):
-    """Авто-вывод по ТОЧНОМУ времени пересечения. Начисляется ровно
-    тот икс, который задал игрок, а не икс 'на момент проверки'."""
     with LOCK:
         rd = CRASH_BETS.get(idx)
         if not rd:
@@ -267,7 +237,6 @@ def cr_settle_auto(idx, ms):
 
 
 def crash_auto_loop():
-    """Фоновый цикл: каждые ~100 мс проверяет пересечения авто-иксов."""
     while True:
         try:
             ms = int(time.time() * 1000)
@@ -330,13 +299,7 @@ def cr_state_response(user, ms):
             "start": start, "schedule": sched}
 
 
-# ============================================================
-# v24 МИНЫ: provably fair helpers
-# ============================================================
 def mn_positions(seed, n_mines):
-    """Позиции мин детерминированно из seed. Может пересчитать любой:
-    k-й выбор = sha256(seed + ':' + k), остаток от деления на число
-    оставшихся клеток, вытаскиваем элемент."""
     arr = list(range(MINES_CELL))
     pos = []
     k = 0
@@ -349,13 +312,15 @@ def mn_positions(seed, n_mines):
 
 
 def mn_mult_of(mines, picks):
-    """Честный множитель: 0.97 * C(49,i)/C(49-m,i) — та же формула, что в клиенте."""
+    """Плавные иксы с потолком: максимум (все безопасные клетки) = 350*мин/48.
+    При 1 мине: 1-я клетка x1.04, максимум x7.29. При 48 минах: максимум x350."""
     if picks <= 0:
         return 1.0
-    m = 0.97
-    for j in range(picks):
-        m *= (MINES_CELL - j) / (MINES_CELL - mines - j)
-    return math.floor(m * 100) / 100.0
+    safe = MINES_CELL - mines
+    if safe <= 0:
+        return 350.0
+    target = 350.0 * mines / 48.0
+    return math.floor(math.pow(target, picks / safe) * 100) / 100.0
 
 
 def player_level(p):
@@ -363,7 +328,6 @@ def player_level(p):
 
 
 def ensure_season():
-    """Смена недели: выплата призов сезона и война кланов, сброс очков у ВСЕХ."""
     global SEASON
     wk = week_num()
     with LOCK:
@@ -464,7 +428,6 @@ def remove_request(rid):
 
 
 def merge_user(user, data):
-    """Баланс = клиент + серверные начисления. Очки сезона = рекорд − старт недели."""
     uid = str(user.get("id", ""))
     if not uid:
         return None
@@ -491,7 +454,6 @@ def merge_user(user, data):
         else:
             season_start = int(old.get("best", 0) or 0) if old else best_new
         pts = max(0, best_new - season_start)
-        # v24: аватарка — принимает только валидные id, иначе прежняя
         av = data.get("avatar")
         avatar = av if av in AVATAR_IDS else (old.get("avatar") or "snow")
         rec = {
@@ -769,7 +731,7 @@ def cb_requests(c):
             pass
 
 
-def grant_to(uid, kind, n, note=""):
+def grant_to(uid, kind, n):
     with LOCK:
         p = PLAYERS.get(uid)
         if not p:
@@ -889,7 +851,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 top = [{"id": p["id"], "name": "@" + p["username"], "best": p.get("best", 0),
                         "wallet": p.get("wallet", 0),
                         "avatar": p.get("avatar") or "snow",
-                        "online": (now - p.get("ts", 0)) < ONLINE_SEC} for p in named[:20]]
+                        "online": (now - p.get("ts", 0)) < ONLINE_SEC} for p in named[:50]]
                 self._reply(200, json.dumps({"ok": True, "online": online, "total": len(players),
                                              "top": top}, ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/season"):
@@ -943,11 +905,6 @@ class ApiHandler(BaseHTTPRequestHandler):
             except Exception:
                 data = {}
 
-            # ============================================================
-            # v24: ОТМЕНА ЗАЯВКИ (параметр cancel=true).
-            # Для покупки — вернуть луны, для вывода подарка — вернуть
-            # подарок в инвентарь, чтобы игрок не терял оплаченное.
-            # ============================================================
             if self.path.startswith("/api/requests/done"):
                 rid = data.get("id")
                 cancel = bool(data.get("cancel"))
@@ -960,7 +917,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if req.get("type") == "buy":
                         grant_to(uid, "coins", int(req.get("n", 0) or 0))
                         try:
-                            bot.send_message(int(uid), f"❌ Админ отменил заявку — {req.get('n', 0)} 🌙 возвращены. Перезайди в игру.")
+                            bot.send_message(int(uid), f"❌ Админ отклонил заявку — {req.get('n', 0)} 🌙 возвращены. Открой игру заново.")
                         except Exception:
                             pass
                     elif req.get("type") == "gift":
@@ -968,17 +925,28 @@ class ApiHandler(BaseHTTPRequestHandler):
                         if gid:
                             grant_to(uid, "gift", gid)
                         try:
-                            bot.send_message(int(uid), "❌ Админ отменил заявку — подарок вернулся в инвентарь. Перезайди в игру.")
+                            bot.send_message(int(uid), "❌ Админ отклонил заявку — подарок вернулся в инвентарь. Открой игру заново.")
                         except Exception:
                             pass
-                    else:
+                    elif req.get("type") == "stars":
                         try:
-                            bot.send_message(int(uid), "❌ Твоя заявка отклонена админом.")
+                            bot.send_message(int(uid), "❌ Твоя заявка на вывод отклонена админом.")
                         except Exception:
                             pass
-                    notify_admin(f"❌ Заявка отменена в приложении (игрок {esc(req.get('name'))})")
+                    notify_admin(f"❌ Заявка отклонена в приложении (игрок {esc(req.get('name'))})")
                 elif req:
                     remove_request(rid)
+                    uid = str(req.get("uid") or "")
+                    if req.get("type") == "buy":
+                        try:
+                            bot.send_message(int(uid), "✅ Подарок отправлен админом! Проверь чат с ботом.")
+                        except Exception:
+                            pass
+                    elif req.get("type") == "gift":
+                        try:
+                            bot.send_message(int(uid), "✅ Подарок отправлен админом! Проверь чат с ботом.")
+                        except Exception:
+                            pass
                 self._reply(200, b'{"ok": true}')
 
             elif self.path.startswith("/api/sync"):
@@ -1057,8 +1025,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                             else:
                                 used.append(uid)
                                 save_json(PROMOS_FILE, PROMOS)
-                                # Сервер НЕ начисляет луны — их начисляет
-                                # приложение и присылает при следующей синхронизации.
                                 reward = int(pr.get("reward", 0))
                 if err:
                     self._reply(200, json.dumps({"ok": False, "error": err}).encode("utf-8"))
@@ -1070,8 +1036,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._reply(200, json.dumps({"ok": True, "reward": reward}).encode("utf-8"))
 
             elif self.path.startswith("/api/buygift"):
-                # Покупка подарка лунами: списывает сервер, кладёт подарок
-                # в инвентарь, шлёт админу сообщение в бот и создаёт заявку.
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
                     self._reply(401, b'{"ok": false, "error": "auth"}')
@@ -1123,9 +1087,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                     notify_admin_request(req)
                 self._reply(200, json.dumps({"ok": True, "id": rid}, ensure_ascii=False).encode("utf-8"))
 
-            # ============================================================
-            # v24 МИНЫ: старт / вскрытие / забрать / состояние
-            # ============================================================
             elif self.path.startswith("/api/mines/start"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
@@ -1148,6 +1109,11 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if not me:
                         self._reply(200, b'{"ok": false, "error": "nouser"}')
                         return
+                    stale = MINES_GAMES.get(uid)
+                    if stale and time.time() - stale.get("created", 0) > 900:
+                        me["wallet"] = int(me.get("wallet", 0) or 0) + int(stale.get("bet", 0) or 0)
+                        MINES_GAMES.pop(uid, None)
+                        save_players()
                     if uid in MINES_GAMES:
                         self._reply(200, b'{"ok": false, "error": "busy"}')
                         return
@@ -1438,9 +1404,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                 notify_admin(f"🪙 Подарок монет: {display_name(user)} → {PLAYERS.get(to, {}).get('name')}: {n} 🪙")
                 self._reply(200, b'{"ok": true}')
 
-            # ============================================================
-            # КРАШ: состояние раунда / ставка / забрать
-            # ============================================================
             elif self.path.startswith("/api/crash/state"):
                 user = validate_init_data(data.get("initData", ""))
                 if user:
