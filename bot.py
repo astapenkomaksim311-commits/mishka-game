@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
 from telebot.types import LabeledPrice, InlineKeyboardMarkup, InlineKeyboardButton
 
-BOT_TOKEN = "9174710090:AAF1Kh-JGQZi0TsET0echFKutsskw5kX1aQ"
+BOT_TOKEN = "9174710090:AAFr30dxf2YzMyVHy6yMvj0Msvzge-RGSl4"
 ADMIN_ID = 8834515141
 APP_SHORT_NAME = "app"
 BOT_USERNAME = "MishkaRunGame_bot"
