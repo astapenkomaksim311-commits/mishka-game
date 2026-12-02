@@ -43,7 +43,7 @@ PLAYERS = {}
 REQUESTS = []
 SEASON = {"num": "", "paid": False}
 PROMOS = {}
-LOCK = threading.Lock()
+LOCK = threading.RLock()
 ONLINE_SEC = 180
 
 AVATAR_IDS = ["snow", "star", "bear", "gift", "rocket", "crown", "fire", "gem", "santa", "tree"]
