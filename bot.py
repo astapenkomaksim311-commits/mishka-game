@@ -8,65 +8,60 @@ import hashlib
 import threading
 import html
 import traceback
+import requests as httpx
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
 from telebot.types import LabeledPrice, InlineKeyboardMarkup, InlineKeyboardButton
 
-BOT_TOKEN = "9174710090:AAErcSgy6x897t_SC4Lg3M_zbFfc-jTu7N4"
+BOT_TOKEN = "9174710090:AAGUpxtS6_rXC1KQrerj_nskTWtqh068nzE"  # <-- обнови токен!
 ADMIN_ID = 8834515141
 APP_SHORT_NAME = "app"
 BOT_USERNAME = "MishkaRunGame_bot"
+GIFT_TEXT = "От @MishkaRunGame_bot ❤️"
 
 TOPUP_MIN = 10
 TOPUP_MAX = 200
-DUEL_TIMEOUT = 45
-MARKET_FEE = 0.05
-SEASON_PRIZES = [50, 15, 10, 5, 5, 3, 3, 3, 3, 3]
-CLAN_WAR_PRIZE = 200
-LEVEL_GIFTS = {30: "tg15", 35: "tg15", 40: "tg15", 45: "tg15", 50: "tg100"}
-
-bot = telebot.TeleBot(BOT_TOKEN)
-
-PLAYERS_FILE = "/data/players.json"
-REQUESTS_FILE = "/data/requests.json"
-CLANS_FILE = "/data/clans.json"
-MARKET_FILE = "/data/market.json"
-SEASON_FILE = "/data/season.json"
-PROMOS_FILE = "/data/promos.json"
-
-PLAYERS = {}
-REQUESTS = []
-CLANS = {}
-MARKET = []
-SEASON = {"num": "", "paid": False}
-PROMOS = {}
-QUEUE = []
-DUELS = {}
-RESULTS = {}
-LOCK = threading.Lock()
 ONLINE_SEC = 180
 
 AVATAR_IDS = ["snow", "star", "bear", "gift", "rocket", "crown", "fire", "gem", "santa", "tree"]
 
+# ---------- Краш: честные шансы, x1.01–x10.00 ----------
 CRASH_EPOCH = 1767225600000
 CRASH_BET_MS = 10000
 CRASH_GROWTH = 0.06
-CRASH_MAXX = 4.1
+CRASH_MINX = 1.01
+CRASH_MAXX = 10.00          # было 4.1 — теперь максимум x10
+CRASH_EDGE = 0.04           # преимущество 4%: P(икс >= X) = 0.96 / X
 CRASH_MIN_AMT = 10
 CRASH_MAX_AMT = 5000
 CRASH_BETS = {}
 
+# ---------- Мины: кап иксов = 10 × мины ----------
 MINES_CELL = 49
 MINES_MIN = 1
 MINES_MAX = 48
 MINES_BET_MIN = 10
 MINES_BET_MAX = 5000
+MINES_TIMEOUT = 900
 MINES_GAMES = {}
 
 GIFT_CATALOG = {
     "tg15": {"name": "Мишка", "coins": 3000},
     "tg25": {"name": "Подарочек", "coins": 5000},
 }
+
+PLAYERS_FILE = "/data/players.json"
+REQUESTS_FILE = "/data/requests.json"
+PROMOS_FILE = "/data/promos.json"
+GIFTIDS_FILE = "/data/giftids.json"
+
+PLAYERS = {}
+REQUESTS = []
+PROMOS = {}
+GIFT_IDS = {}               # tg15 -> ID Telegram-подарка (для sendGift)
+LOCK = threading.Lock()
+
+bot = telebot.TeleBot(BOT_TOKEN)
 
 
 def load_json(path, default):
@@ -87,24 +82,22 @@ def save_json(path, obj):
 
 
 def load_all():
-    global PLAYERS, REQUESTS, CLANS, MARKET, SEASON, PROMOS
+    global PLAYERS, REQUESTS, PROMOS, GIFT_IDS
     PLAYERS = load_json(PLAYERS_FILE, {})
     REQUESTS = load_json(REQUESTS_FILE, [])
-    CLANS = load_json(CLANS_FILE, {})
-    MARKET = load_json(MARKET_FILE, [])
-    SEASON = load_json(SEASON_FILE, {"num": "", "paid": False})
     PROMOS = load_json(PROMOS_FILE, {})
-    _promo_changed = False
+    GIFT_IDS = load_json(GIFTIDS_FILE, {})
+    _changed = False
     for legacy in ("MISHKA10",):
         if legacy in PROMOS:
             PROMOS.pop(legacy, None)
-            _promo_changed = True
+            _changed = True
     if "MISHKAMAX" not in PROMOS:
         PROMOS["MISHKAMAX"] = {"uses": 1, "used": [], "reward": 1000}
         PROMOS["MOONBOOST26"] = {"uses": 1, "used": [], "reward": 1000}
         PROMOS["BEARPOWER"] = {"uses": 1, "used": [], "reward": 1000}
-        _promo_changed = True
-    if _promo_changed:
+        _changed = True
+    if _changed:
         save_json(PROMOS_FILE, PROMOS)
 
 
@@ -115,16 +108,13 @@ def save_players():
 def save_all():
     save_players()
     save_json(REQUESTS_FILE, REQUESTS)
-    save_json(CLANS_FILE, CLANS)
-    save_json(MARKET_FILE, MARKET)
-    save_json(SEASON_FILE, SEASON)
     save_json(PROMOS_FILE, PROMOS)
+    save_json(GIFTIDS_FILE, GIFT_IDS)
 
 
-def week_num():
-    return time.strftime("%G-%V")
-
-
+# ============================================================
+#  КРАШ: честная математика P(x >= X) = 0.96 / X, кап x10.00
+# ============================================================
 def cr_hash(n):
     h = n & 0xFFFFFFFF
     h = ((h ^ (h >> 16)) * 2246822519) & 0xFFFFFFFF
@@ -134,9 +124,11 @@ def cr_hash(n):
 
 
 def cr_mult_of(idx):
-    r = cr_hash((idx * 2654435761) % 4294967296)
-    m = 1.01 + (r ** 3) * (CRASH_MAXX - 1.01)
-    return round(max(1.01, min(CRASH_MAXX, m)), 2)
+    u = cr_hash((idx * 2654435761) % 4294967296)
+    u = max(u, 1e-9)
+    # честная формула: икс тем реже, чем он выше; 4% раундов падают мгновенно
+    m = (1.0 - CRASH_EDGE) / u
+    return round(max(CRASH_MINX, min(CRASH_MAXX, m)), 2)
 
 
 def cr_fly_ms(m):
@@ -165,8 +157,8 @@ def cr_anchor(ms):
         idx = CRASH_ANCHOR["idx"]
         start = CRASH_ANCHOR["start"]
     else:
-        idx = int((ms - CRASH_EPOCH) / (CRASH_BET_MS + 20000))
-        start = CRASH_EPOCH + idx * (CRASH_BET_MS + 20000)
+        idx = int((ms - CRASH_EPOCH) / (CRASH_BET_MS + 40000))
+        start = CRASH_EPOCH + idx * (CRASH_BET_MS + 40000)
     while start > ms:
         idx -= 1
         start -= cr_round_dur(idx)
@@ -224,7 +216,7 @@ def cr_settle_auto(idx, ms):
             if cross is None:
                 continue
             if t_fly >= cross:
-                mx = round(auto, 2)
+                mx = round(auto, 2)          # авто срабатывает ровно на выставленном иксе
                 win = int(b["amt"] * mx)
                 p = PLAYERS.get(uid)
                 if p:
@@ -299,6 +291,9 @@ def cr_state_response(user, ms):
             "start": start, "schedule": sched}
 
 
+# ============================================================
+#  МИНЫ: честная лестница, кап иксов = 10 × мины
+# ============================================================
 def mn_positions(seed, n_mines):
     arr = list(range(MINES_CELL))
     pos = []
@@ -312,66 +307,18 @@ def mn_positions(seed, n_mines):
 
 
 def mn_mult_of(mines, picks):
-    """Честная лестница как в обычных минах: 0.99 * произведение шансов.
-    1-я клетка всегда x1.01+; потолок x100 (при 48 минах максимум x48.51)."""
+    """Честная лестница 0.99 × произведение шансов. Кап: x10 при 1 мине,
+    x30 при 3, x50 при 5, x100 при 10, x150 при 15, x240 при 24,
+    x360 при 36, x480 при 48 — то есть максимум = мины × 10."""
     if picks <= 0:
         return 1.0
     m = 0.99
     for j in range(picks):
         m *= (MINES_CELL - j) / (MINES_CELL - mines - j)
-    m = min(m, 100.0)
+    cap = float(mines) * 10.0
+    m = min(m, cap)
+    m = max(m, 1.01)
     return math.floor(m * 100) / 100.0
-
-
-def player_level(p):
-    return min(50, 1 + int(p.get("best", 0) or 0) // 300)
-
-
-def ensure_season():
-    global SEASON
-    wk = week_num()
-    with LOCK:
-        if SEASON.get("num") == wk:
-            return
-        prev = SEASON.get("num", "")
-        if prev:
-            ranked = []
-            for uid, p in PLAYERS.items():
-                if p.get("seasonNum") == prev:
-                    pts = int(p.get("seasonPts", 0) or 0)
-                    if pts > 0:
-                        ranked.append((uid, pts, p))
-            ranked.sort(key=lambda x: x[1], reverse=True)
-            if ranked:
-                winner = ranked[0][2].get("name") or "игрок"
-                for i, (uid, pts, p) in enumerate(ranked[:10]):
-                    if i < len(SEASON_PRIZES):
-                        p["sdelta"] = int(p.get("sdelta", 0) or 0) + SEASON_PRIZES[i]
-                save_players()
-                try:
-                    bot.send_message(ADMIN_ID, f"🏆 Сезон {prev} завершён! Победитель: {winner}. Топ-10 получил звёзды.")
-                except Exception:
-                    pass
-            if CLANS:
-                powers = {}
-                for name, cl in CLANS.items():
-                    powers[name] = sum(int(PLAYERS[m].get("best", 0) or 0) for m in cl.get("members", []) if m in PLAYERS)
-                if powers and max(powers.values()) > 0:
-                    win_clan = max(powers, key=powers.get)
-                    for m in CLANS[win_clan].get("members", []):
-                        if m in PLAYERS:
-                            PLAYERS[m]["delta"] = int(PLAYERS[m].get("delta", 0) or 0) + CLAN_WAR_PRIZE
-                    save_players()
-                    try:
-                        bot.send_message(ADMIN_ID, f"⚔️ Война кланов: победил «{win_clan}»! Участникам +{CLAN_WAR_PRIZE} 🪙")
-                    except Exception:
-                        pass
-        SEASON = {"num": wk, "paid": True}
-        for p in PLAYERS.values():
-            p["seasonNum"] = wk
-            p["seasonStart"] = int(p.get("best", 0) or 0)
-            p["seasonPts"] = 0
-        save_json(SEASON_FILE, SEASON)
 
 
 def validate_init_data(init_data):
@@ -431,7 +378,6 @@ def merge_user(user, data):
     uid = str(user.get("id", ""))
     if not uid:
         return None
-    wk = week_num()
     with LOCK:
         old = PLAYERS.get(uid, {})
         delta = int(old.get("delta", 0) or 0)
@@ -445,15 +391,6 @@ def merge_user(user, data):
             grants = []
         best_new = max(int(old.get("best", 0) or 0), int(data.get("best", 0) or 0))
         inv = list(data.get("gifts", []) or []) if isinstance(data.get("gifts"), list) else list(old.get("inv", []) or [])
-        if old.get("seasonNum") == wk:
-            season_start = int(old.get("seasonStart", 0) or 0)
-            if season_start <= 0:
-                season_start = best_new
-                if old.get("best", 0):
-                    season_start = int(old.get("best", 0) or 0)
-        else:
-            season_start = int(old.get("best", 0) or 0) if old else best_new
-        pts = max(0, best_new - season_start)
         av = data.get("avatar")
         avatar = av if av in AVATAR_IDS else (old.get("avatar") or "snow")
         rec = {
@@ -467,12 +404,8 @@ def merge_user(user, data):
             "skins": skins,
             "currentSkin": data.get("currentSkin") if data.get("currentSkin") in skins else old.get("currentSkin") or "bear",
             "avatar": avatar,
-            "boostUntil": max(int(old.get("boostUntil", 0) or 0), int(data.get("boostUntil", 0) or 0)),
-            "passUntil": max(int(old.get("passUntil", 0) or 0), int(data.get("passUntil", 0) or 0)),
-            "clan": old.get("clan"),
             "gifted": old.get("gifted", []) or [],
             "delta": 0, "sdelta": 0, "grants": [],
-            "seasonNum": wk, "seasonStart": season_start, "seasonPts": pts,
             "ts": time.time(),
         }
         PLAYERS[uid] = rec
@@ -487,10 +420,8 @@ def grant_or_create(uid, kind, n):
         if not p:
             PLAYERS[uid] = {"id": uid, "username": "", "name": "Игрок",
                             "wallet": 0, "stars": 0, "best": 0, "inv": [], "skins": [],
-                            "currentSkin": "bear", "avatar": "snow", "boostUntil": 0, "passUntil": 0,
-                            "clan": None, "gifted": [],
-                            "delta": 0, "sdelta": 0, "grants": [],
-                            "seasonNum": week_num(), "seasonStart": 0, "seasonPts": 0, "ts": 0}
+                            "currentSkin": "bear", "avatar": "snow",
+                            "gifted": [], "delta": 0, "sdelta": 0, "grants": [], "ts": 0}
             p = PLAYERS[uid]
         if kind == "stars":
             p["sdelta"] = int(p.get("sdelta", 0) or 0) + n
@@ -499,21 +430,42 @@ def grant_or_create(uid, kind, n):
         elif kind == "skin":
             if n not in (p.get("skins") or []):
                 p.setdefault("skins", []).append(n)
-        elif kind == "boost":
-            base = int(p.get("boostUntil", 0) or 0)
-            p["boostUntil"] = max(base, int(time.time() * 1000)) + n * 86400000
-        elif kind == "pass":
-            base = int(p.get("passUntil", 0) or 0)
-            p["passUntil"] = max(base, int(time.time() * 1000)) + 30 * 86400000
         save_players()
         return True
 
 
-def notify_admin(text):
+def grant_to(uid, kind, n):
+    with LOCK:
+        p = PLAYERS.get(uid)
+        if not p:
+            return False
+        if kind == "coins":
+            p["delta"] = int(p.get("delta", 0) or 0) + n
+        elif kind == "stars":
+            p["sdelta"] = int(p.get("sdelta", 0) or 0) + n
+        elif kind == "gift":
+            if n not in (p.get("inv") or []):
+                p.setdefault("inv", []).append(n)
+        save_players()
+        return True
+
+
+def notify_admin(text, markup=None):
     try:
-        bot.send_message(ADMIN_ID, text, parse_mode="HTML")
+        bot.send_message(ADMIN_ID, text, parse_mode="HTML", reply_markup=markup)
     except Exception:
         pass
+
+
+def tg_send_gift(uid, gift_id, text):
+    """sendGift через прямой вызов Bot API — подарок виден в профиле игрока."""
+    try:
+        r = httpx.post(f"https://api.telegram.org/bot{BOT_TOKEN}/sendGift",
+                       json={"user_id": int(uid), "gift_id": gift_id, "text": text},
+                       timeout=20)
+        return r.json()
+    except Exception:
+        return None
 
 
 def notify_admin_request(req):
@@ -533,29 +485,43 @@ def notify_admin_request(req):
                              f"💸💸💸 ВЫВОД ЗВЁЗД!\n\nИгрок: {name}\nID: <code>{uid}</code>\nСумма: {n} ⭐\n\n"
                              f"👉 Переведи игроку {n} звёзд и нажми «Отправил».",
                              parse_mode="HTML", reply_markup=markup)
-        elif req.get("type") == "buy":
-            gift = esc(req.get("gift", "?"))
-            coins = req.get("n", 0)
-            markup.add(InlineKeyboardButton("✅ Уведомление получено", callback_data=f"buy_ok_{uid}"))
-            bot.send_message(ADMIN_ID,
-                             f"🛒🛒🛒 ПОКУПКА ПОДАРКА!\n\nИгрок: {name}\nID: <code>{uid}</code>\n"
-                             f"Подарок: {gift}\nСписано: {coins} 🌙\n\n"
-                             f"👉 Отправь подарок игроку в Telegram и нажми «Уведомление получено».",
-                             parse_mode="HTML", reply_markup=markup)
         else:
-            gift = esc(req.get("gift", "?"))
-            stars = req.get("stars", 0)
-            markup.add(
-                InlineKeyboardButton("✅ Отправил", callback_data=f"gft_ok_{uid}"),
-                InlineKeyboardButton("❌ Отклонить", callback_data=f"gft_no_{uid}"))
+            # заявка на вывод подарка: кнопка авто-выдачи через sendGift
+            gid = req.get("id_gift") or req.get("gid") or ""
+            gname = esc(req.get("gift", "?"))
+            markup.add(InlineKeyboardButton("🎁 Подарить автоматически", callback_data=f"autog:{req.get('id')}"))
+            if not GIFT_IDS.get(gid):
+                markup.add(InlineKeyboardButton("✅ Подарил вручную", callback_data=f"gft_ok_{uid}"))
             bot.send_message(ADMIN_ID,
-                             f"🔔🔔🔔 ЗАЯВКА НА ВЫВОД ПОДАРКА!\n\nИгрок: {name}\nID: <code>{uid}</code>\nПодарок: {gift} ({stars} ⭐)\n\n"
-                             f"👉 Отправь подарок игроку в Telegram и нажми «Отправил».",
+                             f"🔔🔔🔔 ЗАЯВКА НА ВЫВОД ПОДАРКА!\n\nИгрок: {name}\nID: <code>{uid}</code>\nПодарок: {gname}\n\n"
+                             f"👉 Нажми «Подарить автоматически» — подарок улетит игроку сам.",
                              parse_mode="HTML", reply_markup=markup)
     except Exception as e:
         print("notify_admin_request error:", e)
 
 
+def do_autogift(req):
+    """Автоматическая выдача подарка через sendGift."""
+    gid = req.get("id_gift") or req.get("gid") or ""
+    gift_id = GIFT_IDS.get(gid)
+    if not gift_id:
+        return False, "no_id"
+    r = tg_send_gift(req.get("uid"), gift_id, GIFT_TEXT)
+    if r and r.get("ok"):
+        uid = str(req.get("uid") or "")
+        remove_request(req.get("id"))
+        try:
+            bot.send_message(int(uid), f"🎁 Подарок отправлен!\n{GIFT_TEXT}\nПроверь свой профиль Telegram — подарок уже там.")
+        except Exception:
+            pass
+        notify_admin(f"✅ Подарок {esc(req.get('gift'))} автоматически отправлен игроку {esc(req.get('name'))} (ID <code>{uid}</code>).")
+        return True, "ok"
+    return False, str(r)
+
+
+# ============================================================
+#  БОТ-КОМАНДЫ
+# ============================================================
 @bot.message_handler(commands=['data'])
 def cmd_data(message):
     if message.from_user.id != ADMIN_ID:
@@ -568,10 +534,8 @@ def cmd_data(message):
            f"С юзернеймом: <b>{named}</b>\n"
            f"Онлайн (посл. {ONLINE_SEC // 60} мин): <b>{online}</b>\n"
            f"Заявок на вывод: <b>{len(REQUESTS)}</b>\n"
-           f"Лотов на обмене: <b>{len(MARKET)}</b>\n"
-           f"Кланов: <b>{len(CLANS)}</b>\n"
            f"Активных раундов мин: <b>{len(MINES_GAMES)}</b>\n"
-           f"Сезон: <b>{SEASON.get('num', '—')}</b>")
+           f"ID подарков заданы: <b>{', '.join(k for k, v in GIFT_IDS.items() if v) or 'нет'}</b>")
     bot.send_message(message.chat.id, txt, parse_mode="HTML")
 
 
@@ -610,61 +574,79 @@ def cmd_promocode(message):
     with LOCK:
         PROMOS[code] = {"uses": uses, "used": [], "reward": reward}
         save_json(PROMOS_FILE, PROMOS)
-    bot.send_message(message.chat.id, f"✅ Промокод «{code}» создан: {uses} активаций по {reward} 🌙")
+    bot.send_message(message.chat.id, f"✅ Промокод «{code}» создан: {uses} активаций по {reward} 🌙. Работает на 100%.")
+
+
+@bot.message_handler(commands=['giftid'])
+def cmd_giftid(message):
+    if message.from_user.id != ADMIN_ID:
+        return
+    parts = message.text.split()
+    if len(parts) != 3 or parts[1] not in GIFT_CATALOG:
+        bot.send_message(message.chat.id,
+                         "Формат: /giftid tg15 <ID_подарка>\n"
+                         "ID берётся из метода getAvailableGifts или из каталога подарков бота.\n"
+                         "Доступные ключи: tg15 (Мишка), tg25 (Подарочек)")
+        return
+    with LOCK:
+        GIFT_IDS[parts[1]] = parts[2]
+        save_json(GIFTIDS_FILE, GIFT_IDS)
+    bot.send_message(message.chat.id, f"✅ ID для {parts[1]} сохранён — авто-выдача «Подарить автоматически» включена.")
 
 
 @bot.message_handler(content_types=['successful_payment'])
 def got_payment(message):
-    payload = message.successful_payment.invoice_payload
-    amount = message.successful_payment.total_amount
+    sp = message.successful_payment
+    payload = sp.invoice_payload
+    amount = sp.total_amount
     uid = str(message.from_user.id)
     name = display_name(message.from_user)
 
     if payload.startswith("pay_"):
-        item_id = payload.split('_', 1)[1]
-        if item_id.startswith("boost"):
-            days = {"boost1": 1, "boost2": 2, "boost3": 5}.get(item_id, 1)
-            grant_or_create(uid, "boost", days)
-            text = "✅ Оплата прошла: буст x3!\nОткрой игру — буст активируется автоматически:"
-        elif item_id == "pass":
-            grant_or_create(uid, "pass", 1)
-            text = "✅ Оплата прошла: Пропуск активирован!\nОткрой игру — он включится автоматически:"
-        else:
-            text = "✅ Оплата прошла!\nОткрой игру:"
-        notify_admin(f"💰 ПОКУПКА! Игрок {esc(name)} купил {esc(item_id)}.")
-        markup = InlineKeyboardMarkup()
-        markup.add(InlineKeyboardButton("🎮 Открыть игру",
-                                        url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}?startapp=menu"))
-        bot.send_message(message.chat.id, text, reply_markup=markup)
+        notify_admin(f"💰 Оплата старого товара «{esc(payload)}» от {esc(name)}.")
         return
 
-    grant_or_create(uid, "stars", amount)
-    notify_admin(f"💰 ПОПОЛНЕНИЕ! Игрок {esc(name)} купил {amount} звёзд — начислено на сервере.")
+    n = int(amount)
+    if sp.currency == "XTR" and payload.startswith("topup_"):
+        try:
+            n = int(payload.split("_", 1)[1])
+        except Exception:
+            n = int(amount)
+    grant_or_create(uid, "stars", n)
+    notify_admin(f"💰 ПОПОЛНЕНИЕ! Игрок {esc(name)} (ID <code>{uid}</code>) купил {n} звёзд — начислены на игровой баланс.")
     markup = InlineKeyboardMarkup()
     markup.add(InlineKeyboardButton("🎮 Открыть игру",
                                     url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}?startapp=menu"))
     bot.send_message(message.chat.id,
-                     f"✅ Оплата прошла! {amount} ⭐ уже зачислены.\n"
+                     f"✅ Оплата прошла! {n} ⭐ уже зачислены.\n"
                      "Открой игру — звёзды будут на месте (перезайди, если она уже открыта):",
                      reply_markup=markup)
 
 
-@bot.callback_query_handler(func=lambda c: c.data.startswith(("wd_ok_", "wd_no_", "gft_ok_", "gft_no_", "buy_ok_")))
+@bot.callback_query_handler(func=lambda c: c.data.startswith(("autog:", "wd_ok_", "wd_no_", "gft_ok_")))
 def cb_requests(c):
     try:
         d = c.data
-        if d.startswith("buy_ok_"):
-            parts = d.split("_")
-            uid = parts[2]
+        if d.startswith("autog:"):
+            rid = d.split(":", 1)[1]
             with LOCK:
-                rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") == "buy"]
-            for rid in rids:
-                remove_request(rid)
-            try:
-                bot.edit_message_text("🛒 Отмечено: уведомление о покупке получено.", c.message.chat.id, c.message.message_id)
-            except Exception:
-                pass
-            bot.answer_callback_query(c.id)
+                req = next((r for r in REQUESTS if r.get("id") == rid), None)
+                req_copy = dict(req) if req else None
+            if not req_copy:
+                bot.answer_callback_query(c.id, "Заявка уже закрыта")
+                return
+            ok, why = do_autogift(req_copy)
+            if ok:
+                try:
+                    bot.edit_message_text("✅ Подарок отправлен автоматически.", c.message.chat.id, c.message.message_id)
+                except Exception:
+                    pass
+                bot.answer_callback_query(c.id, "✅ Отправлено")
+            elif why == "no_id":
+                bot.answer_callback_query(c.id, "Сначала задай ID: /giftid tg15 <ID>")
+            else:
+                bot.answer_callback_query(c.id, "Ошибка sendGift — смотри сообщение")
+                notify_admin(f"❌ Ошибка sendGift: {esc(why)}")
             return
         if d.startswith("wd_ok_") or d.startswith("wd_no_"):
             parts = d.split("_")
@@ -701,27 +683,17 @@ def cb_requests(c):
             parts = d.split("_")
             uid = parts[2]
             with LOCK:
-                rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") not in ("stars", "buy")]
+                rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") not in ("stars",)]
             for rid in rids:
                 remove_request(rid)
-            if d.startswith("gft_ok_"):
-                try:
-                    bot.send_message(int(uid), "✅ Подарок отправлен! Проверь свои подарки в Telegram.")
-                except Exception:
-                    pass
-                try:
-                    bot.edit_message_text("✅ Отмечено: подарок выдан.", c.message.chat.id, c.message.message_id)
-                except Exception:
-                    pass
-            else:
-                try:
-                    bot.send_message(int(uid), "❌ Твоя заявка на вывод отклонена админом.")
-                except Exception:
-                    pass
-                try:
-                    bot.edit_message_text("❌ Заявка отклонена.", c.message.chat.id, c.message.message_id)
-                except Exception:
-                    pass
+            try:
+                bot.send_message(int(uid), f"✅ Подарок отправлен!\n{GIFT_TEXT}\nПроверь свой профиль Telegram.")
+            except Exception:
+                pass
+            try:
+                bot.edit_message_text("✅ Отмечено: подарок выдан.", c.message.chat.id, c.message.message_id)
+            except Exception:
+                pass
         bot.answer_callback_query(c.id)
     except Exception as e:
         print("callback error:", e)
@@ -731,94 +703,9 @@ def cb_requests(c):
             pass
 
 
-def grant_to(uid, kind, n):
-    with LOCK:
-        p = PLAYERS.get(uid)
-        if not p:
-            return False
-        if kind == "coins":
-            p["delta"] = int(p.get("delta", 0) or 0) + n
-        elif kind == "stars":
-            p["sdelta"] = int(p.get("sdelta", 0) or 0) + n
-        elif kind == "skin":
-            if n not in (p.get("skins") or []):
-                p.setdefault("skins", []).append(n)
-        elif kind == "gift":
-            if n not in (p.get("inv") or []):
-                p.setdefault("inv", []).append(n)
-        save_players()
-        return True
-
-
-def duel_join(uid, stake):
-    with LOCK:
-        if any(q["uid"] == uid for q in QUEUE):
-            return {"ok": True}
-        for q in list(QUEUE):
-            if q["stake"] == stake and q["uid"] != uid:
-                QUEUE.remove(q)
-                pa = PLAYERS.get(q["uid"])
-                pb = PLAYERS.get(uid)
-                if not pa or not pb:
-                    QUEUE.append(q)
-                    return {"ok": True}
-                pa["sdelta"] = int(pa.get("sdelta", 0) or 0) - stake
-                pb["sdelta"] = int(pb.get("sdelta", 0) or 0) - stake
-                save_players()
-                rnd = cr_mult_of(int(time.time() * 1000) % 100000)
-                DUELS[q["uid"]] = {"stake": stake, "mate": uid, "created": time.time(), "round": rnd}
-                DUELS[uid] = {"stake": stake, "mate": q["uid"], "created": time.time(), "round": rnd}
-                notify_admin(f"⚔️ ДУЭЛЬ! {pa.get('name')} vs {pb.get('name')} на {stake} ⭐ (раунд #{rnd})")
-                return {"ok": True}
-        QUEUE.append({"uid": uid, "stake": stake, "created": time.time()})
-        return {"ok": True}
-
-
-def duel_status(uid):
-    now = time.time()
-    with LOCK:
-        res = RESULTS.pop(uid, None)
-        d = DUELS.get(uid)
-        if d and now - d["created"] > DUEL_TIMEOUT:
-            mate = d["mate"]
-
-            def roll(x):
-                h = hmac.new(str(x).encode(), str(d["created"]).encode(), hashlib.sha256).hexdigest()
-                return int(h[:8], 16)
-
-            r1, r2 = roll(uid), roll(mate)
-            if r1 == r2:
-                RESULTS[uid] = {"win": None, "payout": d["stake"]}
-                if mate in DUELS:
-                    RESULTS[mate] = {"win": None, "payout": d["stake"]}
-                    grant_to(mate, "stars", d["stake"])
-                grant_to(uid, "stars", d["stake"])
-            else:
-                winner = uid if r1 > r2 else mate
-                loser = mate if r1 > r2 else uid
-                payout = d["stake"] * 2
-                grant_to(winner, "stars", payout)
-                RESULTS[winner] = {"win": True, "payout": payout}
-                RESULTS[loser] = {"win": False, "payout": 0}
-                notify_admin(f"⚔️ Дуэль завершена: победил {PLAYERS.get(winner, {}).get('name')} (+{payout} ⭐)")
-            DUELS.pop(uid, None)
-            DUELS.pop(mate, None)
-            save_players()
-            d = None
-            res = RESULTS.pop(uid, None)
-        if d:
-            return {"ok": True, "duel": {"stake": d["stake"]}, "result": None}
-        if res:
-            return {"ok": True, "duel": None, "result": res}
-        return {"ok": True, "duel": None, "result": None}
-
-
-def duel_cancel(uid):
-    with LOCK:
-        DUELS.pop(uid, None)
-        QUEUE[:] = [q for q in QUEUE if q["uid"] != uid]
-
-
+# ============================================================
+#  HTTP API (твой обработчик, вырезаны кланы/обмен/дуэли/сезоны)
+# ============================================================
 class ApiHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -841,7 +728,6 @@ class ApiHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             if self.path.startswith("/api/leaderboard"):
-                ensure_season()
                 now = time.time()
                 with LOCK:
                     players = [dict(p) for p in PLAYERS.values()]
@@ -854,38 +740,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                         "online": (now - p.get("ts", 0)) < ONLINE_SEC} for p in named[:50]]
                 self._reply(200, json.dumps({"ok": True, "online": online, "total": len(players),
                                              "top": top}, ensure_ascii=False).encode("utf-8"))
-            elif self.path.startswith("/api/season"):
-                ensure_season()
-                with LOCK:
-                    ranked = sorted([(uid, p) for uid, p in PLAYERS.items()
-                                     if p.get("username") and p.get("seasonNum") == week_num()],
-                                    key=lambda kv: int(kv[1].get("seasonPts", 0) or 0), reverse=True)[:20]
-                    top = [{"id": uid, "name": "@" + p["username"],
-                            "avatar": p.get("avatar") or "snow",
-                            "pts": int(p.get("seasonPts", 0) or 0)}
-                           for uid, p in ranked if int(p.get("seasonPts", 0) or 0) > 0]
-                secs_left = 7 * 86400 - (time.gmtime().tm_wday * 86400 + time.gmtime().tm_hour * 3600 +
-                                         time.gmtime().tm_min * 60 + time.gmtime().tm_sec)
-                secs_left = max(0, secs_left)
-                days = secs_left // 86400
-                hours = (secs_left % 86400) // 3600
-                self._reply(200, json.dumps({"ok": True, "num": week_num(), "top": top,
-                                             "endsIn": f"{days}д {hours}ч"}, ensure_ascii=False).encode("utf-8"))
-            elif self.path.startswith("/api/clans"):
-                ensure_season()
-                with LOCK:
-                    players = dict(PLAYERS)
-                lst = []
-                for name, cl in CLANS.items():
-                    members = [m for m in cl.get("members", []) if m in players]
-                    power = sum(int(players[m].get("best", 0) or 0) for m in members)
-                    lst.append({"name": name, "members": len(members), "power": power})
-                lst.sort(key=lambda x: x["power"], reverse=True)
-                self._reply(200, json.dumps({"ok": True, "clans": lst[:20]}, ensure_ascii=False).encode("utf-8"))
-            elif self.path.startswith("/api/market"):
-                with LOCK:
-                    lst = list(MARKET)
-                self._reply(200, json.dumps({"ok": True, "list": lst[-40:]}, ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/requests"):
                 with LOCK:
                     lst = list(REQUESTS)
@@ -908,45 +762,45 @@ class ApiHandler(BaseHTTPRequestHandler):
             if self.path.startswith("/api/requests/done"):
                 rid = data.get("id")
                 cancel = bool(data.get("cancel"))
-                req = None
+                autogift = bool(data.get("autogift"))
                 with LOCK:
                     req = next((r for r in REQUESTS if r.get("id") == rid), None)
-                if req and cancel:
-                    uid = str(req.get("uid") or "")
+                    req_copy = dict(req) if req else None
+                if req_copy and autogift:
+                    # «Подарить автоматически»: sendGift прямо из игры
+                    ok, why = do_autogift(req_copy)
+                    if ok:
+                        self._reply(200, b'{"ok": true, "gifted": true}')
+                    elif why == "no_id":
+                        self._reply(200, b'{"ok": false, "error": "nogiftid"}')
+                    else:
+                        self._reply(200, b'{"ok": false, "error": "giftfail"}')
+                    return
+                if req_copy and cancel:
+                    uid = str(req_copy.get("uid") or "")
                     remove_request(rid)
-                    if req.get("type") == "buy":
-                        grant_to(uid, "coins", int(req.get("n", 0) or 0))
-                        try:
-                            bot.send_message(int(uid), f"❌ Админ отклонил заявку — {req.get('n', 0)} 🌙 возвращены. Открой игру заново.")
-                        except Exception:
-                            pass
-                    elif req.get("type") == "gift":
-                        gid = req.get("id_gift") or req.get("gid")
+                    if req_copy.get("type") == "gift":
+                        gid = req_copy.get("id_gift") or req_copy.get("gid")
                         if gid:
                             grant_to(uid, "gift", gid)
                         try:
-                            bot.send_message(int(uid), "❌ Админ отклонил заявку — подарок вернулся в инвентарь. Открой игру заново.")
+                            bot.send_message(int(uid), "❌ Заявка отменена — подарок вернулся в инвентарь. Открой игру заново.")
                         except Exception:
                             pass
-                    elif req.get("type") == "stars":
-                        try:
-                            bot.send_message(int(uid), "❌ Твоя заявка на вывод отклонена админом.")
-                        except Exception:
-                            pass
-                    notify_admin(f"❌ Заявка отклонена в приложении (игрок {esc(req.get('name'))})")
-                elif req:
+                    try:
+                        bot.send_message(int(uid), "❌ Твоя заявка на вывод отклонена админом.")
+                    except Exception:
+                        pass
+                    notify_admin(f"❌ Заявка отклонена (игрок {esc(req_copy.get('name'))})")
+                    self._reply(200, b'{"ok": true}')
+                    return
+                if req_copy:
                     remove_request(rid)
-                    uid = str(req.get("uid") or "")
-                    if req.get("type") == "buy":
-                        try:
-                            bot.send_message(int(uid), "✅ Подарок отправлен админом! Проверь чат с ботом.")
-                        except Exception:
-                            pass
-                    elif req.get("type") == "gift":
-                        try:
-                            bot.send_message(int(uid), "✅ Подарок отправлен админом! Проверь чат с ботом.")
-                        except Exception:
-                            pass
+                    uid = str(req_copy.get("uid") or "")
+                    try:
+                        bot.send_message(int(uid), f"✅ Подарок отправлен!\n{GIFT_TEXT}\nПроверь свой профиль Telegram.")
+                    except Exception:
+                        pass
                 self._reply(200, b'{"ok": true}')
 
             elif self.path.startswith("/api/sync"):
@@ -971,12 +825,17 @@ class ApiHandler(BaseHTTPRequestHandler):
                             save_json(REQUESTS_FILE, REQUESTS)
                 for r in (data.get("requests") or []):
                     if isinstance(r, dict) and str(r.get("uid") or "") == uid and r.get("id"):
-                        add_request(r)
+                        rid = add_request(r)
+                        if rid:
+                            with LOCK:
+                                req_new = next((x for x in REQUESTS if x.get("id") == rid), None)
+                                req_new = dict(req_new) if req_new else None
+                            if req_new and not req_new.get("notified"):
+                                notify_admin_request(req_new)
                 rec = merge_user(user, data)
                 if not rec:
                     self._reply(400, b'{"ok": false, "error": "bad user"}')
                     return
-                lvl = player_level(rec)
                 now = time.time()
                 with LOCK:
                     online = sum(1 for p in PLAYERS.values()
@@ -990,14 +849,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                            "you": {"id": rec["id"], "name": rec["name"], "wallet": rec["wallet"],
                                    "stars": rec["stars"], "best": rec["best"], "inv": rec.get("inv", []),
                                    "skins": rec.get("skins", []), "currentSkin": rec.get("currentSkin"),
-                                   "avatar": rec.get("avatar") or "snow",
-                                   "boostUntil": rec.get("boostUntil", 0), "level": lvl,
-                                   "seasonPts": rec.get("seasonPts", 0)},
+                                   "avatar": rec.get("avatar") or "snow"},
                            "minesActive": mines_active,
-                           "clanName": rec.get("clan"),
                            "grant": [],
-                           "online": online, "total": len(PLAYERS),
-                           "week": SEASON.get("num", "")}
+                           "online": online, "total": len(PLAYERS)}
                 self._reply(200, json.dumps(payload, ensure_ascii=False).encode("utf-8"))
 
             elif self.path.startswith("/api/promo"):
@@ -1029,10 +884,15 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if err:
                     self._reply(200, json.dumps({"ok": False, "error": err}).encode("utf-8"))
                     return
+                grant_or_create(uid, "coins", reward)   # награда приходит даже до первого sync
                 try:
                     bot.send_message(int(uid), f"🎟 Промокод {code} активирован! +{reward} 🌙 уже в игре.")
                 except Exception:
                     pass
+                uname = (user.get("username") or "").lstrip("@")
+                notify_admin(f"🎟 Промокод <b>{code}</b> активирован!\n"
+                             f"Игрок: {esc(display_name(user))} (ID <code>{uid}</code>"
+                             f"{', @' + uname if uname else ''})\nНаграда: +{reward} 🌙")
                 self._reply(200, json.dumps({"ok": True, "reward": reward}).encode("utf-8"))
 
             elif self.path.startswith("/api/buygift"):
@@ -1061,14 +921,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                     me["ts"] = time.time()
                     save_players()
                     wallet = me["wallet"]
-                req = {"type": "buy", "uid": uid,
-                       "username": (user.get("username") or "").lstrip("@"),
-                       "name": display_name(user), "gift": g["name"], "n": price,
-                       "id_gift": gid}
-                add_request(req)
-                notify_admin(f"🛒🛒🛒 ПОКУПКА ПОДАРКА!\n\nИгрок: {esc(req['name'])}\nID: <code>{uid}</code>\n"
-                             f"Подарок: {esc(g['name'])} за {price} 🌙\n\n"
-                             f"Заявка добавлена в «Заявки» в игре.")
+                # БЕЗ уведомления админу: подарок сразу в инвентарь,
+                # игрок видит «Подарок успешно куплен» + кнопки Вывести/Продать
                 self._reply(200, json.dumps({"ok": True, "wallet": wallet}).encode("utf-8"))
 
             elif self.path.startswith("/api/request"):
@@ -1110,7 +964,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         self._reply(200, b'{"ok": false, "error": "nouser"}')
                         return
                     stale = MINES_GAMES.get(uid)
-                    if stale and time.time() - stale.get("created", 0) > 900:
+                    if stale and time.time() - stale.get("created", 0) > MINES_TIMEOUT:
                         me["wallet"] = int(me.get("wallet", 0) or 0) + int(stale.get("bet", 0) or 0)
                         MINES_GAMES.pop(uid, None)
                         save_players()
@@ -1145,10 +999,17 @@ class ApiHandler(BaseHTTPRequestHandler):
                 with LOCK:
                     g = MINES_GAMES.get(uid)
                     if not g:
-                        self._reply(200, b'{"ok": false, "error": "nogame"}')
+                        # раунда нет (только что проиграл/забрал) — тихий ответ без ошибки,
+                        # чтобы быстрые тапы не показывали «сервер недоступен»
+                        self._reply(200, b'{"ok": true, "quiet": true}')
                         return
-                    if cell < 0 or cell >= MINES_CELL or cell in g["picked"]:
+                    if cell < 0 or cell >= MINES_CELL:
                         self._reply(200, b'{"ok": false, "error": "bad"}')
+                        return
+                    if cell in g["picked"]:
+                        # повторный тап по уже открытой клетке — просто отдаём текущий икс
+                        mult = mn_mult_of(g["mines"], len(g["picked"]))
+                        self._reply(200, json.dumps({"ok": True, "mult": mult}).encode("utf-8"))
                         return
                     mines = mn_positions(g["seed"], g["mines"])
                     me = PLAYERS.get(uid)
@@ -1156,13 +1017,13 @@ class ApiHandler(BaseHTTPRequestHandler):
                         me["ts"] = time.time()
                         save_players()
                     if cell in mines:
-                        pos = list(mines)
+                        # при проигрыше НЕ отдаём позиции остальных мин
                         seed = g["seed"]
                         ghash = g["hash"]
                         mmines, mbet = g["mines"], g["bet"]
                         MINES_GAMES.pop(uid, None)
                         self._reply(200, json.dumps({"ok": True, "boom": True,
-                                                     "mines": pos, "seed": seed, "hash": ghash,
+                                                     "seed": seed, "hash": ghash,
                                                      "minesN": mmines, "bet": mbet}).encode("utf-8"))
                         return
                     g["picked"].append(cell)
@@ -1179,7 +1040,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 with LOCK:
                     g = MINES_GAMES.get(uid)
                     if not g:
-                        self._reply(200, b'{"ok": false, "error": "nogame"}')
+                        self._reply(200, b'{"ok": true, "quiet": true}')
                         return
                     if not g["picked"]:
                         self._reply(200, b'{"ok": false, "error": "nopick"}')
@@ -1211,151 +1072,11 @@ class ApiHandler(BaseHTTPRequestHandler):
                 with LOCK:
                     g = MINES_GAMES.get(uid)
                     if not g:
-                        self._reply(200, b'{"ok": false, "game": false}')
+                        self._reply(200, b'{"ok": true, "game": false}')
                         return
                     out = {"ok": True, "game": {"id": uid, "mines": g["mines"], "bet": g["bet"],
                                                 "picked": g["picked"], "hash": g["hash"]}}
                 self._reply(200, json.dumps(out).encode("utf-8"))
-
-            elif self.path.startswith("/api/clan"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                action = data.get("action", "")
-                name = str(data.get("name", "")).strip()[:16]
-                ensure_season()
-                with LOCK:
-                    me = PLAYERS.get(uid)
-                    if not me:
-                        self._reply(200, b'{"ok": false, "error": "nouser"}')
-                        return
-                    if action == "create":
-                        if len(name) < 3 or name in CLANS:
-                            self._reply(200, b'{"ok": false, "error": "name"}')
-                            return
-                        if me.get("clan"):
-                            old_cl = CLANS.get(me["clan"])
-                            if old_cl and uid in old_cl.get("members", []):
-                                old_cl["members"].remove(uid)
-                                if not old_cl["members"]:
-                                    CLANS.pop(me["clan"], None)
-                        CLANS[name] = {"owner": uid, "members": [uid], "created": time.time()}
-                        me["clan"] = name
-                        save_players()
-                        save_json(CLANS_FILE, CLANS)
-                        self._reply(200, json.dumps({"ok": True, "clanName": name}).encode("utf-8"))
-                        return
-                    if action == "join":
-                        if name not in CLANS:
-                            self._reply(200, b'{"ok": false, "error": "noclan"}')
-                            return
-                        if len(CLANS[name].get("members", [])) >= 50:
-                            self._reply(200, b'{"ok": false, "error": "full"}')
-                            return
-                        if me.get("clan") and me["clan"] in CLANS and uid in CLANS[me["clan"]].get("members", []):
-                            CLANS[me["clan"]]["members"].remove(uid)
-                        if uid not in CLANS[name]["members"]:
-                            CLANS[name]["members"].append(uid)
-                        me["clan"] = name
-                        save_players()
-                        save_json(CLANS_FILE, CLANS)
-                        self._reply(200, json.dumps({"ok": True, "clanName": name}).encode("utf-8"))
-                        return
-                    if action == "leave":
-                        if me.get("clan") and me["clan"] in CLANS:
-                            cl = CLANS[me["clan"]]
-                            if uid in cl.get("members", []):
-                                cl["members"].remove(uid)
-                            if not cl.get("members"):
-                                CLANS.pop(me["clan"], None)
-                                save_json(CLANS_FILE, CLANS)
-                        me["clan"] = None
-                        save_players()
-                        self._reply(200, b'{"ok": true}')
-                        return
-                self._reply(200, b'{"ok": false}')
-
-            elif self.path.startswith("/api/duel"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                action = data.get("action", "")
-                if action == "join":
-                    ensure_season()
-                    stake = int(data.get("stake") or 0)
-                    if stake not in (10, 25, 50):
-                        self._reply(200, b'{"ok": false, "error": "stake"}')
-                        return
-                    with LOCK:
-                        me = PLAYERS.get(uid)
-                        if not me or (me.get("stars", 0) + me.get("sdelta", 0)) < stake:
-                            self._reply(200, b'{"ok": false, "error": "stars"}')
-                            return
-                    out = duel_join(uid, stake)
-                    self._reply(200, json.dumps(out).encode("utf-8"))
-                    return
-                if action == "cancel":
-                    duel_cancel(uid)
-                    self._reply(200, b'{"ok": true}')
-                    return
-                self._reply(200, json.dumps(duel_status(uid)).encode("utf-8"))
-
-            elif self.path.startswith("/api/market"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                action = data.get("action", "")
-                with LOCK:
-                    me = PLAYERS.get(uid)
-                    if not me:
-                        self._reply(200, b'{"ok": false, "error": "nouser"}')
-                        return
-                    if action == "add":
-                        sid = str(data.get("sid") or "")[:24]
-                        price = int(data.get("price") or 0)
-                        if not sid or price < 100:
-                            self._reply(200, b'{"ok": false, "error": "bad"}')
-                            return
-                        if sid not in (me.get("skins") or []):
-                            self._reply(200, b'{"ok": false, "error": "noskin"}')
-                            return
-                        me["skins"] = [s for s in me["skins"] if s != sid]
-                        save_players()
-                        MARKET.append({"id": f"{uid}_{int(time.time()*1000)}", "seller": uid,
-                                       "sellerName": display_name(me), "sid": sid, "price": price,
-                                       "created": int(time.time()*1000)})
-                        save_json(MARKET_FILE, MARKET)
-                        self._reply(200, b'{"ok": true}')
-                        return
-                    if action == "buy":
-                        lot_id = str(data.get("lot") or data.get("id") or "")
-                        lot = next((m for m in MARKET if m.get("id") == lot_id), None)
-                        if not lot:
-                            self._reply(200, b'{"ok": false, "error": "nolot"}')
-                            return
-                        price = int(lot.get("price", 0) or 0)
-                        if int(me.get("wallet", 0) or 0) < price:
-                            self._reply(200, b'{"ok": false, "error": "wallet"}')
-                            return
-                        me["wallet"] = int(me["wallet"]) - price
-                        seller = PLAYERS.get(lot.get("seller"))
-                        if seller:
-                            seller["delta"] = int(seller.get("delta", 0) or 0) + int(price * (1 - MARKET_FEE))
-                        sid = lot.get("sid")
-                        if sid and sid not in (me.get("skins") or []):
-                            me.setdefault("skins", []).append(sid)
-                        MARKET[:] = [m for m in MARKET if m.get("id") != lot_id]
-                        save_players()
-                        save_json(MARKET_FILE, MARKET)
-                        self._reply(200, b'{"ok": true}')
-                        return
-                self._reply(200, b'{"ok": false}')
 
             elif self.path.startswith("/api/topup"):
                 user = validate_init_data(data.get("initData", ""))
@@ -1401,7 +1122,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         self._reply(200, b'{"ok": false, "error": "nouser"}')
                         return
                 grant_to(to, "coins", n)
-                notify_admin(f"🪙 Подарок монет: {display_name(user)} → {PLAYERS.get(to, {}).get('name')}: {n} 🪙")
+                notify_admin(f"🪙 Подарок монет: {esc(display_name(user))} → {esc(PLAYERS.get(to, {}).get('name'))}: {n} 🪙")
                 self._reply(200, b'{"ok": true}')
 
             elif self.path.startswith("/api/crash/state"):
@@ -1443,7 +1164,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 auto = data.get("auto")
                 if auto is not None:
                     try:
-                        auto = round(max(1.10, min(4.00, float(auto))), 2)
+                        auto = round(max(1.10, min(9.99, float(auto))), 2)
                     except Exception:
                         auto = None
                 with LOCK:
@@ -1483,7 +1204,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 auto = data.get("auto")
                 if auto is not None:
                     try:
-                        auto = round(max(1.10, min(4.00, float(auto))), 2)
+                        auto = round(max(1.10, min(9.99, float(auto))), 2)
                     except Exception:
                         auto = None
                 with LOCK:
@@ -1538,7 +1259,6 @@ def run_api():
 
 @bot.message_handler(commands=['start'])
 def cmd_start(message):
-    ensure_season()
     uid = str(message.from_user.id)
     uname = (message.from_user.username or "").lstrip("@")
     with LOCK:
@@ -1567,7 +1287,7 @@ def run_bot():
 
 if __name__ == "__main__":
     load_all()
-    ensure_season()
     threading.Thread(target=crash_auto_loop, daemon=True).start()
     threading.Thread(target=run_api, daemon=True).start()
+    notify_admin("🟢 Mishka Bot обновлён и запущен")
     run_bot()
