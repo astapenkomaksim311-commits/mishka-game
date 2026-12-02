@@ -922,7 +922,7 @@ const ccv=$('cr-canvas'),cctx=ccv.getContext('2d');
 let cW=340,cH=300;
 const BET_MS=10000;
 const BET_MIN=1,BET_MAX=500;
-let isCrash=false;
+let isCrash=false,isRunner=false,rOver=false,paused=false;
 let crSched=null,crSrvNow=0,crLocNow=0,crSyncLocal=0,crPollBusy=false;
 let crPhase='bet',crFlyT=0,crMult=1;
 let crBet=0,crPlaced=false,crCashed=false,crFrozen=0;
