@@ -19,14 +19,14 @@ BOT_USERNAME = "MishkaRunGame_bot"
 
 TOPUP_MIN = 10
 TOPUP_MAX = 200
-WD_MIN = 50      # минимальный вывод звёзд
-WD_MAX = 1000    # максимальный вывод звёзд за заявку
+WD_MIN = 50
+WD_MAX = 1000
 SEASON_PRIZES = [50, 15, 10, 5, 5, 3, 3, 3, 3, 3]
 LEVEL_GIFTS = {30: "tg15", 35: "tg15", 40: "tg15", 45: "tg15", 50: "tg100"}
 
 ARENA_MIN = 10     # минимальная ставка в арене
-ARENA_MAX = 1000   # максимальная ставка в арене
-ARENA_WAIT = 20    # секунд до розыгрыша после первой ставки
+ARENA_MAX = 500    # максимальная ставка в арене
+ARENA_WAIT = 20    # секунд до розыгрыша ПОСЛЕ ВТОРОГО игрока
 ARENA_SHOW = 7     # секунд показа результата
 ARENA_FEE = 0.05   # комиссия арены
 ARENA_MAXP = 4     # максимум игроков в раунде
@@ -37,6 +37,7 @@ PLAYERS_FILE = "/data/players.json"
 REQUESTS_FILE = "/data/requests.json"
 SEASON_FILE = "/data/season.json"
 PROMOS_FILE = "/data/promos.json"
+RESET_FILE = "/data/reset_flag.json"
 
 PLAYERS = {}
 REQUESTS = []
@@ -52,15 +53,15 @@ CRASH_BET_MS = 10000
 CRASH_GROWTH = 0.06
 CRASH_MAXX = 10.0
 CRASH_AUTO_MAX = 9.99
-CRASH_MIN_AMT = 10
-CRASH_MAX_AMT = 5000
+CRASH_MIN_AMT = 1
+CRASH_MAX_AMT = 500
 CRASH_BETS = {}
 
-MINES_CELL = 49
+MINES_CELL = 25
 MINES_MIN = 1
-MINES_MAX = 48
-MINES_BET_MIN = 10
-MINES_BET_MAX = 5000
+MINES_MAX = 24
+MINES_BET_MIN = 1
+MINES_BET_MAX = 500
 MINES_GAMES = {}
 
 GIFT_CATALOG = {
@@ -102,6 +103,14 @@ def load_all():
         _ch = True
     if _ch:
         save_json(PROMOS_FILE, PROMOS)
+    # Одноразовый сброс: у всех игроков баланс = 0.
+    reset = load_json(RESET_FILE, {"stars_zeroed": False})
+    if not reset.get("stars_zeroed"):
+        for p in PLAYERS.values():
+            p["stars"] = 0
+        save_players()
+        save_json(RESET_FILE, {"stars_zeroed": True})
+        print("balances reset to 0 for all players")
 
 
 def save_players():
@@ -299,8 +308,8 @@ def mn_positions(seed, n_mines):
 
 
 def mn_mult_of(mines, picks):
-    """Честная лестница с потолком: 1 мина -> x10, 3 -> x30, 5 -> x50,
-    10 -> x100, 15 -> x150, 24 -> x240, 36 -> x360, 48 -> x480."""
+    """Честная лестница на поле 5x5 с потолком: 1 мина -> x10,
+    3 -> x30, 5 -> x50, 10 -> x100, 15 -> x150, 20 -> x200, 24 -> x240."""
     if picks <= 0:
         return 1.0
     m = 0.99
@@ -737,6 +746,7 @@ def arena_round_new():
     ghash = hashlib.sha256(seed.encode()).hexdigest()
     return {"id": ARENA["n"], "seed": seed, "hash": ghash,
             "created": time.time(), "phase": "countdown",
+            "started": None,
             "players": [], "finished": 0,
             "result": None}
 
@@ -781,8 +791,12 @@ def arena_loop():
                 r = ARENA.get("round")
                 if r:
                     now = time.time()
-                    if r["phase"] == "countdown" and now - r["created"] >= ARENA_WAIT:
-                        arena_draw(r)
+                    if r["phase"] == "countdown":
+                        # Таймер стартует только со вторым игроком
+                        if len(r["players"]) >= 2 and not r.get("started"):
+                            r["started"] = now
+                        if r.get("started") and now - r["started"] >= ARENA_WAIT:
+                            arena_draw(r)
                     elif r["phase"] == "finished" and r["finished"] and now - r["finished"] >= ARENA_SHOW:
                         ARENA["round"] = None
         except Exception:
@@ -800,7 +814,10 @@ def arena_state(user):
         if r:
             total = sum(pl["stake"] for pl in r["players"])
             if r["phase"] == "countdown":
-                left = max(0, int(ARENA_WAIT - (now - r["created"])))
+                if r.get("started"):
+                    left = max(0, int(ARENA_WAIT - (now - r["started"])))
+                else:
+                    left = None
                 phase = "countdown"
             else:
                 left = max(0, int(ARENA_SHOW - (now - r["finished"])))
