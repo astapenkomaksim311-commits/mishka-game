@@ -14,6 +14,7 @@ canvas{display:block}
 #hud{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;justify-content:space-between;align-items:center;z-index:10;pointer-events:none}
 .hud-box{background:rgba(0,0,0,.65);padding:5px 10px;border-radius:14px;font-weight:bold;font-size:12px;display:flex;align-items:center;gap:4px;border:1px solid #333;backdrop-filter:blur(4px);pointer-events:auto;transition:transform .15s}
 .hud-box:active{transform:scale(.92)}
+#hud-bonus{border-color:#8e44ad;background:rgba(60,20,90,.65);color:#e8c8ff}
 #menu{position:absolute;inset:0;background:rgba(7,9,18,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:20;overflow-y:auto;padding:40px 0 20px}
 h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-out infinite;text-align:center}
 @keyframes glowPulse{0%,100%{text-shadow:0 0 15px rgba(90,180,255,.5)}50%{text-shadow:0 0 32px rgba(140,220,255,.95)}}
@@ -53,7 +54,7 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 .rh-score{color:#2f6fc0;font-size:15px;text-shadow:0 1px 3px rgba(255,255,255,.7)}
 .rh-best{color:#b06000;text-shadow:0 1px 3px rgba(255,255,255,.7)}
 .rh-moons{color:#7a5b00;text-shadow:0 1px 3px rgba(255,255,255,.7)}
-/* ===== КРАШ ===== */
+/* ===== КРАШ UI ===== */
 #crash-screen{background:radial-gradient(ellipse at 50% 25%,#152a10 0%,#0a1806 55%,#060d04 100%);padding:calc(46px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));align-items:stretch;z-index:25}
 #cr-top{display:flex;align-items:center;gap:8px;margin-bottom:4px}
 #cr-online{background:#12241a;border:1px solid #1e4d30;color:#4cd137;border-radius:12px;padding:8px 10px;font-weight:bold;font-size:12px}
@@ -139,10 +140,8 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 .av-santa{--grad:conic-gradient(#ff5b5b,#ffffff,#ff5b5b)}
 .av-tree{--grad:conic-gradient(#27ae60,#1e8449,#27ae60)}
 #hud-ava{display:inline-flex}
-/* Анимация подарков */
 .gift-anim{animation:giftBounce 1.8s ease-in-out infinite;display:inline-block}
 @keyframes giftBounce{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-6px) rotate(-6deg)}60%{transform:translateY(0) rotate(6deg)}}
-/* Онлайн-точка с пульсацией */
 .dot-on{display:inline-block;animation:pulseDot 1.2s ease-in-out infinite}
 @keyframes pulseDot{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.35);opacity:.5}}
 /* Экран МИНЫ */
@@ -189,11 +188,12 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 <body>
 <div id="hud">
   <div class="hud-box"><span id="hud-ava"></span>🌙 <span id="wallet">0</span></div>
+  <div class="hud-box" id="hud-bonus" style="display:none">🎁 <span id="wager-amt">0</span> · отыграть <span id="wager-left">0</span></div>
 </div>
 
 <div id="menu">
   <h1>🐻 Mishka</h1>
-  <div class="tagline">Раннер 3D · луны · подарки · v32</div>
+  <div class="tagline">Раннер 3D · луны · подарки · v33</div>
   <div class="rec-line" id="rec-line">🌙 Рекорд забега: 0</div>
   <button class="btn btn-runner" onclick="startRunner()">🏂 Раннер — 3D зимние трассы</button>
   <button class="btn btn-crash" onclick="openCrash()">🚀 Краш</button>
@@ -265,7 +265,7 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 <div id="promo" class="modal">
   <button class="close-modal" onclick="closeModal('promo')">✕</button>
   <div class="modal-header" style="color:#ff7ad9">🎟 Промокод</div>
-  <div class="modal-sub">Введи промокод и получи луны. Один код работает один раз на игрока.</div>
+  <div class="modal-sub">Промокод даёт бонусные луны (🎁). Их нельзя тратить на подарки — сначала отыграй x5 ставками в краше или минах. Выигрыши падают на обычный баланс.</div>
   <div style="display:flex;gap:8px;align-items:center;justify-content:center;width:100%;max-width:350px;margin:16px 0">
     <input id="promo-input" inputmode="text" maxlength="20" placeholder="ВВЕДИ КОД">
     <button class="card-btn" style="background:#c2185b;padding:14px 16px;font-size:14px" onclick="activatePromo()">Активировать</button>
@@ -291,7 +291,7 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 <div id="gifts-shop" class="modal">
   <button class="close-modal" onclick="closeModal('gifts-shop')">✕</button>
   <div class="modal-header" style="color:#e74c3c">🎁 Подарки и вывод</div>
-  <div class="modal-sub">Купи подарок лунами → он в инвентаре. Оттуда вывести (заявка админу) или продать за луны.</div>
+  <div class="modal-sub">Подарки покупаются только за обычные луны (🌙). Бонусные (🎁) нужно сначала отыграть ставками.</div>
   <div id="gifts-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
 </div>
 
@@ -415,7 +415,7 @@ else if(k==='gift'){[659,784,988,1318].forEach((f,i)=>tone(f,'sine',.14,.3,i*.12
 }catch(e){}}
 function haptic(k){try{if(k==='heavy')tg.HapticFeedback.impactOccurred('heavy');else if(k==='light')tg.HapticFeedback.impactOccurred('light');else tg.HapticFeedback.notificationOccurred('success')}catch(e){}}
 
-// ===== ГУЛ ДВИГАТЕЛЯ (громче, чем раньше) =====
+// ===== ГУЛ ДВИГАТЕЛЯ =====
 let crEngine=null;
 function engineStart(){engineStop();if(!sound.on)return;const c=getAudio();if(!c)return;
 try{const o=c.createOscillator(),g=c.createGain(),f=c.createBiquadFilter();
@@ -456,9 +456,6 @@ else if(music.step%8===0)tone(ch[0]/2,'sine',.07,1.6,0,.1);
 music.step++}catch(e){}}
 function setMusic(m){if(music.mode===m)return;clearInterval(music.timer);music.timer=null;music.mode=m;music.step=0;if(m&&sound.on){getAudio();music.timer=setInterval(musicTick,MUSIC_CFG[m].step)}}
 function musicStop(){clearInterval(music.timer);music.timer=null;music.mode=null}
-function toggleSound(){sound.on=!sound.on;state.musicOn=sound.on;saveState();
-if(!sound.on){musicStop();stopRainAudio();engineStop()}
-else{if(music.mode)setMusic(music.mode);if(isRunner)startRainAudio()}}
 ['touchstart','mousedown','keydown'].forEach(ev=>document.addEventListener(ev,()=>getAudio(),{passive:true}));
 document.addEventListener('visibilitychange',()=>{if(document.hidden){musicStop();stopRainAudio();engineStop();if(isRunner&&!rOver)paused=true}else{if(isRunner&&!rOver){paused=false;if(sound.on){if(!music.mode)setMusic('runner');startRainAudio()}}else if(!isRunner&&sound.on){if(!music.mode)setMusic('menu')}}});
 
@@ -469,6 +466,7 @@ if(!state)state={wallet:0,stars:0,best:0,musicOn:true,lastDaily:'',dailyClaimed:
 if(!Array.isArray(state.inv))state.inv=[];
 if(!Array.isArray(state.pendingMine))state.pendingMine=[];
 if(!Array.isArray(state.mnHist))state.mnHist=[];
+if(!state.stats)state.stats={games:0,moonsEarned:0,crashWins:0,maxMult:0};
 
 const myUid=()=>{const u=tg.initDataUnsafe&&tg.initDataUnsafe.user;return u?String(u.id):'0'};
 const myName=()=>{const u=tg.initDataUnsafe&&tg.initDataUnsafe.user;if(!u)return'игрок';return u.username?'@'+u.username:(u.first_name||'игрок')};
@@ -477,11 +475,6 @@ function mskDay(){return new Date(Date.now()+3*3600000).toISOString().slice(0,10
 
 let syncDirty=false;
 function saveState(){try{localStorage.setItem('mishkaV16',JSON.stringify(state))}catch(e){}syncDirty=true;updateHUD()}
-function updateHUDBase(){$('wallet').innerText=state.wallet;
-const cw=$('cb-wallet');if(cw)cw.innerText=state.wallet;
-$('rec-line').innerText='🌙 Рекорд забега: '+Math.floor(state.best||0);
-const ab=$('admin-btn');if(ab)ab.style.display=isAdmin()?'block':'none'}
-
 async function apiPost(ep,body){try{const r=await fetch(API+ep,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();
 if(d&&d.error==='auth'){toast('⚠️ Ошибка авторизации: на сервере стоит не тот токен бота',true)}
 return d}catch(e){return null}}
@@ -492,7 +485,7 @@ async function apiGet(ep){try{const r=await fetch(API+ep);return await r.json()}
 async function syncToServer(){try{if(!tg.initData)return;
 if(isCrash||isMines)return;
 const res=await fetch(API+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,wallet:state.wallet,stars:state.stars,best:state.best,avatar:state.avatar,gifts:state.inv.map(x=>x.g),skins:['bear'],currentSkin:'bear',requests:state.pendingMine||[]})});const d=await res.json();
-if(d.ok&&d.you){['wallet','stars','best'].forEach(k=>{const sv=(d.you[k]||0);if(sv!==(state[k]||0)){state[k]=sv}});
+if(d.ok&&d.you){['wallet','stars','best','wager','wagerLeft'].forEach(k=>{const sv=(d.you[k]||0);if(sv!==(state[k]||0)){state[k]=sv}});
 state.pendingMine=[];syncDirty=false;saveState()}}catch(e){}}
 setInterval(()=>{if(syncDirty)syncToServer()},15000);
 setInterval(()=>{if(!isCrash)syncToServer()},25000);
@@ -515,7 +508,7 @@ toast('⭐ После оплаты звёзды зачислятся автом�
 return}catch(e){}}
 tg.showAlert('Сервер оплаты недоступен. Попробуй позже.');haptic('heavy')}
 
-// ===== ПРОМОКОД =====
+// ===== ПРОМОКОД: бонус с отыгрышем x5 =====
 function renderPromo(){sfx('click');
 const p=$('promo-input');if(p)p.value='';
 const st=$('promo-status');if(st)st.innerText='';
@@ -526,14 +519,14 @@ const code=(inp.value||'').trim().toUpperCase();
 if(!code){toast('Впиши промокод',true);haptic('heavy');return}
 const st=$('promo-status');if(st)st.innerText='Активирую…';
 const r=await apiPost('/api/promo',{initData:tg.initData||'',code:code});
-if(r&&r.ok){state.wallet+=r.reward;saveState();syncToServer();
-if(st)st.innerText='✅ Активировано: +'+r.reward+' 🌙';
-toast('🎉 Промокод активирован! +'+r.reward+' 🌙');sfx('gift');haptic('success');
+if(r&&r.ok){saveState();syncToServer();
+if(st)st.innerText='✅ Бонус: +'+r.reward+' 🌙 · отыграть '+(r.reward*5)+' 🌙';
+toast('🎉 Промокод: +'+r.reward+' 🌙 бонусом! Отыграй x5 ставками в краше/минах. На подарки бонус тратить нельзя');sfx('gift');haptic('success');
 inp.value='';updateHUD()}
 else{const er=r&&r.error;const msg=er==='used'?'Ты уже активировал этот код':(er==='max'?'Активации закончились':(er==='nocode'?'Промокод не найден':'Сервер недоступен'));
 if(st)st.innerText='❌ '+msg;toast(msg,true);haptic('heavy')}}
 
-// ===== ПОДАРКИ =====
+// ===== ПОДАРКИ: только за обычные луны =====
 const giftsData=[
 {id:'tg15',emoji:'🧸',name:'Мишка',stars:15,coins:3000},
 {id:'tg25',emoji:'🎁',name:'Подарочек',stars:25,coins:5000}];
@@ -546,7 +539,7 @@ c.innerHTML+=`<div class="card"><div class="gift-anim" style="font-size:30px">${
 <button class="card-btn" style="background:#e74c3c" onclick="buyGift('${g.id}')">Купить</button></div>`});
 $('gifts-shop').style.display='flex'}
 async function buyGift(id){sfx('click');const g=giftsData.find(x=>x.id===id);if(!g)return;
-if(state.wallet<g.coins){tg.showAlert(`Не хватает лун! Нужно 🌙 ${g.coins}, у тебя 🌙 ${state.wallet}.`);haptic('heavy');return}
+if(state.wallet<g.coins){tg.showAlert(state.wager>0?'Бонусные луны (🎁) нельзя тратить на подарки — сначала отыграй их ставками в краше/минах':'Не хватает лун! Нужно 🌙 '+g.coins+', у тебя 🌙 '+state.wallet+'.');haptic('heavy');return}
 const r=await apiPost('/api/buygift',{initData:tg.initData||'',gift:id});
 if(r&&r.ok&&r.wallet!=null){
 state.wallet=r.wallet;const item={g:id,ts:Date.now()};state.inv.push(item);
@@ -559,7 +552,8 @@ c.innerHTML=`<div class="card me" style="flex-direction:column;gap:6px;text-alig
 <div style="font-size:12px;color:#8aa">${g.name} уже в инвентаре</div>
 <button class="btn btn-green" style="max-width:220px;margin-top:4px" onclick="withdrawGift(${state.inv.length-1},'gifts')">Вывести</button>
 <button class="btn" style="background:#333;max-width:220px" onclick="renderGifts()">Назад к подаркам</button></div>`}
-else{toast('Не удалось купить — сервер недоступен',true);haptic('heavy')}}
+else{const er=r&&r.error;
+toast(er==='wageronly'?'🎁 Бонусные луны нельзя тратить на подарки — сначала отыграй их':(er==='wallet'?'Не хватает лун (сервер)':'Не удалось купить — сервер недоступен'),true);haptic('heavy')}}
 function renderInventory(){sfx('click');const c=$('inv-container');c.innerHTML='';
 if(!state.inv.length)c.innerHTML='<div style="color:#667;font-size:13px;text-align:center;margin-top:10px">Пока пусто. Купи подарок в «Подарках» 🎁</div>';
 state.inv.forEach((it,i)=>{const g=giftsData.find(x=>x.id===it.g);if(!g)return;
@@ -675,12 +669,17 @@ function pickAvatar(id){sfx('bell');haptic('light');state.avatar=id;saveState();
 renderAvatars();updateHUD();
 toast('✨ Аватарка обновлена — её увидят все')}
 
+// updateHUD: баланс + бонусная плашка с отыгрышем
 function updateHUD(){const w=$('wallet');if(w)w.innerText=state.wallet;
 const cw=$('cb-wallet');if(cw)cw.innerText=state.wallet;
 const mw=$('mn-wallet');if(mw)mw.innerText=state.wallet;
 const ha=$('hud-ava');if(ha)ha.innerHTML=avaHTML(state.avatar,26);
 const rl=$('rec-line');if(rl)rl.innerText='🌙 Рекорд забега: '+Math.floor(state.best||0);
-const ab=$('admin-btn');if(ab)ab.style.display=isAdmin()?'block':'none'}
+const ab=$('admin-btn');if(ab)ab.style.display=isAdmin()?'block':'none';
+const hb=$('hud-bonus');if(hb){const wg=state.wager||0,wl=state.wagerLeft||0;
+hb.style.display=wg>0?'flex':'none';
+if(wg>0){const wa=$('wager-amt'),wt=$('wager-left');
+if(wa)wa.innerText=wg;if(wt)wt.innerText=wl>0?wl:'готово'}}}
 
 function bell(v,w){tone(1046,'triangle',v,.28,w||0);tone(1319,'triangle',v*.85,.3,(w||0)+.08);tone(1568,'triangle',v*.7,.35,(w||0)+.16)}
 
@@ -1020,7 +1019,7 @@ c.fillStyle='#f1c40f';c.font='900 20px Segoe UI';c.textAlign='center';
 c.fillText(crFloat.txt,crFloat.x,crFloat.y);c.globalAlpha=1}
 if(crFlash>.02){c.fillStyle='rgba(255,240,210,'+crFlash+')';c.fillRect(0,0,cW,cH)}
 c.restore()}
-// ===== РАННЕР v32: 3D зимний ДЕНЬ — солнце, ели по обеим сторонам дороги,
+// ===== РАННЕР v33: 3D зимний ДЕНЬ — солнце, ели по обеим сторонам дороги,
 // счёт быстрее, после смерти мишка ЛЕЖИТ на снегу.
 // Магнит удалён — луны собираются только руками. Щит удалён. =====
 const cv=$('game'),ctx=cv.getContext('2d');
@@ -1457,7 +1456,7 @@ for(let x=0;x<=W;x+=70)ctx.lineTo(x,H*.8-Math.sin(x*.008+mT*.002)*26);
 ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
 ctx.fillStyle='#16213a';ctx.fillRect(0,H-26,W,26)}
 
-// ===== МИНЫ: потолок по таблице, мгновенный перезапуск, без показа бомб =====
+// ===== МИНЫ: потолок по таблице, бонус в ставке, мгновенный перезапуск =====
 let isMines=false;
 let mnMines=3;
 let mnGame=null;
@@ -1548,7 +1547,7 @@ saveState();renderMinesHist()}
 async function mnStart(){if(mnGame)return;
 let bet=parseInt($('mn-bet').value,10);
 if(isNaN(bet)||bet<MN_MIN||bet>MN_MAX){toast(`Ставка от ${MN_MIN} до ${MN_MAX} лун`,true);haptic('heavy');return}
-if(bet>state.wallet){toast('Не хватает лун',true);haptic('heavy');return}
+if(bet>state.wallet+(state.wager||0)){toast('Не хватает лун',true);haptic('heavy');return}
 $('mn-info').innerText='Открываю раунд…';
 let r=await apiPost('/api/mines/start',{initData:tg.initData||'',mines:mnMines,bet:bet});
 if(r&&r.error==='busy'){
@@ -1596,7 +1595,7 @@ sfx('cellboom');haptic('heavy');
 if(mnGame)mnPush(false,mnGame.mult,'-'+mnGame.bet);
 mnFairLast={hash:(r&&r.hash)||(mnGame&&mnGame.hash)||'',seed:r&&r.seed,mines:r&&r.minesN!=null?r.minesN:(mnGame&&mnGame.mines),bet:mnGame?mnGame.bet:0};
 mnGame=null;
-$('mn-info').innerText='💥 Мina! Раунд проигран';
+$('mn-info').innerText='💥 Мина! Раунд проигран';
 $('mn-cash').style.display='none';
 const bi=$('mn-bet');if(bi)bi.disabled=false;
 const st=$('mn-start');if(st){st.disabled=false;st.innerText='Играть 🎄'}
