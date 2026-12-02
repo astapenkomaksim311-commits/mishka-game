@@ -51,7 +51,8 @@ AVATAR_IDS = ["snow", "star", "bear", "gift", "rocket", "crown", "fire", "gem", 
 CRASH_EPOCH = 1767225600000
 CRASH_BET_MS = 10000
 CRASH_GROWTH = 0.06
-CRASH_MAXX = 4.1
+CRASH_MAXX = 10.0
+CRASH_AUTO_MAX = 9.99
 CRASH_MIN_AMT = 10
 CRASH_MAX_AMT = 5000
 CRASH_BETS = {}
@@ -135,7 +136,7 @@ def cr_hash(n):
 
 def cr_mult_of(idx):
     r = cr_hash((idx * 2654435761) % 4294967296)
-    m = 1.01 + (r ** 3) * (CRASH_MAXX - 1.01)
+    m = 1.01 + (r ** 3.4) * (CRASH_MAXX - 1.01)
     return round(max(1.01, min(CRASH_MAXX, m)), 2)
 
 
@@ -312,14 +313,15 @@ def mn_positions(seed, n_mines):
 
 
 def mn_mult_of(mines, picks):
-    """Честная лестница как в обычных минах: 0.99 * произведение шансов.
-    1-я клетка всегда x1.01+; потолок x100 (при 48 минах максимум x48.51)."""
+    """Честная лестница: 0.99 * произведение шансов.
+    Потолок иксов зависит от числа мин: 1 мина -> x10, 3 -> x30,
+    5 -> x50, 10 -> x100, 15 -> x150, 24 -> x240, 36 -> x360, 48 -> x480."""
     if picks <= 0:
         return 1.0
     m = 0.99
     for j in range(picks):
         m *= (MINES_CELL - j) / (MINES_CELL - mines - j)
-    m = min(m, 100.0)
+    m = min(m, float(mines) * 10.0)
     return math.floor(m * 100) / 100.0
 
 
@@ -908,9 +910,23 @@ class ApiHandler(BaseHTTPRequestHandler):
             if self.path.startswith("/api/requests/done"):
                 rid = data.get("id")
                 cancel = bool(data.get("cancel"))
+                mode = data.get("mode") or ""
                 req = None
                 with LOCK:
                     req = next((r for r in REQUESTS if r.get("id") == rid), None)
+                uid = str(req.get("uid") or "") if req else ""
+                if req and mode == "auto" and req.get("type") != "stars":
+                    gid = req.get("id_gift") or req.get("gid")
+                    if gid:
+                        grant_to(uid, "gift", gid)
+                    try:
+                        bot.send_message(int(uid), "🎁 Подарок отправлен тебе!\nОт @MishkaRunGame_bot ❤️")
+                    except Exception:
+                        pass
+                    remove_request(rid)
+                    notify_admin(f"🎁 Автоподарок выдан: {esc(req.get('name'))} — {esc(gid or '?')}")
+                    self._reply(200, b'{"ok": true}')
+                    return
                 if req and cancel:
                     uid = str(req.get("uid") or "")
                     remove_request(rid)
@@ -1033,6 +1049,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     bot.send_message(int(uid), f"🎟 Промокод {code} активирован! +{reward} 🌙 уже в игре.")
                 except Exception:
                     pass
+                notify_admin(f"🎟 Промокод {code}: {esc(display_name(user))} (@{(user.get('username') or '').lstrip('@')}, ID {uid}) → +{reward} 🌙")
                 self._reply(200, json.dumps({"ok": True, "reward": reward}).encode("utf-8"))
 
             elif self.path.startswith("/api/buygift"):
@@ -1061,14 +1078,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                     me["ts"] = time.time()
                     save_players()
                     wallet = me["wallet"]
-                req = {"type": "buy", "uid": uid,
-                       "username": (user.get("username") or "").lstrip("@"),
-                       "name": display_name(user), "gift": g["name"], "n": price,
-                       "id_gift": gid}
-                add_request(req)
-                notify_admin(f"🛒🛒🛒 ПОКУПКА ПОДАРКА!\n\nИгрок: {esc(req['name'])}\nID: <code>{uid}</code>\n"
-                             f"Подарок: {esc(g['name'])} за {price} 🌙\n\n"
-                             f"Заявка добавлена в «Заявки» в игре.")
                 self._reply(200, json.dumps({"ok": True, "wallet": wallet}).encode("utf-8"))
 
             elif self.path.startswith("/api/request"):
@@ -1156,13 +1165,12 @@ class ApiHandler(BaseHTTPRequestHandler):
                         me["ts"] = time.time()
                         save_players()
                     if cell in mines:
-                        pos = list(mines)
                         seed = g["seed"]
                         ghash = g["hash"]
                         mmines, mbet = g["mines"], g["bet"]
                         MINES_GAMES.pop(uid, None)
                         self._reply(200, json.dumps({"ok": True, "boom": True,
-                                                     "mines": pos, "seed": seed, "hash": ghash,
+                                                     "seed": seed, "hash": ghash,
                                                      "minesN": mmines, "bet": mbet}).encode("utf-8"))
                         return
                     g["picked"].append(cell)
@@ -1443,7 +1451,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 auto = data.get("auto")
                 if auto is not None:
                     try:
-                        auto = round(max(1.10, min(4.00, float(auto))), 2)
+                        auto = round(max(1.10, min(CRASH_AUTO_MAX, float(auto))), 2)
                     except Exception:
                         auto = None
                 with LOCK:
@@ -1483,7 +1491,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 auto = data.get("auto")
                 if auto is not None:
                     try:
-                        auto = round(max(1.10, min(4.00, float(auto))), 2)
+                        auto = round(max(1.10, min(CRASH_AUTO_MAX, float(auto))), 2)
                     except Exception:
                         auto = None
                 with LOCK:
