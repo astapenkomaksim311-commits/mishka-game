@@ -103,13 +103,14 @@ def load_all():
         _ch = True
     if _ch:
         save_json(PROMOS_FILE, PROMOS)
-    reset = load_json(RESET_FILE, {"stars_zeroed": False})
-    if not reset.get("stars_zeroed"):
-        for p in PLAYERS.values():
-            p["stars"] = 0
+        reset = load_json(RESET_FILE, {"zeroed2": False})
+        if not reset.get("zeroed2"):
+            for p in PLAYERS.values():
+            p["best"] = 0
+            p["seasonPts"] = 0
         save_players()
-        save_json(RESET_FILE, {"stars_zeroed": True})
-        print("balances reset to 0 for all players")
+        save_json(RESET_FILE, {"zeroed2": True})
+        print("records reset to 0 for all players")
 
 
 def save_players():
@@ -1507,6 +1508,22 @@ def cmd_start(message):
                 changed = True
         if changed:
             save_json(REQUESTS_FILE, REQUESTS)
+        try:
+            _parts = message.text.split(maxsplit=1)
+            ref = str(_parts[1]).strip() if len(_parts) > 1 else ""
+        except Exception:
+            ref = ""
+        if ref and ref.isdigit() and ref != uid:
+            with LOCK:
+                _inv = PLAYERS.get(ref)
+                _new = uid not in PLAYERS
+            if _inv:
+                grant_to(ref, "stars", 10)
+                try:
+                    bot.send_message(int(ref),
+                        f"🤝 По твоей ссылке зашёл новый игрок {esc(display_name(message.from_user))}! Начислено +10 ⭐")
+                except Exception:
+                    pass
     markup = InlineKeyboardMarkup()
     markup.add(InlineKeyboardButton("🎮 Открыть игру",
                                     url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}"))
