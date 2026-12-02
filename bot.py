@@ -24,12 +24,12 @@ WD_MAX = 1000
 SEASON_PRIZES = [50, 15, 10, 5, 5, 3, 3, 3, 3, 3]
 LEVEL_GIFTS = {30: "tg15", 35: "tg15", 40: "tg15", 45: "tg15", 50: "tg100"}
 
-ARENA_MIN = 10     # минимальная ставка в арене
-ARENA_MAX = 500    # максимальная ставка в арене
-ARENA_WAIT = 20    # секунд до розыгрыша ПОСЛЕ ВТОРОГО игрока
-ARENA_SHOW = 7     # секунд показа результата
-ARENA_FEE = 0.05   # комиссия арены
-ARENA_MAXP = 4     # максимум игроков в раунде
+ARENA_MIN = 10
+ARENA_MAX = 500
+ARENA_WAIT = 20
+ARENA_SHOW = 7
+ARENA_FEE = 0.05
+ARENA_MAXP = 4
 
 bot = telebot.TeleBot(BOT_TOKEN)
 
@@ -307,8 +307,6 @@ def mn_positions(seed, n_mines):
 
 
 def mn_mult_of(mines, picks):
-    """Честная лестница на поле 5x5 с потолком: 1 мина -> x10,
-    3 -> x30, 5 -> x50, 10 -> x100, 15 -> x150, 20 -> x200, 24 -> x240."""
     if picks <= 0:
         return 1.0
     m = 0.99
@@ -881,8 +879,40 @@ class ApiHandler(BaseHTTPRequestHandler):
             else:
                 try:
                     base = os.path.dirname(os.path.abspath(__file__))
-                    with open(os.path.join(base, "index.html"), "rb") as f:
-                        self._reply(200, f.read(), "text/html; charset=utf-8")
+                    roots = []
+                    for root in (base, os.getcwd(), "/app", "/data", os.path.dirname(base)):
+                        if root and os.path.isdir(root) and root not in roots:
+                            roots.append(root)
+                    idx_path = None
+                    for root in roots:
+                        try:
+                            for dirpath, dirnames, filenames in os.walk(root):
+                                if dirpath[len(root):].count(os.sep) > 3:
+                                    dirnames[:] = []
+                                    continue
+                                for fn in filenames:
+                                    if fn.lower() == "index.html":
+                                        idx_path = os.path.join(dirpath, fn)
+                                        break
+                                if idx_path:
+                                    break
+                        except Exception:
+                            pass
+                        if idx_path:
+                            break
+                    if idx_path:
+                        with open(idx_path, "rb") as f:
+                            self._reply(200, f.read(), "text/html; charset=utf-8")
+                    else:
+                        listing = []
+                        for root in roots:
+                            try:
+                                listing.append(root + ": " + ", ".join(sorted(os.listdir(root))[:40]))
+                            except Exception:
+                                pass
+                        msg = "no index. files: " + " | ".join(listing)
+                        print(msg)
+                        self._reply(404, msg.encode("utf-8"), "text/plain")
                 except Exception as e:
                     print("serve index error:", e)
                     self._reply(404, b'{"ok": false, "error": "no index"}', "text/plain")
