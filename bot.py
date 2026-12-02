@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
 from telebot.types import LabeledPrice, InlineKeyboardMarkup, InlineKeyboardButton
 
-BOT_TOKEN = "9174710090:AAGUpxtS6_rXC1KQrerj_nskTWtqh068nzE"  # <-- обнови токен!
+BOT_TOKEN = "ВСТАВЬ_СЮДА_СВОЙ_ТОКЕН"  # старый светился в чате — лучше выпустить новый через /revoke
 ADMIN_ID = 8834515141
 APP_SHORT_NAME = "app"
 BOT_USERNAME = "MishkaRunGame_bot"
@@ -25,18 +25,18 @@ ONLINE_SEC = 180
 
 AVATAR_IDS = ["snow", "star", "bear", "gift", "rocket", "crown", "fire", "gem", "santa", "tree"]
 
-# ---------- Краш: честные шансы, x1.01–x10.00 ----------
+# ---------- ПУНКТ 2: краш x1.01–x10.00, честные шансы ----------
 CRASH_EPOCH = 1767225600000
 CRASH_BET_MS = 10000
 CRASH_GROWTH = 0.06
 CRASH_MINX = 1.01
-CRASH_MAXX = 10.00          # было 4.1 — теперь максимум x10
-CRASH_EDGE = 0.04           # преимущество 4%: P(икс >= X) = 0.96 / X
+CRASH_MAXX = 10.00          # было 4.1 — теперь x10
+CRASH_EDGE = 0.04           # честная математика: P(икс >= X) = 0.96 / X
 CRASH_MIN_AMT = 10
 CRASH_MAX_AMT = 5000
 CRASH_BETS = {}
 
-# ---------- Мины: кап иксов = 10 × мины ----------
+# ---------- ПУНКТ 3: мины, кап иксов = мины × 10 ----------
 MINES_CELL = 49
 MINES_MIN = 1
 MINES_MAX = 48
@@ -50,15 +50,17 @@ GIFT_CATALOG = {
     "tg25": {"name": "Подарочек", "coins": 5000},
 }
 
+# ---------- ПУНКТ 9: ID Telegram-подарков для авто-выдачи ----------
+GIFTIDS_FILE = "/data/giftids.json"
+GIFT_IDS = {}
+
 PLAYERS_FILE = "/data/players.json"
 REQUESTS_FILE = "/data/requests.json"
 PROMOS_FILE = "/data/promos.json"
-GIFTIDS_FILE = "/data/giftids.json"
 
 PLAYERS = {}
 REQUESTS = []
 PROMOS = {}
-GIFT_IDS = {}               # tg15 -> ID Telegram-подарка (для sendGift)
 LOCK = threading.Lock()
 
 bot = telebot.TeleBot(BOT_TOKEN)
@@ -87,17 +89,17 @@ def load_all():
     REQUESTS = load_json(REQUESTS_FILE, [])
     PROMOS = load_json(PROMOS_FILE, {})
     GIFT_IDS = load_json(GIFTIDS_FILE, {})
-    _changed = False
+    _promo_changed = False
     for legacy in ("MISHKA10",):
         if legacy in PROMOS:
             PROMOS.pop(legacy, None)
-            _changed = True
+            _promo_changed = True
     if "MISHKAMAX" not in PROMOS:
         PROMOS["MISHKAMAX"] = {"uses": 1, "used": [], "reward": 1000}
         PROMOS["MOONBOOST26"] = {"uses": 1, "used": [], "reward": 1000}
         PROMOS["BEARPOWER"] = {"uses": 1, "used": [], "reward": 1000}
-        _changed = True
-    if _changed:
+        _promo_changed = True
+    if _promo_changed:
         save_json(PROMOS_FILE, PROMOS)
 
 
@@ -109,11 +111,10 @@ def save_all():
     save_players()
     save_json(REQUESTS_FILE, REQUESTS)
     save_json(PROMOS_FILE, PROMOS)
-    save_json(GIFTIDS_FILE, GIFT_IDS)
 
 
 # ============================================================
-#  КРАШ: честная математика P(x >= X) = 0.96 / X, кап x10.00
+#  КРАШ — вся твоя механика сохранена, изменена только формула икса
 # ============================================================
 def cr_hash(n):
     h = n & 0xFFFFFFFF
@@ -124,9 +125,10 @@ def cr_hash(n):
 
 
 def cr_mult_of(idx):
+    # ПУНКТ 2: честная формула вместо r**3.
+    # P(икс >= X) = 0.96 / X: низкие иксы частые, x10 — примерно 1 раз из 10.
     u = cr_hash((idx * 2654435761) % 4294967296)
     u = max(u, 1e-9)
-    # честная формула: икс тем реже, чем он выше; 4% раундов падают мгновенно
     m = (1.0 - CRASH_EDGE) / u
     return round(max(CRASH_MINX, min(CRASH_MAXX, m)), 2)
 
@@ -157,8 +159,8 @@ def cr_anchor(ms):
         idx = CRASH_ANCHOR["idx"]
         start = CRASH_ANCHOR["start"]
     else:
-        idx = int((ms - CRASH_EPOCH) / (CRASH_BET_MS + 40000))
-        start = CRASH_EPOCH + idx * (CRASH_BET_MS + 40000)
+        idx = int((ms - CRASH_EPOCH) / (CRASH_BET_MS + 20000))
+        start = CRASH_EPOCH + idx * (CRASH_BET_MS + 20000)
     while start > ms:
         idx -= 1
         start -= cr_round_dur(idx)
@@ -216,7 +218,7 @@ def cr_settle_auto(idx, ms):
             if cross is None:
                 continue
             if t_fly >= cross:
-                mx = round(auto, 2)          # авто срабатывает ровно на выставленном иксе
+                mx = round(auto, 2)   # ПУНКТ 2: авто срабатывает ровно на выставленном иксе
                 win = int(b["amt"] * mx)
                 p = PLAYERS.get(uid)
                 if p:
@@ -292,7 +294,7 @@ def cr_state_response(user, ms):
 
 
 # ============================================================
-#  МИНЫ: честная лестница, кап иксов = 10 × мины
+#  МИНЫ — твоя логика, изменён кап и выдача при проигрыше
 # ============================================================
 def mn_positions(seed, n_mines):
     arr = list(range(MINES_CELL))
@@ -307,16 +309,15 @@ def mn_positions(seed, n_mines):
 
 
 def mn_mult_of(mines, picks):
-    """Честная лестница 0.99 × произведение шансов. Кап: x10 при 1 мине,
-    x30 при 3, x50 при 5, x100 при 10, x150 при 15, x240 при 24,
-    x360 при 36, x480 при 48 — то есть максимум = мины × 10."""
+    """Честная лестница 0.99 × произведение шансов.
+    ПУНКТ 3: кап = мины × 10 → x10 при 1 мине, x30 при 3, x50 при 5,
+    x100 при 10, x150 при 15, x240 при 24, x360 при 36, x480 при 48."""
     if picks <= 0:
         return 1.0
     m = 0.99
     for j in range(picks):
         m *= (MINES_CELL - j) / (MINES_CELL - mines - j)
-    cap = float(mines) * 10.0
-    m = min(m, cap)
+    m = min(m, float(mines) * 10.0)
     m = max(m, 1.01)
     return math.floor(m * 100) / 100.0
 
@@ -443,6 +444,9 @@ def grant_to(uid, kind, n):
             p["delta"] = int(p.get("delta", 0) or 0) + n
         elif kind == "stars":
             p["sdelta"] = int(p.get("sdelta", 0) or 0) + n
+        elif kind == "skin":
+            if n not in (p.get("skins") or []):
+                p.setdefault("skins", []).append(n)
         elif kind == "gift":
             if n not in (p.get("inv") or []):
                 p.setdefault("inv", []).append(n)
@@ -450,15 +454,15 @@ def grant_to(uid, kind, n):
         return True
 
 
-def notify_admin(text, markup=None):
+def notify_admin(text):
     try:
-        bot.send_message(ADMIN_ID, text, parse_mode="HTML", reply_markup=markup)
+        bot.send_message(ADMIN_ID, text, parse_mode="HTML")
     except Exception:
         pass
 
 
 def tg_send_gift(uid, gift_id, text):
-    """sendGift через прямой вызов Bot API — подарок виден в профиле игрока."""
+    """ПУНКТ 9: отправка Telegram-подарка через sendGift — виден в профиле игрока."""
     try:
         r = httpx.post(f"https://api.telegram.org/bot{BOT_TOKEN}/sendGift",
                        json={"user_id": int(uid), "gift_id": gift_id, "text": text},
@@ -466,6 +470,25 @@ def tg_send_gift(uid, gift_id, text):
         return r.json()
     except Exception:
         return None
+
+
+def do_autogift(req):
+    gid = req.get("id_gift") or req.get("gid") or ""
+    gift_id = GIFT_IDS.get(gid)
+    if not gift_id:
+        return False, "no_id"
+    r = tg_send_gift(req.get("uid"), gift_id, GIFT_TEXT)
+    if r and r.get("ok"):
+        uid = str(req.get("uid") or "")
+        remove_request(req.get("id"))
+        try:
+            bot.send_message(int(uid), f"🎁 Подарок отправлен!\n{GIFT_TEXT}\nПроверь свой профиль Telegram — подарок уже там.")
+        except Exception:
+            pass
+        notify_admin(f"✅ Подарок {esc(req.get('gift'))} автоматически отправлен игроку "
+                     f"{esc(req.get('name'))} (ID <code>{uid}</code>).")
+        return True, "ok"
+    return False, json.dumps(r, ensure_ascii=False)[:300]
 
 
 def notify_admin_request(req):
@@ -485,43 +508,30 @@ def notify_admin_request(req):
                              f"💸💸💸 ВЫВОД ЗВЁЗД!\n\nИгрок: {name}\nID: <code>{uid}</code>\nСумма: {n} ⭐\n\n"
                              f"👉 Переведи игроку {n} звёзд и нажми «Отправил».",
                              parse_mode="HTML", reply_markup=markup)
+        elif req.get("type") == "buy":
+            # ПУНКТ 7: покупки больше не создают заявок — оставлено для совместимости старых заявок
+            gift = esc(req.get("gift", "?"))
+            coins = req.get("n", 0)
+            markup.add(InlineKeyboardButton("✅ Уведомление получено", callback_data=f"buy_ok_{uid}"))
+            bot.send_message(ADMIN_ID,
+                             f"🛒 Покупка подарка (старый формат)\nИгрок: {name}\nID: <code>{uid}</code>\n"
+                             f"Подарок: {gift}\nСписано: {coins} 🌙",
+                             parse_mode="HTML", reply_markup=markup)
         else:
-            # заявка на вывод подарка: кнопка авто-выдачи через sendGift
+            # ПУНКТ 9: заявка на вывод подарка — только «Подарить автоматически»
             gid = req.get("id_gift") or req.get("gid") or ""
             gname = esc(req.get("gift", "?"))
             markup.add(InlineKeyboardButton("🎁 Подарить автоматически", callback_data=f"autog:{req.get('id')}"))
             if not GIFT_IDS.get(gid):
                 markup.add(InlineKeyboardButton("✅ Подарил вручную", callback_data=f"gft_ok_{uid}"))
             bot.send_message(ADMIN_ID,
-                             f"🔔🔔🔔 ЗАЯВКА НА ВЫВОД ПОДАРКА!\n\nИгрок: {name}\nID: <code>{uid}</code>\nПодарок: {gname}\n\n"
-                             f"👉 Нажми «Подарить автоматически» — подарок улетит игроку сам.",
+                             f"🔔 ЗАЯВКА НА ВЫВОД ПОДАРКА!\n\nИгрок: {name}\nID: <code>{uid}</code>\nПодарок: {gname}\n\n"
+                             f"👉 Нажми «Подарить автоматически» — подарок улетит игроку сам и появится у него в профиле.",
                              parse_mode="HTML", reply_markup=markup)
     except Exception as e:
         print("notify_admin_request error:", e)
 
 
-def do_autogift(req):
-    """Автоматическая выдача подарка через sendGift."""
-    gid = req.get("id_gift") or req.get("gid") or ""
-    gift_id = GIFT_IDS.get(gid)
-    if not gift_id:
-        return False, "no_id"
-    r = tg_send_gift(req.get("uid"), gift_id, GIFT_TEXT)
-    if r and r.get("ok"):
-        uid = str(req.get("uid") or "")
-        remove_request(req.get("id"))
-        try:
-            bot.send_message(int(uid), f"🎁 Подарок отправлен!\n{GIFT_TEXT}\nПроверь свой профиль Telegram — подарок уже там.")
-        except Exception:
-            pass
-        notify_admin(f"✅ Подарок {esc(req.get('gift'))} автоматически отправлен игроку {esc(req.get('name'))} (ID <code>{uid}</code>).")
-        return True, "ok"
-    return False, str(r)
-
-
-# ============================================================
-#  БОТ-КОМАНДЫ
-# ============================================================
 @bot.message_handler(commands=['data'])
 def cmd_data(message):
     if message.from_user.id != ADMIN_ID:
@@ -574,9 +584,10 @@ def cmd_promocode(message):
     with LOCK:
         PROMOS[code] = {"uses": uses, "used": [], "reward": reward}
         save_json(PROMOS_FILE, PROMOS)
-    bot.send_message(message.chat.id, f"✅ Промокод «{code}» создан: {uses} активаций по {reward} 🌙. Работает на 100%.")
+    bot.send_message(message.chat.id, f"✅ Промокод «{code}» создан: {uses} активаций по {reward} 🌙")
 
 
+# ПУНКТ 9: настройка ID подарков для авто-выдачи
 @bot.message_handler(commands=['giftid'])
 def cmd_giftid(message):
     if message.from_user.id != ADMIN_ID:
@@ -585,13 +596,13 @@ def cmd_giftid(message):
     if len(parts) != 3 or parts[1] not in GIFT_CATALOG:
         bot.send_message(message.chat.id,
                          "Формат: /giftid tg15 <ID_подарка>\n"
-                         "ID берётся из метода getAvailableGifts или из каталога подарков бота.\n"
+                         "ID берётся из метода getAvailableGifts (каталог подарков бота).\n"
                          "Доступные ключи: tg15 (Мишка), tg25 (Подарочек)")
         return
     with LOCK:
         GIFT_IDS[parts[1]] = parts[2]
         save_json(GIFTIDS_FILE, GIFT_IDS)
-    bot.send_message(message.chat.id, f"✅ ID для {parts[1]} сохранён — авто-выдача «Подарить автоматически» включена.")
+    bot.send_message(message.chat.id, f"✅ ID для {parts[1]} сохранён — кнопка «Подарить автоматически» работает.")
 
 
 @bot.message_handler(content_types=['successful_payment'])
@@ -603,7 +614,8 @@ def got_payment(message):
     name = display_name(message.from_user)
 
     if payload.startswith("pay_"):
-        notify_admin(f"💰 Оплата старого товара «{esc(payload)}» от {esc(name)}.")
+        # ПУНКТ 5: буст и пропуск удалены — старые платежи просто фиксируем
+        notify_admin(f"💰 Оплата «{esc(payload)}» от {esc(name)} — товар больше не продаётся, свяжись с игроком при необходимости.")
         return
 
     n = int(amount)
@@ -612,6 +624,7 @@ def got_payment(message):
             n = int(payload.split("_", 1)[1])
         except Exception:
             n = int(amount)
+    # ПУНКТ 8: звёзды сразу в очередь начисления — попадут в игру при первом синке
     grant_or_create(uid, "stars", n)
     notify_admin(f"💰 ПОПОЛНЕНИЕ! Игрок {esc(name)} (ID <code>{uid}</code>) купил {n} звёзд — начислены на игровой баланс.")
     markup = InlineKeyboardMarkup()
@@ -623,7 +636,7 @@ def got_payment(message):
                      reply_markup=markup)
 
 
-@bot.callback_query_handler(func=lambda c: c.data.startswith(("autog:", "wd_ok_", "wd_no_", "gft_ok_")))
+@bot.callback_query_handler(func=lambda c: c.data.startswith(("autog:", "wd_ok_", "wd_no_", "gft_ok_", "buy_ok_")))
 def cb_requests(c):
     try:
         d = c.data
@@ -645,8 +658,21 @@ def cb_requests(c):
             elif why == "no_id":
                 bot.answer_callback_query(c.id, "Сначала задай ID: /giftid tg15 <ID>")
             else:
-                bot.answer_callback_query(c.id, "Ошибка sendGift — смотри сообщение")
+                bot.answer_callback_query(c.id, "Ошибка sendGift")
                 notify_admin(f"❌ Ошибка sendGift: {esc(why)}")
+            return
+        if d.startswith("buy_ok_"):
+            parts = d.split("_")
+            uid = parts[2]
+            with LOCK:
+                rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") == "buy"]
+            for rid in rids:
+                remove_request(rid)
+            try:
+                bot.edit_message_text("🛒 Отмечено.", c.message.chat.id, c.message.message_id)
+            except Exception:
+                pass
+            bot.answer_callback_query(c.id)
             return
         if d.startswith("wd_ok_") or d.startswith("wd_no_"):
             parts = d.split("_")
@@ -683,7 +709,7 @@ def cb_requests(c):
             parts = d.split("_")
             uid = parts[2]
             with LOCK:
-                rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") not in ("stars",)]
+                rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") not in ("stars", "buy")]
             for rid in rids:
                 remove_request(rid)
             try:
@@ -704,7 +730,7 @@ def cb_requests(c):
 
 
 # ============================================================
-#  HTTP API (твой обработчик, вырезаны кланы/обмен/дуэли/сезоны)
+#  HTTP API — твои эндпоинты, вырезаны кланы/обмен/дуэли/сезоны
 # ============================================================
 class ApiHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -767,7 +793,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     req = next((r for r in REQUESTS if r.get("id") == rid), None)
                     req_copy = dict(req) if req else None
                 if req_copy and autogift:
-                    # «Подарить автоматически»: sendGift прямо из игры
+                    # ПУНКТ 9: «Подарить автоматически» прямо из игры
                     ok, why = do_autogift(req_copy)
                     if ok:
                         self._reply(200, b'{"ok": true, "gifted": true}')
@@ -787,14 +813,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                             bot.send_message(int(uid), "❌ Заявка отменена — подарок вернулся в инвентарь. Открой игру заново.")
                         except Exception:
                             pass
-                    try:
-                        bot.send_message(int(uid), "❌ Твоя заявка на вывод отклонена админом.")
-                    except Exception:
-                        pass
-                    notify_admin(f"❌ Заявка отклонена (игрок {esc(req_copy.get('name'))})")
-                    self._reply(200, b'{"ok": true}')
-                    return
-                if req_copy:
+                    notify_admin(f"❌ Заявка отклонена в приложении (игрок {esc(req_copy.get('name'))})")
+                elif req_copy:
                     remove_request(rid)
                     uid = str(req_copy.get("uid") or "")
                     try:
@@ -827,10 +847,12 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if isinstance(r, dict) and str(r.get("uid") or "") == uid and r.get("id"):
                         rid = add_request(r)
                         if rid:
+                            # ПУНКТ 7: заявка на вывод → уведомление админу с кнопкой авто-выдачи
                             with LOCK:
                                 req_new = next((x for x in REQUESTS if x.get("id") == rid), None)
                                 req_new = dict(req_new) if req_new else None
                             if req_new and not req_new.get("notified"):
+                                req_new["notified"] = True
                                 notify_admin_request(req_new)
                 rec = merge_user(user, data)
                 if not rec:
@@ -884,7 +906,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if err:
                     self._reply(200, json.dumps({"ok": False, "error": err}).encode("utf-8"))
                     return
-                grant_or_create(uid, "coins", reward)   # награда приходит даже до первого sync
+                # ПУНКТ 11: награда попадает в игру сразу, без ожидания синка
+                grant_or_create(uid, "coins", reward)
                 try:
                     bot.send_message(int(uid), f"🎟 Промокод {code} активирован! +{reward} 🌙 уже в игре.")
                 except Exception:
@@ -921,8 +944,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     me["ts"] = time.time()
                     save_players()
                     wallet = me["wallet"]
-                # БЕЗ уведомления админу: подарок сразу в инвентарь,
-                # игрок видит «Подарок успешно куплен» + кнопки Вывести/Продать
+                # ПУНКТ 7: уведомления админу и заявки НЕТ — подарок сразу в инвентарь
                 self._reply(200, json.dumps({"ok": True, "wallet": wallet}).encode("utf-8"))
 
             elif self.path.startswith("/api/request"):
@@ -999,15 +1021,15 @@ class ApiHandler(BaseHTTPRequestHandler):
                 with LOCK:
                     g = MINES_GAMES.get(uid)
                     if not g:
-                        # раунда нет (только что проиграл/забрал) — тихий ответ без ошибки,
-                        # чтобы быстрые тапы не показывали «сервер недоступен»
+                        # ПУНКТ 3: раунда нет (только что проиграл/забрал) — тихий ответ
+                        # вместо ошибки, чтобы быстрые тапы не показывали «сервер недоступен»
                         self._reply(200, b'{"ok": true, "quiet": true}')
                         return
                     if cell < 0 or cell >= MINES_CELL:
-                        self._reply(200, b'{"ok": false, "error": "bad"}')
+                        self._reply(200, b'{"ok": true, "quiet": true}')
                         return
                     if cell in g["picked"]:
-                        # повторный тап по уже открытой клетке — просто отдаём текущий икс
+                        # ПУНКТ 3: повторный тап по открытой клетке — просто отдаём текущий икс
                         mult = mn_mult_of(g["mines"], len(g["picked"]))
                         self._reply(200, json.dumps({"ok": True, "mult": mult}).encode("utf-8"))
                         return
@@ -1017,11 +1039,11 @@ class ApiHandler(BaseHTTPRequestHandler):
                         me["ts"] = time.time()
                         save_players()
                     if cell in mines:
-                        # при проигрыше НЕ отдаём позиции остальных мин
                         seed = g["seed"]
                         ghash = g["hash"]
                         mmines, mbet = g["mines"], g["bet"]
                         MINES_GAMES.pop(uid, None)
+                        # ПУНКТ 3: позиции остальных мин НЕ отдаём — видно только взрыв
                         self._reply(200, json.dumps({"ok": True, "boom": True,
                                                      "seed": seed, "hash": ghash,
                                                      "minesN": mmines, "bet": mbet}).encode("utf-8"))
@@ -1164,7 +1186,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 auto = data.get("auto")
                 if auto is not None:
                     try:
-                        auto = round(max(1.10, min(9.99, float(auto))), 2)
+                        auto = round(max(1.10, min(9.99, float(auto))), 2)  # ПУНКТ 2: авто до x9.99
                     except Exception:
                         auto = None
                 with LOCK:
