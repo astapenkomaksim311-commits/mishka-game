@@ -209,6 +209,10 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 .dot-on{display:inline-block;animation:pulseDot 1.2s ease-in-out infinite}
 @keyframes pulseDot{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.35);opacity:.5}}
 .modal,#ar-players,#cr-bets{touch-action:pan-y}
+#arena-screen{align-items:center}
+#ar-panel{height:auto;aspect-ratio:1.8/1;min-height:170px;max-height:36vh}
+#ar-players{min-height:44px;max-height:15vh;touch-action:pan-y;flex-shrink:0}
+.modal,#cr-bets{touch-action:pan-y}
 </style>
 </head>
 <body>
@@ -552,6 +556,7 @@ try{state=JSON.parse(localStorage.getItem('mishkaV17'))}catch(e){}
 if(!state)state={stars:0,best:0,lastDaily:'',dailyClaimed:'',streak:0};
 if(!Array.isArray(state.inv))state.inv=[];
 if(!Array.isArray(state.mnHist))state.mnHist=[];
+if(!localStorage.getItem('mishkaRecZero')){state.best=0;localStorage.setItem('mishkaRecZero','1')}
 if(!state.stats)state.stats={games:0,starsEarned:0,crashWins:0,maxMult:0,arenaWins:0};
 let pendingRunStars=0;
 
@@ -875,36 +880,44 @@ ball.style.display='block';
 const pw=panel.clientWidth||300,phh=panel.clientHeight||280;
 const pl=(res.players&&res.players.length)?res.players:[{uid:res.uid,stake:1}];
 const tot=pl.reduce((a,p)=>a+(p.stake||0),0)||1;
-let acc=0,wCenter=pw/2;
+let acc=0,wStart=0,wCenter=pw/2;
 for(let i=0;i<pl.length;i++){acc+=pl[i].stake;
-if(pl[i].uid===res.uid){wCenter=((acc-pl[i].stake/2)/tot)*pw;break}
-if(i===pl.length-1)wCenter=((acc-pl[i].stake/2)/tot)*pw}
-const cy=phh*0.42;
-const steps=46,stepMs=55;
-let x=pw*(0.5+((res.id%2)?-.3:.3)),y=cy;
-let vx=(Math.random()<.5?-1:1)*(pw*.06),vy=-6;
-let k=0;
-ball.style.left=x+'px';ball.style.top=y+'px';
+if(pl[i].uid===res.uid){wStart=(acc-pl[i].stake)/tot*pw;wCenter=(acc-pl[i].stake/2)/tot*pw;break}
+if(i===pl.length-1){wStart=(acc-pl[i].stake)/tot*pw;wCenter=(acc-pl[i].stake/2)/tot*pw}}
+const segs=panel.querySelectorAll('.ar-seg');
+const segW=pw/pl.length;
+const gy=phh*0.66;
+const x0=wCenter>pw/2?14:pw-14;
+const HOPS=8;
+const xs=[];for(let i=0;i<=HOPS;i++)xs.push(wCenter+(x0-wCenter)*Math.pow(0.6,i));
+const ds=[];for(let i=0;i<HOPS;i++)ds.push(230+i*85);
+const hs=[];for(let i=0;i<HOPS;i++)hs.push(Math.max(22,92*Math.pow(0.85,i)));
+let hi=0,t0=performance.now()+320,curSeg=-1,prevSeg=-1;
+const segIdx=x=>Math.max(0,Math.min(pl.length-1,Math.floor(x/segW)));
+ball.style.left=xs[0]+'px';ball.style.top=gy+'px';
 arBallTimer=setInterval(()=>{
-k++;
-if(k>=steps){
-clearInterval(arBallTimer);arBallTimer=null;arBallRunning=false;
-ball.style.left=wCenter+'px';ball.style.top=cy+'px';
-setTimeout(()=>{ball.style.display='none';arShowResult(res)},450);
-sfx('win');haptic('success');return}
-const t=k/steps,ease=1-t;
-vx+=(wCenter-x)*(1-ease)*.012;vx*=.96;
-x+=vx*ease*3.2;
-if(x<16){x=16;vx=Math.abs(vx)}
-if(x>pw-16){x=pw-16;vx=-Math.abs(vx)}
-vy+=2.2;y+=vy;
-if(y>phh-30){y=phh-30;vy=-Math.abs(vy)*(0.35+ease*.5)}
-if(y<20){y=20;vy=Math.abs(vy)*.4}
+if(hi>=HOPS){clearInterval(arBallTimer);arBallTimer=null;arBallRunning=false;
+ball.style.left=wCenter+'px';ball.style.top=gy+'px';
+if(prevSeg>=0&&segs[prevSeg])segs[prevSeg].style.filter='';
+const wSeg=segIdx(wCenter);
+if(segs[wSeg])segs[wSeg].style.filter='brightness(1.7) drop-shadow(0 0 16px #f1c40f)';
+sfx('win');haptic('success');
+setTimeout(()=>{arStopBall();arShowResult(res)},700);return}
+const t=Math.max(0,Math.min(1,(performance.now()-t0)/ds[hi]));
+const x=xs[hi]+(xs[hi+1]-xs[hi])*t;
+const y=gy-hs[hi]*Math.sin(Math.PI*t);
 ball.style.left=x+'px';ball.style.top=y+'px';
-if(k%5===0)sfx('tick')},stepMs)}
+const s=segIdx(x);
+if(s!==curSeg){curSeg=s;
+if(prevSeg>=0&&segs[prevSeg])segs[prevSeg].style.filter='';
+if(segs[s])segs[s].style.filter='brightness(1.45)';
+prevSeg=s;sfx('tick')}
+if(t>=1){hi++;t0=performance.now()}},28)}
 function arStopBall(){if(arBallTimer){clearInterval(arBallTimer);arBallTimer=null}
 arBallRunning=false;
-const ball=$('ar-ball');if(ball)ball.style.display='none'}
+const ball=$('ar-ball');if(ball)ball.style.display='none';
+const p=$('ar-panel');if(p)p.querySelectorAll('.ar-seg').forEach(s=>{s.style.filter=''})}
+
 function arShowResult(res){
 $('ar-res-title').innerText='Игра #'+((arState&&arState.round&&arState.round.id)||'');
 $('ar-res-name').innerText=res.name||'—';
