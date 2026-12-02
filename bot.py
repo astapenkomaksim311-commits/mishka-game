@@ -106,11 +106,11 @@ def load_all():
         reset = load_json(RESET_FILE, {"zeroed2": False})
         if not reset.get("zeroed2"):
             for p in PLAYERS.values():
-            p["best"] = 0
-            p["seasonPts"] = 0
-        save_players()
-        save_json(RESET_FILE, {"zeroed2": True})
-        print("records reset to 0 for all players")
+                p["best"] = 0
+                p["seasonPts"] = 0
+            save_players()
+            save_json(RESET_FILE, {"zeroed2": True})
+            print("records reset to 0 for all players")
 
 
 def save_players():
