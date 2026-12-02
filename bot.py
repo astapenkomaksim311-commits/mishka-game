@@ -1493,40 +1493,26 @@ def run_api():
 
 @bot.message_handler(commands=['start'])
 def cmd_start(message):
-    ensure_season()
-    uid = str(message.from_user.id)
-    uname = (message.from_user.username or "").lstrip("@")
-    with LOCK:
-        p = PLAYERS.get(uid)
-        if p is not None and uname and p.get("username") != uname:
-            p["username"] = uname
-            save_players()
-        changed = False
-        for r in REQUESTS:
-            if r.get("uid") == uid and uname and r.get("username") != uname:
-                r["username"] = uname
-                changed = True
-        if changed:
-            save_json(REQUESTS_FILE, REQUESTS)
-        try:
-            _parts = message.text.split(maxsplit=1)
-            ref = str(_parts[1]).strip() if len(_parts) > 1 else ""
-        except Exception:
-            ref = ""
-        if ref and ref.isdigit() and ref != uid:
-            with LOCK:
-                _inv = PLAYERS.get(ref)
-                _new = uid not in PLAYERS
-            if _inv:
-                grant_to(ref, "stars", 10)
-                try:
-                    bot.send_message(int(ref),
-                        f"🤝 По твоей ссылке зашёл новый игрок {esc(display_name(message.from_user))}! Начислено +10 ⭐")
-                except Exception:
-                    pass
-        markup = InlineKeyboardMarkup()
-        markup.add(InlineKeyboardButton("🎮 Открыть игру",
-                                        web_app=WebAppInfo(url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}")))
+····try:
+········_parts = message.text.split(maxsplit=1)
+········ref = str(_parts[1]).strip() if len(_parts) > 1 else ""
+····except Exception:
+········ref = ""
+····if ref and ref.isdigit() and ref != uid:
+········with LOCK:
+············_inv = PLAYERS.get(ref)
+············_new = uid not in PLAYERS
+········if _inv:
+············grant_to(ref, "stars", 10)
+············try:
+················bot.send_message(int(ref),
+····················f"🤝 По твоей ссылке зашёл новый игрок {esc(display_name(message.from_user))}! Начислено +10 ⭐")
+············except Exception:
+················pass
+····markup = InlineKeyboardMarkup()
+····markup.add(InlineKeyboardButton("🎮 Открыть игру",
+····································web_app=WebAppInfo(url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}")))
+
 bot.send_message(message.chat.id,
                      "Привет! Играй в игру по кнопке ниже 👇\nДля пополнения нажми ⭐ в самой игре",
                      reply_markup=markup)
