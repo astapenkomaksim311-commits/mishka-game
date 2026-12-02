@@ -10,7 +10,7 @@ import html
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
-from telebot.types import LabeledPrice, InlineKeyboardMarkup, InlineKeyboardButton
+from telebot.types import LabeledPrice, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
 
 BOT_TOKEN = "9174710090:AAFr30dxf2YzMyVHy6yMvj0Msvzge-RGSl4"
 ADMIN_ID = 8834515141
@@ -102,15 +102,15 @@ def load_all():
         PROMOS["BEARPOWER"] = {"uses": 1, "used": [], "reward": 100}
         _ch = True
     if _ch:
-        save_json(PROMOS_FILE, PROMOS)
-        reset = load_json(RESET_FILE, {"zeroed2": False})
-        if not reset.get("zeroed2"):
-            for p in PLAYERS.values():
-                p["best"] = 0
-                p["seasonPts"] = 0
-            save_players()
-            save_json(RESET_FILE, {"zeroed2": True})
-            print("records reset to 0 for all players")
+    save_json(PROMOS_FILE, PROMOS)
+    reset = load_json(RESET_FILE, {"zeroed2": False})
+    if not reset.get("zeroed2"):
+        for p in PLAYERS.values():
+            p["best"] = 0
+            p["seasonPts"] = 0
+        save_players()
+        save_json(RESET_FILE, {"zeroed2": True})
+        print("records reset to 0 for all players")
 
 
 def save_players():
@@ -1524,10 +1524,10 @@ def cmd_start(message):
                         f"🤝 По твоей ссылке зашёл новый игрок {esc(display_name(message.from_user))}! Начислено +10 ⭐")
                 except Exception:
                     pass
-    markup = InlineKeyboardMarkup()
-    markup.add(InlineKeyboardButton("🎮 Открыть игру",
-                                    url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}"))
-    bot.send_message(message.chat.id,
+        markup = InlineKeyboardMarkup()
+        markup.add(InlineKeyboardButton("🎮 Открыть игру",
+                                        web_app=WebAppInfo(url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}")))
+bot.send_message(message.chat.id,
                      "Привет! Играй в игру по кнопке ниже 👇\nДля пополнения нажми ⭐ в самой игре",
                      reply_markup=markup)
 
