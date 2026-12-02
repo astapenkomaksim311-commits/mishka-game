@@ -42,7 +42,7 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 .prog-fill{height:100%;background:linear-gradient(90deg,#27ae60,#2ecc71);border-radius:6px;transition:width .4s}
 .stat-row{display:flex;justify-content:space-between;width:100%;max-width:350px;background:#16161d;border:1px solid #2c2c36;border-radius:12px;padding:10px 14px;margin-bottom:6px;font-size:13px}
 .stat-row b{color:#f1c40f}
-/* Тост теперь вверху экрана — дорога и мишка всегда видны */
+/* Тост вверху экрана — дорога и мишка всегда видны */
 #toast{position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(20,20,26,.95);border:2px solid rgba(46,204,113,.9);color:#fff;padding:10px 18px;border-radius:14px;font-weight:bold;font-size:13px;z-index:70;display:none;text-align:center;max-width:86vw;white-space:normal;animation:popTop .25s ease;pointer-events:none;box-shadow:0 8px 40px rgba(0,0,0,.6)}
 #toast.err{border-color:rgba(231,76,60,.95)}
 @keyframes popTop{from{opacity:0;transform:translateX(-50%) translateY(-10px) scale(.92)}to{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}}
@@ -424,7 +424,7 @@ g.gain.value=0;g.gain.setTargetAtTime(.12,c.currentTime,.3);
 o.connect(f);f.connect(g);g.connect(c.destination);o.start();crEngine={o,g}}catch(e){}}
 function engineStop(){if(!crEngine)return;try{if(audioCtx)crEngine.g.gain.setTargetAtTime(0,audioCtx.currentTime,.12);const o=crEngine.o;setTimeout(()=>{try{o.stop()}catch(e){}},450)}catch(e){}crEngine=null}
 
-// ===== ЗВУК ВЕТРА/МЕТЕЛИ (день, зимний воздух) =====
+// ===== ЗВУК ВЕТРА (день, зимний воздух) =====
 let snowNode=null;
 function startRainAudio(){stopRainAudio();if(!sound.on)return;const c=getAudio();if(!c)return;
 try{const len=c.sampleRate*2,buf=c.createBuffer(1,len,c.sampleRate),ch=buf.getChannelData(0);
@@ -500,8 +500,6 @@ setInterval(()=>{if(!isCrash)syncToServer()},25000);
 function closeModal(id){$(id).style.display='none';sfx('click')}
 
 // ===== ПОПОЛНЕНИЕ ЗВЁЗД =====
-// Оплата через Telegram Stars: после закрытия счёта сервер сам начисляет
-// звёзды (обработчик successful_payment), а мы дотягиваем их sync'ом.
 function topUpStars(){sfx('click');
 const c=$('topup-container');c.innerHTML='';
 [10,25,50,100,200].forEach(n=>{
@@ -554,7 +552,6 @@ if(r&&r.ok&&r.wallet!=null){
 state.wallet=r.wallet;const item={g:id,ts:Date.now()};state.inv.push(item);
 saveState();syncToServer();
 toast(`${g.emoji} Подарок успешно куплен!`);sfx('gift');haptic('success');
-// Сразу показываем карточку успеха с кнопкой «Вывести»
 const c=$('gifts-container');
 c.innerHTML=`<div class="card me" style="flex-direction:column;gap:6px;text-align:center">
 <div class="gift-anim" style="font-size:34px">${g.emoji}</div>
@@ -584,11 +581,7 @@ function sellGift(i){const it=state.inv[i];if(!it)return;const g=giftsData.find(
 state.inv.splice(i,1);state.wallet+=g.coins;
 saveState();syncToServer();toast(`💰 Продано за ${g.coins} 🌙!`);sfx('cash');renderInventory()}
 
-// ===== ЗАЯВКИ АДМИНА =====
-// Подарочные заявки: одна кнопка «Подарить» — подарок выдаётся игроку
-// автоматически (сервер начисляет в инвентарь и шлёт «От @MishkaRunGame_bot ❤️»).
-// Отмены больше нет. У звёздных заявок оставлены ✓/✕ — чтобы можно было
-// отклонить фейковые заявки на вывод звёзд.
+// ===== ЗАЯВКИ АДМИНА: автоподарок вместо отмены =====
 async function fetchRequests(manual){if(!isAdmin())return;
 const r=await apiGet('/api/requests?admin='+ADMIN_ID);
 const c=$('admin-container');c.innerHTML='';
@@ -604,8 +597,6 @@ const what=q.type==='stars'?('💸 '+escH(String(q.n||''))+' ⭐'):(q.type==='bu
 let btns='';
 if(q.type==='gift'){
 btns=`<button class="card-btn" style="background:#27ae60" onclick="autoGift('${q.id}')">🎁 Подарить</button>`}
-else if(q.type==='buy'){
-btns=`<button class="card-btn" style="background:#27ae60" onclick="doneReq('${q.id}')">✓</button>`}
 else{
 btns=`<button class="card-btn" style="background:#27ae60" onclick="doneReq('${q.id}')">✓</button><button class="card-btn" style="background:#e74c3c" onclick="doneReq('${q.id}',true)">✕</button>`}
 c.innerHTML+=`<div class="card"><div class="card-info">${who}${un?` <span style="color:#8ab4f8">${un}</span>`:''}<br>
@@ -616,7 +607,7 @@ async function autoGift(id){await apiPost('/api/requests/done',{id:id,mode:'auto
 async function doneReq(id,cancel){await apiPost('/api/requests/done',{id:id,cancel:!!cancel});sfx('click');toast(cancel?'✕ Отклонено — игроку придёт уведомление':'✓ Принято — игроку придёт уведомление');fetchRequests(true)}
 function renderAdmin(){sfx('click');fetchRequests(true);$('admin').style.display='flex'}
 
-// ===== ЛИДЕРЫ: у каждого свой цвет, всё подсвечено, онлайн пульсирует =====
+// ===== ЛИДЕРЫ: свой цвет у каждого, онлайн пульсирует =====
 const LB_COLORS=['#7fd4ff','#ffd76a','#8fffb0','#ff9ad5','#ffb37f','#b39bff','#7fffe0','#ff7a7a','#a8e6ff','#ffe28a','#ffa8ec','#9dffb3','#ffb0b0','#c8ff8a','#8ad8ff'];
 async function openLeaderboard(){sfx('click');$('leaderboard').style.display='flex';
 const c=$('lb-container');c.innerHTML='<div style="color:#667;font-size:13px">Загружаю…</div>';
@@ -655,7 +646,7 @@ const rows=[['Забегов сыграно',s.games],['Лун собрано','
 c.innerHTML=rows.map(r=>`<div class="stat-row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
 $('stats').style.display='flex'}
 
-// ===== ПРИГЛАШЕНИЕ =====
+// ===== ПРИГЛАЩЕНИЕ =====
 function inviteFriend(){sfx('click');
 const link='https://t.me/'+BOT_USERNAME+'?start='+myUid();
 const txt='Заходи в Мишку 🐻 — собираем луны и ловим ракету!';
@@ -684,7 +675,6 @@ function pickAvatar(id){sfx('bell');haptic('light');state.avatar=id;saveState();
 renderAvatars();updateHUD();
 toast('✨ Аватарка обновлена — её увидят все')}
 
-// updateHUD с аватаркой и балансом мин
 function updateHUD(){const w=$('wallet');if(w)w.innerText=state.wallet;
 const cw=$('cb-wallet');if(cw)cw.innerText=state.wallet;
 const mw=$('mn-wallet');if(mw)mw.innerText=state.wallet;
@@ -692,10 +682,8 @@ const ha=$('hud-ava');if(ha)ha.innerHTML=avaHTML(state.avatar,26);
 const rl=$('rec-line');if(rl)rl.innerText='🌙 Рекорд забега: '+Math.floor(state.best||0);
 const ab=$('admin-btn');if(ab)ab.style.display=isAdmin()?'block':'none'}
 
-// Колокольчики
 function bell(v,w){tone(1046,'triangle',v,.28,w||0);tone(1319,'triangle',v*.85,.3,(w||0)+.08);tone(1568,'triangle',v*.7,.35,(w||0)+.16)}
 
-// Новогодний sfx — перекрывает базовый (взрыв мягче и длиннее, старт громче)
 function sfx(k){try{if(!sound.on)return;
 if(k==='click'){tone(660,'sine',.10,.06);tone(990,'sine',.06,.05,.03)}
 else if(k==='jump'){toneSlide(300,540,'sine',.08,.18);bell(.05,.02)}
@@ -708,17 +696,15 @@ else if(k==='cash'){[784,1046,1318,1568].forEach((f,i)=>tone(f,'sine',.16,.2,i*.
 else if(k==='win'){[659,784,1046,1319,1568].forEach((f,i)=>tone(f,'triangle',.15,.28,i*.09));bell(.1,.5)}
 else if(k==='gift'){[659,784,988,1318].forEach((f,i)=>tone(f,'sine',.14,.3,i*.12))}
 else if(k==='bell'){bell(.13,0)}
-else if(k==='present'){[784,988,1175,1568].forEach((f,i)=>tone(f,'triangle',.13,.25,i*.06))}
-else if(k==='santa'){tone(880,'triangle',.09,.3);tone(988,'triangle',.09,.3,.2);tone(1175,'triangle',.1,.4,.4)}
 else if(k==='cellok'){tone(880,'triangle',.14,.12);bell(.08,.1)}
 else if(k==='cellboom'){noise(.35,.7);tone(80,'sawtooth',.28,.6);toneSlide(500,30,'sine',.2,.8)}
 else sfxBase(k)
 }catch(e){}}
 
-// КРАШ v33 — потолок x10, честная кривая (сервер), громкий двигатель,
-// мягкий плавный взрыв, мгновенная ставка, мгновенный автовывод,
-// цвета иксов: 1.01–1.99 серый, 2–3.99 жёлтый, 4–5.99 синий, 6–7.99 фиолетовый, 8–10 красный.
-// =========================================================
+// КРАШ v33 — потолок x10, честная кривая, громкий двигатель,
+// мягкий плавный взрыв, мгновенная ставка, мгновенный автовывод.
+// Цвета иксов: 1.01–1.99 серый, 2–3.99 жёлтый, 4–5.99 синий,
+// 6–7.99 фиолетовый, 8–10 красный.
 const ccv=$('cr-canvas'),cctx=ccv.getContext('2d');
 let cW=340,cH=300;
 const BET_MS=10000;
@@ -738,7 +724,6 @@ let crIgnite=0,crLastSec=-1;
 let crRows=[],crLastFeedT=0;
 let crRocketX=0,crRocketY=0;
 
-// Цвета иксов по заказу
 function crColor(m){return m<2?'#9aa3ad':(m<4?'#f1c40f':(m<6?'#4db2ff':(m<8?'#a86bff':'#ff4d4d')))}
 
 function serverMs(){return crSrvNow+(Date.now()-crLocNow)}
@@ -762,7 +747,7 @@ function exitCrash(){isCrash=false;engineStop();
 $('crash-screen').style.display='none';$('menu').style.display='flex';
 setMusic('menu');updateHUD();syncToServer()}
 
-// Взрыв: мягкий и плавный — меньше тряски и вспышки, дольше угасание
+// Взрыв мягкий и плавный: меньше тряски и вспышки, дольше угасание
 function triggerBoom(x,roundIdx,px,py){if(crBoomAnim)return;
 if(roundIdx!=null&&roundIdx===crBoomedIdx)return;
 crBoomAnim=1;crBoomT=0;crBoomX=Number(x||0);
@@ -1035,9 +1020,8 @@ c.fillStyle='#f1c40f';c.font='900 20px Segoe UI';c.textAlign='center';
 c.fillText(crFloat.txt,crFloat.x,crFloat.y);c.globalAlpha=1}
 if(crFlash>.02){c.fillStyle='rgba(255,240,210,'+crFlash+')';c.fillRect(0,0,cW,cH)}
 c.restore()}
-
 // ===== РАННЕР v32: 3D зимний ДЕНЬ — солнце, ели по обеим сторонам дороги,
-// счёт набирается быстрее, после смерти мишка ЛЕЖИТ на снегу.
+// счёт быстрее, после смерти мишка ЛЕЖИТ на снегу.
 // Магнит удалён — луны собираются только руками. Щит удалён. =====
 const cv=$('game'),ctx=cv.getContext('2d');
 let W=0,H=0;
@@ -1314,9 +1298,10 @@ d.position.copy(r3d.bear.position);d.position.y+=1;
 r3d.debris.push({m:d,vx:(Math.random()-.5)*.4,vy:.1+Math.random()*.28,vz:(Math.random()-.5)*.4,l:110,ice:true});
 r3d.scene.add(d)}
 r3d.deadT=0;r3d.deadVy=.16;r3d.deadRest=false;r3d.orbA=0}
-state.wallet+=runMoons;state.stats.games++;state.stats.moonsEarned+=runMoons;
+state.stats.games++;state.stats.moonsEarned+=runMoons;
 state.best=Math.max(state.best||0,Math.floor(score));
 $('final-score').innerText='Счёт: '+Math.floor(score)+' · собрано 🌙 '+runMoons+(state.best===Math.floor(score)?' · НОВЫЙ РЕКОРД!':'');
+state.wallet+=runMoons;
 saveState();syncToServer();
 setTimeout(()=>{if(rOver)$('game-over').style.display='block'},1400);
 updateRunnerHud();updateHUD()}
@@ -1427,8 +1412,7 @@ r3d.cam.position.y+=(camY-r3d.cam.position.y)*.1;
 r3d.cam.position.z=camZ;
 let lookX=bearX*.75,lookY=1.05+bearY*.4,lookZ=-7;
 if(rOver&&r3d.bear){
-// Мягкое падение: мишка заваливается набок и ОСТАЁТСЯ ЛЕЖАТЬ на снегу.
-// Под землю не проваливается вообще.
+// Мягкое падение: мишка заваливается набок и ОСТАЁТСЯ лежать на снегу
 r3d.deadT=(r3d.deadT||0)+1;
 r3d.orbA+=.018;
 const t=r3d.deadT;
@@ -1473,8 +1457,7 @@ for(let x=0;x<=W;x+=70)ctx.lineTo(x,H*.8-Math.sin(x*.008+mT*.002)*26);
 ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
 ctx.fillStyle='#16213a';ctx.fillRect(0,H-26,W,26)}
 
-// ===== МИНЫ: потолок иксов по таблице, мгновенный перезапуск после
-// проигрыша, без «сервер недоступен» при быстрых тапах, без показа бомб =====
+// ===== МИНЫ: потолок по таблице, мгновенный перезапуск, без показа бомб =====
 let isMines=false;
 let mnMines=3;
 let mnGame=null;
@@ -1569,7 +1552,6 @@ if(bet>state.wallet){toast('Не хватает лун',true);haptic('heavy');re
 $('mn-info').innerText='Открываю раунд…';
 let r=await apiPost('/api/mines/start',{initData:tg.initData||'',mines:mnMines,bet:bet});
 if(r&&r.error==='busy'){
-// Сервер думает, что раунд идёт — проверяем и, если раунда нет, пробуем снова
 const s=await apiPost('/api/mines/state',{initData:tg.initData||''});
 if(s&&s.ok&&s.game){mnRestore(s.game);return}
 r=await apiPost('/api/mines/start',{initData:tg.initData||'',mines:mnMines,bet:bet})}
@@ -1600,7 +1582,7 @@ else{
 const er=r&&r.error;
 if(cell){cell.classList.remove('safe');cell.style.opacity=''}
 if(er==='nogame'){mnGame=null;renderMinesIdle();return}
-// 'bad' (клетка уже открыта) и сбои сети просто игнорируем — без ошибок на экране}})}
+}})}
 
 // После проигрыша бомбы НЕ показываются — видно только подорванную клетку
 function mnBoomReveal(r,hi){
@@ -1614,7 +1596,7 @@ sfx('cellboom');haptic('heavy');
 if(mnGame)mnPush(false,mnGame.mult,'-'+mnGame.bet);
 mnFairLast={hash:(r&&r.hash)||(mnGame&&mnGame.hash)||'',seed:r&&r.seed,mines:r&&r.minesN!=null?r.minesN:(mnGame&&mnGame.mines),bet:mnGame?mnGame.bet:0};
 mnGame=null;
-$('mn-info').innerText='💥 Мина! Раунд проигран';
+$('mn-info').innerText='💥 Мina! Раунд проигран';
 $('mn-cash').style.display='none';
 const bi=$('mn-bet');if(bi)bi.disabled=false;
 const st=$('mn-start');if(st){st.disabled=false;st.innerText='Играть 🎄'}
