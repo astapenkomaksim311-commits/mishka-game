@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
 from telebot.types import LabeledPrice, InlineKeyboardMarkup, InlineKeyboardButton
 
-BOT_TOKEN = "ВСТАВЬ_СЮДА_СВОЙ_ТОКЕН"  # старый светился в чате — лучше выпустить новый через /revoke
+BOT_TOKEN = "9174710090:AAGUpxtS6_rXC1KQrerj_nskTWtqh068nzE"  # старый светился в чате — лучше выпустить новый через /revoke
 ADMIN_ID = 8834515141
 APP_SHORT_NAME = "app"
 BOT_USERNAME = "MishkaRunGame_bot"
