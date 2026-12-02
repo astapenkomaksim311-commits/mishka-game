@@ -876,45 +876,64 @@ arStopBall();
 const panel=$('ar-panel'),ball=$('ar-ball');
 if(!panel||!ball){arShowResult(res);return}
 arBallRunning=true;
-ball.style.display='block';
 const pw=panel.clientWidth||300,phh=panel.clientHeight||280;
 const pl=(res.players&&res.players.length)?res.players:[{uid:res.uid,stake:1}];
 const tot=pl.reduce((a,p)=>a+(p.stake||0),0)||1;
-let acc=0,wStart=0,wCenter=pw/2;
+let acc=0,wCenter=pw/2;
 for(let i=0;i<pl.length;i++){acc+=pl[i].stake;
-if(pl[i].uid===res.uid){wStart=(acc-pl[i].stake)/tot*pw;wCenter=(acc-pl[i].stake/2)/tot*pw;break}
-if(i===pl.length-1){wStart=(acc-pl[i].stake)/tot*pw;wCenter=(acc-pl[i].stake/2)/tot*pw}}
+if(pl[i].uid===res.uid||i===pl.length-1){wCenter=(acc-pl[i].stake/2)/tot*pw;break}}
 const segs=panel.querySelectorAll('.ar-seg');
 const segW=pw/pl.length;
-const gy=phh*0.66;
-const x0=wCenter>pw/2?14:pw-14;
-const HOPS=8;
-const xs=[];for(let i=0;i<=HOPS;i++)xs.push(wCenter+(x0-wCenter)*Math.pow(0.6,i));
-const ds=[];for(let i=0;i<HOPS;i++)ds.push(230+i*85);
-const hs=[];for(let i=0;i<HOPS;i++)hs.push(Math.max(22,92*Math.pow(0.85,i)));
-let hi=0,t0=performance.now()+320,curSeg=-1,prevSeg=-1;
 const segIdx=x=>Math.max(0,Math.min(pl.length-1,Math.floor(x/segW)));
-ball.style.left=xs[0]+'px';ball.style.top=gy+'px';
+const pad=16,W=Math.max(40,pw-2*pad),Hv=Math.max(30,phh-2*pad);
+const gy=Math.min(phh-pad,phh*0.62);
+const fx=v=>{let u=((v-pad)%(2*W)+2*W)%(2*W);return pad+(u<W?u:2*W-u)};
+const fy=v=>{let u=((v-pad)%(2*Hv)+2*Hv)%(2*Hv);return pad+(u<Hv?u:2*Hv-u)};
+const x0=pw/2,y0=phh/2;
+const dirx=Math.random()<0.5?-1:1;
+const diry=Math.random()<0.5?-1:1;
+const solveT=(from,dirn,to,P,Tmin)=>{const c=((to-pad)%P+P)%P,u0=((from-pad)%P+P)%P;
+let T=(((c-u0)*dirn)%P+P)%P;while(T<Tmin)T+=P;return T};
+const Tx=solveT(x0,dirx,wCenter,2*W,2.2*W);
+const Ty=solveT(y0,diry,gy,2*Hv,Tx*0.45);
+const SPIN=1300,FLY=4200;
+ball.style.transition='none';
+ball.style.display='block';
+ball.style.left=x0+'px';ball.style.top=y0+'px';
+const wrap=document.createElement('div');
+wrap.id='ar-arrow';
+wrap.style.cssText='position:absolute;z-index:6;pointer-events:none;left:'+x0+'px;top:'+y0+'px';
+const tri=document.createElement('div');
+tri.style.cssText='position:absolute;left:-7px;top:-34px;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:15px solid #f1c40f;filter:drop-shadow(0 0 6px rgba(241,196,15,.8))';
+wrap.appendChild(tri);
+panel.appendChild(wrap);
+const aimA=dirx>0?(diry>0?45:-45):(diry>0?135:225);
+const A=aimA+720+Math.random()*360;
+let prevSeg=-1,t0=performance.now();
 arBallTimer=setInterval(()=>{
-if(hi>=HOPS){clearInterval(arBallTimer);arBallTimer=null;arBallRunning=false;
+const el=performance.now()-t0;
+if(el<SPIN){
+const p=Math.min(1,el/SPIN),e=1-Math.pow(1-p,3);
+wrap.style.transform='translate(-50%,-50%) rotate('+(A*e)+'deg)';
+return}
+if(wrap.parentNode)wrap.parentNode.removeChild(wrap);
+const p=Math.min(1,(el-SPIN)/FLY),e=1-Math.pow(1-p,2);
+const x=fx(x0+dirx*Tx*e),y=fy(y0+diry*Ty*e);
+ball.style.left=x+'px';ball.style.top=y+'px';
+const s=segIdx(x);
+if(s!==prevSeg){prevSeg=s;
+segs.forEach((sg,i)=>{if(sg)sg.style.filter=i===s?'brightness(1.5)':''});
+if(s!==segIdx(wCenter))sfx('tick')}
+if(p>=1){clearInterval(arBallTimer);arBallTimer=null;arBallRunning=false;
 ball.style.left=wCenter+'px';ball.style.top=gy+'px';
-if(prevSeg>=0&&segs[prevSeg])segs[prevSeg].style.filter='';
+segs.forEach(sg=>{if(sg)sg.style.filter=''});
 const wSeg=segIdx(wCenter);
 if(segs[wSeg])segs[wSeg].style.filter='brightness(1.7) drop-shadow(0 0 16px #f1c40f)';
 sfx('win');haptic('success');
-setTimeout(()=>{arStopBall();arShowResult(res)},700);return}
-const t=Math.max(0,Math.min(1,(performance.now()-t0)/ds[hi]));
-const x=xs[hi]+(xs[hi+1]-xs[hi])*t;
-const y=gy-hs[hi]*Math.sin(Math.PI*t);
-ball.style.left=x+'px';ball.style.top=y+'px';
-const s=segIdx(x);
-if(s!==curSeg){curSeg=s;
-if(prevSeg>=0&&segs[prevSeg])segs[prevSeg].style.filter='';
-if(segs[s])segs[s].style.filter='brightness(1.45)';
-prevSeg=s;sfx('tick')}
-if(t>=1){hi++;t0=performance.now()}},28)}
+setTimeout(()=>{arStopBall();arShowResult(res)},700)}},16)}
 function arStopBall(){if(arBallTimer){clearInterval(arBallTimer);arBallTimer=null}
 arBallRunning=false;
+const aw=$('ar-arrow');if(aw)aw.remove();
 const ball=$('ar-ball');if(ball)ball.style.display='none';
 const p=$('ar-panel');if(p)p.querySelectorAll('.ar-seg').forEach(s=>{s.style.filter=''})}
 
