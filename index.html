@@ -497,7 +497,10 @@ const cw=$('cb-wallet');if(cw)cw.innerText=state.wallet;
 $('rec-line').innerText='🌙 Рекорд забега: '+Math.floor(state.best||0);
 const ab=$('admin-btn');if(ab)ab.style.display=isAdmin()?'block':'none'}
 
-async function apiPost(ep,body){try{const r=await fetch(API+ep,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return await r.json()}catch(e){return null}}
+async function apiPost(ep,body){try{const r=await fetch(API+ep,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();
+if(d&&d.error==='auth'){toast('⚠️ Ошибка авторизации: на сервере стоит не тот токен бота',true)}
+return d}catch(e){return null}}
+
 async function apiGet(ep){try{const r=await fetch(API+ep);return await r.json()}catch(e){return null}}
 
 // Во время краша и мин баланс меняет ТОЛЬКО сервер.
