@@ -24,6 +24,7 @@ MARKET_FEE = 0.05
 SEASON_PRIZES = [50, 15, 10, 5, 5, 3, 3, 3, 3, 3]
 CLAN_WAR_PRIZE = 200
 LEVEL_GIFTS = {30: "tg15", 35: "tg15", 40: "tg15", 45: "tg15", 50: "tg100"}
+WAGER_MULT = 5  # множитель отыгрыша бонуса промокода (x5)
 
 bot = telebot.TeleBot(BOT_TOKEN)
 
@@ -470,6 +471,8 @@ def merge_user(user, data):
             "currentSkin": data.get("currentSkin") if data.get("currentSkin") in skins else old.get("currentSkin") or "bear",
             "avatar": avatar,
             "boostUntil": max(int(old.get("boostUntil", 0) or 0), int(data.get("boostUntil", 0) or 0)),
+            "wager": int(old.get("wager", 0) or 0),
+            "wagerLeft": int(old.get("wagerLeft", 0) or 0),
             "passUntil": max(int(old.get("passUntil", 0) or 0), int(data.get("passUntil", 0) or 0)),
             "clan": old.get("clan"),
             "gifted": old.get("gifted", []) or [],
@@ -491,6 +494,7 @@ def grant_or_create(uid, kind, n):
                             "wallet": 0, "stars": 0, "best": 0, "inv": [], "skins": [],
                             "currentSkin": "bear", "avatar": "snow", "boostUntil": 0, "passUntil": 0,
                             "clan": None, "gifted": [],
+                            "wager": 0, "wagerLeft": 0,
                             "delta": 0, "sdelta": 0, "grants": [],
                             "seasonNum": week_num(), "seasonStart": 0, "seasonPts": 0, "ts": 0}
             p = PLAYERS[uid]
@@ -498,6 +502,9 @@ def grant_or_create(uid, kind, n):
             p["sdelta"] = int(p.get("sdelta", 0) or 0) + n
         elif kind == "coins":
             p["delta"] = int(p.get("delta", 0) or 0) + n
+        elif kind == "wager":
+            p["wager"] = int(p.get("wager", 0) or 0) + n
+            p["wagerLeft"] = int(p.get("wagerLeft", 0) or 0) + n * WAGER_MULT
         elif kind == "skin":
             if n not in (p.get("skins") or []):
                 p.setdefault("skins", []).append(n)
@@ -548,11 +555,12 @@ def notify_admin_request(req):
             gift = esc(req.get("gift", "?"))
             stars = req.get("stars", 0)
             markup.add(
+                InlineKeyboardButton("🎁 Подарить автоматически", callback_data=f"gft_auto_{uid}"),
                 InlineKeyboardButton("✅ Отправил", callback_data=f"gft_ok_{uid}"),
                 InlineKeyboardButton("❌ Отклонить", callback_data=f"gft_no_{uid}"))
             bot.send_message(ADMIN_ID,
                              f"🔔🔔🔔 ЗАЯВКА НА ВЫВОД ПОДАРКА!\n\nИгрок: {name}\nID: <code>{uid}</code>\nПодарок: {gift} ({stars} ⭐)\n\n"
-                             f"👉 Отправь подарок игроку в Telegram и нажми «Отправил».",
+                             f"👉 Жми «Подарить автоматически», чтобы бот сам выдал подарок.",
                              parse_mode="HTML", reply_markup=markup)
     except Exception as e:
         print("notify_admin_request error:", e)
@@ -565,6 +573,7 @@ def cmd_data(message):
     now = time.time()
     online = sum(1 for p in PLAYERS.values() if now - float(p.get("ts", 0) or 0) < ONLINE_SEC)
     named = sum(1 for p in PLAYERS.values() if p.get("username"))
+    wagering = sum(1 for p in PLAYERS.values() if int(p.get("wager", 0) or 0) > 0)
     txt = (f"📊 <b>Данные сервера</b>\n\n"
            f"Игроков всего: <b>{len(PLAYERS)}</b>\n"
            f"С юзернеймом: <b>{named}</b>\n"
@@ -573,6 +582,7 @@ def cmd_data(message):
            f"Лотов на обмене: <b>{len(MARKET)}</b>\n"
            f"Кланов: <b>{len(CLANS)}</b>\n"
            f"Активных раундов мин: <b>{len(MINES_GAMES)}</b>\n"
+           f"Играют бонус (отыгрыш): <b>{wagering}</b>\n"
            f"Сезон: <b>{SEASON.get('num', '—')}</b>")
     bot.send_message(message.chat.id, txt, parse_mode="HTML")
 
@@ -612,7 +622,7 @@ def cmd_promocode(message):
     with LOCK:
         PROMOS[code] = {"uses": uses, "used": [], "reward": reward}
         save_json(PROMOS_FILE, PROMOS)
-    bot.send_message(message.chat.id, f"✅ Промокод «{code}» создан: {uses} активаций по {reward} 🌙")
+    bot.send_message(message.chat.id, f"✅ Промокод «{code}» создан: {uses} активаций по {reward} 🌙 (бонус с отыгрышем x{WAGER_MULT})")
 
 
 @bot.message_handler(content_types=['successful_payment'])
@@ -651,7 +661,7 @@ def got_payment(message):
                      reply_markup=markup)
 
 
-@bot.callback_query_handler(func=lambda c: c.data.startswith(("wd_ok_", "wd_no_", "gft_ok_", "gft_no_", "buy_ok_")))
+@bot.callback_query_handler(func=lambda c: c.data.startswith(("wd_ok_", "wd_no_", "gft_ok_", "gft_no_", "gft_auto_", "buy_ok_")))
 def cb_requests(c):
     try:
         d = c.data
@@ -664,6 +674,28 @@ def cb_requests(c):
                 remove_request(rid)
             try:
                 bot.edit_message_text("🛒 Отмечено: уведомление о покупке получено.", c.message.chat.id, c.message.message_id)
+            except Exception:
+                pass
+            bot.answer_callback_query(c.id)
+            return
+        if d.startswith("gft_auto_"):
+            parts = d.split("_")
+            uid = parts[2]
+            with LOCK:
+                rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") == "gift"]
+            for rid in rids:
+                req = next((r for r in REQUESTS if r.get("id") == rid), None)
+                if req:
+                    gid = req.get("id_gift") or req.get("gid")
+                    if gid:
+                        grant_to(uid, "gift", gid)
+                    try:
+                        bot.send_message(int(uid), "🎁 Подарок отправлен тебе!\nОт @MishkaRunGame_bot ❤️")
+                    except Exception:
+                        pass
+                    remove_request(rid)
+            try:
+                bot.edit_message_text("🎁 Подарок выдан автоматически.", c.message.chat.id, c.message.message_id)
             except Exception:
                 pass
             bot.answer_callback_query(c.id)
@@ -742,6 +774,9 @@ def grant_to(uid, kind, n):
             p["delta"] = int(p.get("delta", 0) or 0) + n
         elif kind == "stars":
             p["sdelta"] = int(p.get("sdelta", 0) or 0) + n
+        elif kind == "wager":
+            p["wager"] = int(p.get("wager", 0) or 0) + n
+            p["wagerLeft"] = int(p.get("wagerLeft", 0) or 0) + n * WAGER_MULT
         elif kind == "skin":
             if n not in (p.get("skins") or []):
                 p.setdefault("skins", []).append(n)
@@ -1004,6 +1039,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                                     "picked": mg["picked"], "hash": mg["hash"]}
                 payload = {"ok": True,
                            "you": {"id": rec["id"], "name": rec["name"], "wallet": rec["wallet"],
+                                   "wager": int(rec.get("wager", 0) or 0),
+                                   "wagerLeft": int(rec.get("wagerLeft", 0) or 0),
                                    "stars": rec["stars"], "best": rec["best"], "inv": rec.get("inv", []),
                                    "skins": rec.get("skins", []), "currentSkin": rec.get("currentSkin"),
                                    "avatar": rec.get("avatar") or "snow",
@@ -1045,11 +1082,12 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if err:
                     self._reply(200, json.dumps({"ok": False, "error": err}).encode("utf-8"))
                     return
+                grant_to(uid, "wager", reward)
                 try:
-                    bot.send_message(int(uid), f"🎟 Промокод {code} активирован! +{reward} 🌙 уже в игре.")
+                    bot.send_message(int(uid), f"🎟 Промокод {code} активирован! +{reward} 🌙 бонусом (отыграй x{WAGER_MULT} — ставь в краше или минах).")
                 except Exception:
                     pass
-                notify_admin(f"🎟 Промокод {code}: {esc(display_name(user))} (@{(user.get('username') or '').lstrip('@')}, ID {uid}) → +{reward} 🌙")
+                notify_admin(f"🎟 Промокод {code}: {esc(display_name(user))} (@{(user.get('username') or '').lstrip('@')}, ID {uid}) → +{reward} 🌙 бонусом")
                 self._reply(200, json.dumps({"ok": True, "reward": reward}).encode("utf-8"))
 
             elif self.path.startswith("/api/buygift"):
@@ -1070,7 +1108,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                         self._reply(200, b'{"ok": false, "error": "nouser"}')
                         return
                     if int(me.get("wallet", 0) or 0) < price:
-                        self._reply(200, b'{"ok": false, "error": "wallet"}')
+                        if int(me.get("wager", 0) or 0) > 0:
+                            self._reply(200, b'{"ok": false, "error": "wageronly"}')
+                        else:
+                            self._reply(200, b'{"ok": false, "error": "wallet"}')
                         return
                     me["wallet"] = int(me.get("wallet", 0) or 0) - price
                     if gid not in (me.get("inv") or []):
@@ -1126,10 +1167,18 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if uid in MINES_GAMES:
                         self._reply(200, b'{"ok": false, "error": "busy"}')
                         return
-                    if int(me.get("wallet", 0) or 0) < bet:
+                    wr = int(me.get("wager", 0) or 0)
+                    wl = int(me.get("wallet", 0) or 0)
+                    if wr + wl < bet:
                         self._reply(200, b'{"ok": false, "error": "wallet"}')
                         return
-                    me["wallet"] = int(me.get("wallet", 0) or 0) - bet
+                    from_w = min(wr, bet)
+                    me["wager"] = wr - from_w
+                    me["wallet"] = wl - (bet - from_w)
+                    me["wagerLeft"] = max(0, int(me.get("wagerLeft", 0) or 0) - bet)
+                    if me["wagerLeft"] <= 0 and int(me.get("wager", 0) or 0) > 0:
+                        me["wallet"] = int(me.get("wallet", 0) or 0) + int(me["wager"])
+                        me["wager"] = 0
                     me["ts"] = time.time()
                     save_players()
                     wallet = me["wallet"]
@@ -1459,14 +1508,22 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if not me:
                         self._reply(200, b'{"ok": false, "error": "nouser"}')
                         return
-                    if int(me.get("wallet", 0) or 0) < amt:
+                    wr = int(me.get("wager", 0) or 0)
+                    wl = int(me.get("wallet", 0) or 0)
+                    if wr + wl < amt:
                         self._reply(200, b'{"ok": false, "error": "wallet"}')
                         return
                     rd = CRASH_BETS.setdefault(idx, {})
                     if uid in rd:
                         self._reply(200, b'{"ok": false, "error": "already"}')
                         return
-                    me["wallet"] = int(me.get("wallet", 0) or 0) - amt
+                    from_w = min(wr, amt)
+                    me["wager"] = wr - from_w
+                    me["wallet"] = wl - (amt - from_w)
+                    me["wagerLeft"] = max(0, int(me.get("wagerLeft", 0) or 0) - amt)
+                    if me["wagerLeft"] <= 0 and int(me.get("wager", 0) or 0) > 0:
+                        me["wallet"] = int(me.get("wallet", 0) or 0) + int(me["wager"])
+                        me["wager"] = 0
                     rd[uid] = {"name": display_name(user), "amt": amt, "auto": auto, "cash": None}
                     save_players()
                     wallet = me["wallet"]
