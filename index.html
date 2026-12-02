@@ -769,7 +769,7 @@ function exitArena(){isArena=false;
 $('arena-screen').style.display='none';$('ar-res').style.display='none';
 $('menu').style.display='flex';setMusic('menu');updateHUD();syncToServer()}
 function arSetStake(n){arStake=n;sfx('click');
-document.querySelectorAll('.ar-chip').forEach(b=>b.classList.toggle('sel',b.innerText.includes(String(n))))}
+document.querySelectorAll('.ar-chip').forEach(b=>b.classList.toggle('sel',b.innerText.trim()==='⭐ '+n))}
 async function arPoll(force){if(!isArena)return;
 const now=Date.now();
 if(!force&&now-arLastPoll<500)return;arLastPoll=now;
@@ -778,7 +778,7 @@ if(r&&r.ok){arState=r;
 if(r.stars!=null){state.stars=r.stars;saveState()}
 renderArena()}}
 function renderArena(){if(!isArena||!arState)return;
-const panel=$('ar-panel'),empty=$('ar-empty'),center=$('ar-center'),total=$('ar-total');
+const panel=$('ar-panel'),empty=$('ar-empty'),center=$('ar-center'),totalEl=$('ar-total');
 const ph=$('ar-phase'),tf=$('ar-timerfill'),act=$('ar-action');
 const rnd=arState.round;
 if(!rnd){empty.style.display='flex';center.style.display='none';
@@ -794,7 +794,7 @@ const total=players.reduce((a,p)=>a+(p.stake||0),0);
 if(!players.length){empty.style.display='flex';center.style.display='none'}
 else{
 empty.style.display='none';center.style.display='flex';
-total.innerText='⭐ '+total;
+totalEl.innerText='⭐ '+total;
 panel.querySelectorAll('.ar-seg').forEach(s=>s.remove());
 players.forEach((p,i)=>{
 const seg=document.createElement('div');
@@ -1166,7 +1166,7 @@ c.fillText(crFloat.txt,crFloat.x,crFloat.y);c.globalAlpha=1}
 if(crFlash>.02){c.fillStyle='rgba(255,240,210,'+crFlash+')';c.fillRect(0,0,cW,cH)}
 c.restore()}
 // ===== РАННЕР v34: 3D зимний ДЕНЬ, постоянный снег, крупный HUD.
-// За прыжок ничего не начисляется. Луны удалены — собираем звёзды. =====
+// За прыжок ничего не начисляется. Звёзды собираются только вручную. =====
 const cv=$('game'),ctx=cv.getContext('2d');
 let W=0,H=0;
 function resizeCv(){DPR=Math.min(2,window.devicePixelRatio||1);W=window.innerWidth;H=window.innerHeight;
@@ -1442,7 +1442,7 @@ state.stats.games++;
 state.best=Math.max(state.best||0,Math.floor(score));
 state.stats.starsEarned=(state.stats.starsEarned||0)+runStars;
 $('final-score').innerText='Счёт: '+Math.floor(score)+' · собрано ⭐ '+runStars+(state.best===Math.floor(score)?' · НОВЫЙ РЕКОРД!':'');
-// Заработанные в забеге звёзды отправляем на сервер отдельным полем runStars
+// Заработанные в забеге звёзды уезжают на сервер полем runStars
 pendingRunStars+=runStars;
 saveState();syncToServer();
 setTimeout(()=>{if(rOver)$('game-over').style.display='block'},1400);
@@ -1633,7 +1633,7 @@ ladder.push(`максимум x${mnMult(mnMines,safe).toFixed(2)}`);
 c.innerHTML=counts.map(n=>`<button class="mn-mchip${n===mnMines?' on':''}" onclick="mnSetMines(${n})">${n} 💣</button>`).join('')+
 `<div style="width:100%;text-align:center;color:#9fd4ff;font-size:11px;margin-top:4px">
 При ${mnMines} мин: ${ladder.join(' · ')}</div>`}
-function mnSetMines(n){if(mnGame){toast('Довирай текущий раунд',true);return}
+function mnSetMines(n){if(mnGame||mnLock){return}
 mnMines=n;sfx('click');haptic('light');renderMinesSetup()}
 
 function renderMinesIdle(){const g=$('mn-grid');if(!g)return;
@@ -1687,7 +1687,7 @@ if(r&&r.error==='busy'){
 const s=await apiPost('/api/mines/state',{initData:tg.initData||''});
 if(s&&s.ok&&s.game){mnRestore(s.game);return}
 r=await apiPost('/api/mines/start',{initData:tg.initData||'',mines:mnMines,bet:bet})}
-if(r&&r.ok&&r.game){state.stars=r.stars;saveState();
+if(r&&r.ok&&r.game){const ns=(r.stars!=null)?r.stars:r.wallet;if(ns!=null)state.stars=ns;saveState();
 mnGame={id:r.game.id,mines:r.game.mines,bet:bet,picked:[],mult:1,hash:r.game.hash,seed:null};
 renderMinesActive();sfx('go');haptic('light')}
 else{const er=r&&r.error;
@@ -1716,8 +1716,8 @@ if(cell){cell.classList.remove('safe');cell.style.opacity=''}
 if(er==='nogame'){mnGame=null;renderMinesIdle();return}
 }})}
 
-// После проигрыша бомбы НЕ показываем все — только подорванную клетку.
-// Кнопка «Играть» заблокирована, пока идёт вскрытие (mnLock).
+// После проигрыша бомбы НЕ показываются — только подорванная клетка.
+// «Играть» заблокирована (mnLock), пока не доиграет вскрытие.
 function mnBoomReveal(r,hi){
 mnLock=true;
 const cells=$('mn-grid').children;
@@ -1733,7 +1733,6 @@ mnGame=null;
 $('mn-info').innerText='💥 Мина! Раунд проигран';
 $('mn-cash').style.display='none';
 const st=$('mn-start');if(st){st.disabled=true;st.innerText='Вскрываем…'}
-// Пока вскрытие не доиграет — «Играть» не работает ни кнопкой, ни тапом
 setTimeout(()=>{
 mnLock=false;
 const st2=$('mn-start');if(st2){st2.disabled=false;st2.innerText='Играть 🎄'}
@@ -1744,7 +1743,7 @@ const g2=mnGame;
 const r=await apiPost('/api/mines/cashout',{initData:tg.initData||'',gameId:g2.id});
 if(r&&r.ok){
 sfx('win');haptic('success');
-state.stars=r.stars;saveState();
+const ns=(r.stars!=null)?r.stars:r.wallet;if(ns!=null)state.stars=ns;saveState();
 const m=r.mult||g2.mult;
 mnPush(true,m,'+'+r.win);
 const cells=$('mn-grid').children;
@@ -1782,11 +1781,7 @@ let v=parseInt($('mn-bet').value,10)||0;v=Math.min(MN_MAX,v+n);$('mn-bet').value
 
 // ===== ОПРОС АРЕНЫ из главного цикла =====
 function arenaTick(){if(!isArena)return;
-arPoll();
-// локальный ход таймера между опросами, чтобы бар был плавным
-if(arState&&arState.round&&arState.round.phase==='countdown'){
-const tf=$('ar-timerfill');
-if(tf)tf.style.width=((AR_WAIT-arState.round.left)/AR_WAIT*100)+'%'}}
+arPoll()}
 
 // ===== ГЛАВНЫЙ ЦИКЛ =====
 let lastFrame=performance.now(),runnerAcc=0,crashAcc=0,menuAcc=0;
@@ -1815,3 +1810,6 @@ updateHUD();
 requestAnimationFrame(mainLoop);
 if(sound.on)setMusic('menu');
 try{if(tg.initData)syncToServer()}catch(e){}
+</script>
+</body>
+</html>
