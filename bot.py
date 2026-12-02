@@ -102,7 +102,7 @@ def load_all():
         PROMOS["BEARPOWER"] = {"uses": 1, "used": [], "reward": 100}
         _ch = True
     if _ch:
-    save_json(PROMOS_FILE, PROMOS)
+        save_json(PROMOS_FILE, PROMOS)
     reset = load_json(RESET_FILE, {"zeroed2": False})
     if not reset.get("zeroed2"):
         for p in PLAYERS.values():
