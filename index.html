@@ -446,6 +446,7 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 
 <div id="toast"></div>
 <script>
+window.addEventListener('error',function(e){try{var d=document.createElement('div');d.style.cssText='position:fixed;top:0;left:0;right:0;background:#900;color:#fff;z-index:99999;padding:8px;font-size:12px;white-space:pre-wrap';d.textContent='ОШИБКА: '+e.message+' · строка '+e.lineno;document.body.appendChild(d)}catch(_){}});
 const $=id=>document.getElementById(id);
 let DPR=1;
 const tg=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:{expand(){},ready(){},showAlert:(m)=>{alert(m)},openTelegramLink:(u)=>{window.open(u,'_blank')},openInvoice:()=>{},HapticFeedback:{impactOccurred(){},notificationOccurred(){}}};
@@ -461,7 +462,6 @@ const WD_MIN=50,WD_MAX=1000;
 const AR_MIN=10,AR_MAX=500,AR_WAIT=20,AR_SHOW=7;
 let toastTimer=null;
 function toast(t,e){const el=$('toast');if(!el)return;el.innerText=t;el.className=e?'err':'';el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.display='none',e?3500:2400)}
-window.addEventListener('error',e=>{console.error(e.error||e.message)});
 window.addEventListener('unhandledrejection',e=>{console.error(e.reason)});
 function escH(s){return String(s||'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))}
 function openChat(u){try{tg.openTelegramLink('https://t.me/'+String(u).replace(/^@/,''))}catch(e){}}
@@ -565,7 +565,6 @@ if(d&&d.error==='auth'){toast('⚠️ Ошибка авторизации: на 
 return d}catch(e){return null}}
 async function apiGet(ep){try{const r=await fetch(API+ep);return await r.json()}catch(e){return null}}
 
-// Сервер — единственный источник правды по звёздам.
 async function syncToServer(){try{if(!tg.initData)return;
 const res=await fetch(API+'/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,best:state.best,avatar:state.avatar,gifts:state.inv.map(x=>x.g),runStars:pendingRunStars})});const d=await res.json();
 if(d.ok&&d.you){const sv=d.you.stars||0;
@@ -766,11 +765,6 @@ const rl=$('rec-line');if(rl)rl.innerText='Рекорд забега: '+Math.flo
 const ab=$('admin-btn');if(ab)ab.style.display=isAdmin()?'block':'none'}
 
 // ===== АРЕНА v35 =====
-// Таймер стартует только со вторым игроком. Истёк таймер — шарик
-// скачет по панели, тормозит и останавливается на победителе (шанс =
-// доля ставки, розыгрыш честный на сервере по хэшу). Сегменты и
-// аватарки не пересоздаются, пока состав не поменялся — анимация
-// аватарок живёт бесконечно, не сбрасывается.
 let isArena=false,arState=null,arLastPoll=0,arShownRes=-1,arPanelSig='';
 let arBallTimer=null,arBallRunning=false;
 function openArena(){sfx('click');
@@ -818,8 +812,6 @@ panel.querySelectorAll('.ar-seg').forEach(s=>s.remove());arPanelSig=''}
 else{
 empty.style.display='none';center.style.display='flex';
 totalEl.innerText='⭐ '+total;
-// Пересоздаём сегменты только если состав реально изменился —
-// иначе аватарки сбрасывали анимацию при каждом опросе.
 if(sig!==arPanelSig){arPanelSig=sig;
 panel.querySelectorAll('.ar-seg').forEach(s=>s.remove());
 players.forEach((p,i)=>{
@@ -837,7 +829,6 @@ const myUidIn=players.some(p=>p.uid===myUid());
 if(rnd.phase==='countdown'){
 if(arBallRunning)arStopBall();
 if(players.length<2){
-// Один игрок — таймер не идёт и не показывается
 ph.innerHTML='⏳ Ждём второго игрока — таймер стартует, когда зайдёт кто-то ещё';
 tf.style.width='0%'}
 else{
@@ -874,8 +865,6 @@ if(r&&r.ok){toast('✕ Ставка отменена — звёзды верну
 else{const er=r&&r.error;
 toast(er==='closed'?'Раунд уже разыгрывается — отменить нельзя':(er==='nobet'?'У тебя нет ставки в этом раунде':'Сервер недоступен'),true);haptic('heavy')}}
 
-// Шарик: скачет по панели с затуханием и останавливается на победителе.
-// Остановка ровно в сегмент победителя — шанс честно посчитан сервером.
 function arRunBall(res){
 arStopBall();
 const panel=$('ar-panel'),ball=$('ar-ball');
@@ -883,7 +872,6 @@ if(!panel||!ball){arShowResult(res);return}
 arBallRunning=true;
 ball.style.display='block';
 const pw=panel.clientWidth||300,phh=panel.clientHeight||280;
-// центры сегментов по долям ставок
 const pl=(res.players&&res.players.length)?res.players:[{uid:res.uid,stake:1}];
 const tot=pl.reduce((a,p)=>a+(p.stake||0),0)||1;
 let acc=0,wCenter=pw/2;
@@ -903,7 +891,6 @@ clearInterval(arBallTimer);arBallTimer=null;arBallRunning=false;
 ball.style.left=wCenter+'px';ball.style.top=cy+'px';
 setTimeout(()=>{ball.style.display='none';arShowResult(res)},450);
 sfx('win');haptic('success');return}
-// затухающие прыжки: к концу траектория стягивается к победителю
 const t=k/steps,ease=1-t;
 vx+=(wCenter-x)*(1-ease)*.012;vx*=.96;
 x+=vx*ease*3.2;
@@ -1034,7 +1021,6 @@ let v=parseInt(betInput.value,10);if(isNaN(v))v=BET_MIN;
 v=Math.max(BET_MIN,Math.min(BET_MAX,v));betInput.value=v});
 function betSet(n){betInput.value=n;sfx('click')}
 function betAdd(n){let v=parseInt(betInput.value,10)||0;v=Math.min(BET_MAX,v+n);betInput.value=v;sfx('click')}
-function betMax(){betInput.value=BET_MAX;sfx('click')}
 function openBetModal(){if(crPhase!=='bet'){toast('Ракета уже в полёте — жди следующего окна',true);return}
 if(crPlaced){toast('Ставка на этот раунд уже принята',true);return}
 betInput.value=Math.max(BET_MIN,Math.min(BET_MAX,parseInt(betInput.value,10)||BET_MIN));
@@ -1305,7 +1291,6 @@ const sunDisc=new T.Mesh(new T.CircleGeometry(4.2,28),new T.MeshBasicMaterial({c
 sunDisc.position.set(-17,24,-140);r3d.scene.add(sunDisc);
 const sunHalo=new T.Mesh(new T.CircleGeometry(8.5,28),new T.MeshBasicMaterial({color:0xfff2b0,transparent:true,opacity:.25,fog:false,blending:T.AdditiveBlending,depthWrite:false}));
 sunHalo.position.set(-17,24,-140.5);r3d.scene.add(sunHalo);
-// ПОСТОЯННЫЙ плотный снегопад
 const sg=new T.BufferGeometry();const N=420;const pos=new Float32Array(N*3);
 for(let i=0;i<N;i++){pos[i*3]=(Math.random()-.5)*40;pos[i*3+1]=Math.random()*16;pos[i*3+2]=-Math.random()*120;
 r3d.snowV.push({s:.5+Math.random()*.9,ph:Math.random()*6.28})}
@@ -1757,8 +1742,6 @@ const er=r&&r.error;
 if(er==='nogame'){mnGame=null;renderMinesIdle();return}
 }})}
 
-// После проигрыша бомбы НЕ показываются — только подорванная клетка.
-// «Играть» заблокирована (mnLock), пока не доиграет вскрытие.
 function mnBoomReveal(r,hi){
 mnLock=true;
 const cells=$('mn-grid').children;
