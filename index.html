@@ -552,6 +552,7 @@ try{state=JSON.parse(localStorage.getItem('mishkaV17'))}catch(e){}
 if(!state)state={stars:0,best:0,lastDaily:'',dailyClaimed:'',streak:0};
 if(!Array.isArray(state.inv))state.inv=[];
 if(!Array.isArray(state.mnHist))state.mnHist=[];
+if(!localStorage.getItem('mishkaRecZero')){state.best=0;localStorage.setItem('mishkaRecZero','1')}
 if(!state.stats)state.stats={games:0,starsEarned:0,crashWins:0,maxMult:0,arenaWins:0};
 let pendingRunStars=0;
 
