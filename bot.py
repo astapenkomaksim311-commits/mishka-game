@@ -10,7 +10,7 @@ import html
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
-from telebot.types import LabeledPrice, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
+from telebot.types import LabeledPrice, InlineKeyboardMarkup, InlineKeyboardButton
 
 BOT_TOKEN = "9174710090:AAFr30dxf2YzMyVHy6yMvj0Msvzge-RGSl4"
 ADMIN_ID = 8834515141
@@ -24,12 +24,12 @@ WD_MAX = 1000
 SEASON_PRIZES = [50, 15, 10, 5, 5, 3, 3, 3, 3, 3]
 LEVEL_GIFTS = {30: "tg15", 35: "tg15", 40: "tg15", 45: "tg15", 50: "tg100"}
 
-ARENA_MIN = 10
-ARENA_MAX = 500
-ARENA_WAIT = 20
-ARENA_SHOW = 7
-ARENA_FEE = 0.05
-ARENA_MAXP = 4
+ARENA_MIN = 10     # минимальная ставка в арене
+ARENA_MAX = 500    # максимальная ставка в арене
+ARENA_WAIT = 20    # секунд до розыгрыша ПОСЛЕ ВТОРОГО игрока
+ARENA_SHOW = 7     # секунд показа результата
+ARENA_FEE = 0.05   # комиссия арены
+ARENA_MAXP = 4     # максимум игроков в раунде
 
 bot = telebot.TeleBot(BOT_TOKEN)
 
@@ -43,7 +43,7 @@ PLAYERS = {}
 REQUESTS = []
 SEASON = {"num": "", "paid": False}
 PROMOS = {}
-LOCK = threading.RLock()
+LOCK = threading.Lock()
 ONLINE_SEC = 180
 
 AVATAR_IDS = ["snow", "star", "bear", "gift", "rocket", "crown", "fire", "gem", "santa", "tree"]
@@ -103,14 +103,14 @@ def load_all():
         _ch = True
     if _ch:
         save_json(PROMOS_FILE, PROMOS)
-    reset = load_json(RESET_FILE, {"zeroed2": False})
-    if not reset.get("zeroed2"):
+    # Одноразовый сброс: у всех игроков баланс = 0.
+    reset = load_json(RESET_FILE, {"stars_zeroed": False})
+    if not reset.get("stars_zeroed"):
         for p in PLAYERS.values():
-            p["best"] = 0
-            p["seasonPts"] = 0
+            p["stars"] = 0
         save_players()
-        save_json(RESET_FILE, {"zeroed2": True})
-        print("records reset to 0 for all players")
+        save_json(RESET_FILE, {"stars_zeroed": True})
+        print("balances reset to 0 for all players")
 
 
 def save_players():
@@ -308,6 +308,8 @@ def mn_positions(seed, n_mines):
 
 
 def mn_mult_of(mines, picks):
+    """Честная лестница на поле 5x5 с потолком: 1 мина -> x10,
+    3 -> x30, 5 -> x50, 10 -> x100, 15 -> x150, 20 -> x200, 24 -> x240."""
     if picks <= 0:
         return 1.0
     m = 0.99
@@ -790,6 +792,7 @@ def arena_loop():
                 if r:
                     now = time.time()
                     if r["phase"] == "countdown":
+                        # Таймер стартует только со вторым игроком
                         if len(r["players"]) >= 2 and not r.get("started"):
                             r["started"] = now
                         if r.get("started") and now - r["started"] >= ARENA_WAIT:
@@ -878,46 +881,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     lst = list(REQUESTS)
                 self._reply(200, json.dumps({"ok": True, "list": lst}, ensure_ascii=False).encode("utf-8"))
             else:
-                try:
-                    base = os.path.dirname(os.path.abspath(__file__))
-                    roots = []
-                    for root in (base, os.getcwd(), "/app", "/data", os.path.dirname(base)):
-                        if root and os.path.isdir(root) and root not in roots:
-                            roots.append(root)
-                    idx_path = None
-                    for root in roots:
-                        try:
-                            for dirpath, dirnames, filenames in os.walk(root):
-                                if dirpath[len(root):].count(os.sep) > 3:
-                                    dirnames[:] = []
-                                    continue
-                                for fn in filenames:
-                                       if fn.lower() in ("index.html", "index.html.txt"):
-
-                                        idx_path = os.path.join(dirpath, fn)
-                                        break
-                                if idx_path:
-                                    break
-                        except Exception:
-                            pass
-                        if idx_path:
-                            break
-                    if idx_path:
-                        with open(idx_path, "rb") as f:
-                            self._reply(200, f.read(), "text/html; charset=utf-8")
-                    else:
-                        listing = []
-                        for root in roots:
-                            try:
-                                listing.append(root + ": " + ", ".join(sorted(os.listdir(root))[:40]))
-                            except Exception:
-                                pass
-                        msg = "no index. files: " + " | ".join(listing)
-                        print(msg)
-                        self._reply(404, msg.encode("utf-8"), "text/plain")
-                except Exception as e:
-                    print("serve index error:", e)
-                    self._reply(404, b'{"ok": false, "error": "no index"}', "text/plain")
+                self._reply(404, b'{"ok": false}')
         except Exception as e:
             print("GET error:", e)
             self._reply(500, b'{"ok": false}')
@@ -1493,38 +1457,27 @@ def run_api():
 
 @bot.message_handler(commands=['start'])
 def cmd_start(message):
-    try:
-        parts = message.text.split(maxsplit=1)
-        ref = str(parts[1]).strip() if len(parts) > 1 else ""
-        
-        if ref and ref.isdigit() and ref != str(message.from_user.id):
-            with LOCK:
-                if PLAYERS.get(ref):
-                    grant_to(ref, "stars", 10)
-                    try:
-                        bot.send_message(int(ref), 
-                            f"🤝 По вашей ссылке зашёл новый игрок! Начислено +10 ⭐")
-                    except Exception:
-                        pass
-        
-        markup = InlineKeyboardMarkup()
-        markup.add(
-            InlineKeyboardButton(
-                "🎮 Открыть игру",
-                web_app=WebAppInfo(url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}")
-            )
-        )
-        
-        bot.send_message(
-            message.chat.id,
-            "Привет! Играй в игру по кнопке ниже 👇\n"
-            "Для пополнения нажми ⭐ в самой игре",
-            reply_markup=markup
-        )
-    
-    except Exception as e:
-        print(f"Ошибка в /start: {e}")
-        bot.reply_to(message, "Произошла ошибка при запуске")
+    ensure_season()
+    uid = str(message.from_user.id)
+    uname = (message.from_user.username or "").lstrip("@")
+    with LOCK:
+        p = PLAYERS.get(uid)
+        if p is not None and uname and p.get("username") != uname:
+            p["username"] = uname
+            save_players()
+        changed = False
+        for r in REQUESTS:
+            if r.get("uid") == uid and uname and r.get("username") != uname:
+                r["username"] = uname
+                changed = True
+        if changed:
+            save_json(REQUESTS_FILE, REQUESTS)
+    markup = InlineKeyboardMarkup()
+    markup.add(InlineKeyboardButton("🎮 Открыть игру",
+                                    url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}"))
+    bot.send_message(message.chat.id,
+                     "Привет! Играй в игру по кнопке ниже 👇\nДля пополнения нажми ⭐ в самой игре",
+                     reply_markup=markup)
 
 
 def run_bot():
@@ -1532,7 +1485,6 @@ def run_bot():
 
 
 if __name__ == "__main__":
-    main()
     load_all()
     ensure_season()
     threading.Thread(target=crash_auto_loop, daemon=True).start()
