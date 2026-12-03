@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
 from telebot.types import LabeledPrice, InlineKeyboardMarkup, InlineKeyboardButton
 
-BOT_TOKEN = "9174710090:AAFr30dxf2YzMyVHy6yMvj0Msvzge-RGSl4"
+BOT_TOKEN = "9174710090:AAF1Kh-JGQZi0TsET0echFKutsskw5kX1aQ"
 ADMIN_ID = 8834515141
 APP_SHORT_NAME = "app"
 BOT_USERNAME = "MishkaRunGame_bot"
@@ -103,7 +103,6 @@ def load_all():
         _ch = True
     if _ch:
         save_json(PROMOS_FILE, PROMOS)
-    # Одноразовый сброс: у всех игроков баланс = 0.
     reset = load_json(RESET_FILE, {"stars_zeroed": False})
     if not reset.get("stars_zeroed"):
         for p in PLAYERS.values():
@@ -792,7 +791,6 @@ def arena_loop():
                 if r:
                     now = time.time()
                     if r["phase"] == "countdown":
-                        # Таймер стартует только со вторым игроком
                         if len(r["players"]) >= 2 and not r.get("started"):
                             r["started"] = now
                         if r.get("started") and now - r["started"] >= ARENA_WAIT:
@@ -881,7 +879,13 @@ class ApiHandler(BaseHTTPRequestHandler):
                     lst = list(REQUESTS)
                 self._reply(200, json.dumps({"ok": True, "list": lst}, ensure_ascii=False).encode("utf-8"))
             else:
-                self._reply(404, b'{"ok": false}')
+                try:
+                    base = os.path.dirname(os.path.abspath(__file__))
+                    with open(os.path.join(base, "index.html"), "rb") as f:
+                        self._reply(200, f.read(), "text/html; charset=utf-8")
+                except Exception as e:
+                    print("serve index error:", e)
+                    self._reply(404, b'{"ok": false, "error": "no index"}', "text/plain")
         except Exception as e:
             print("GET error:", e)
             self._reply(500, b'{"ok": false}')
