@@ -1494,28 +1494,37 @@ def run_api():
 @bot.message_handler(commands=['start'])
 def cmd_start(message):
     try:
-        _parts = message.text.split(maxsplit=1)
-        ref = str(_parts[1]).strip() if len(_parts) > 1 else ""
-    except Exception:
-        ref = ""
-    if ref and ref.isdigit() and ref != str(message.from_user.id):
-        with LOCK:
-            _inv = PLAYERS.get(ref)
-            _new = str(message.from_user.id) not in PLAYERS
-        if _inv:
-            grant_to(ref, "stars", 10)
-            try:
-                bot.send_message(int(ref),
-                    f"🤝 По твоей ссылке зашёл новый игрок {esc(display_name(message.from_user))}! Начислено +10 ⭐")
-            except Exception:
-                pass
-    markup = InlineKeyboardMarkup()
-    markup.add(InlineKeyboardButton("🎮 Открыть игру",
-                                    web_app=WebAppInfo(url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}")))
-
-bot.send_message(message.chat.id,
-                     "Привет! Играй в игру по кнопке ниже 👇\nДля пополнения нажми ⭐ в самой игре",
-                     reply_markup=markup)
+        parts = message.text.split(maxsplit=1)
+        ref = str(parts[1]).strip() if len(parts) > 1 else ""
+        
+        if ref and ref.isdigit() and ref != str(message.from_user.id):
+            with LOCK:
+                if PLAYERS.get(ref):
+                    grant_to(ref, "stars", 10)
+                    try:
+                        bot.send_message(int(ref), 
+                            f"🤝 По вашей ссылке зашёл новый игрок! Начислено +10 ⭐")
+                    except Exception:
+                        pass
+        
+        markup = InlineKeyboardMarkup()
+        markup.add(
+            InlineKeyboardButton(
+                "🎮 Открыть игру",
+                web_app=WebAppInfo(url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}")
+            )
+        )
+        
+        bot.send_message(
+            message.chat.id,
+            "Привет! Играй в игру по кнопке ниже 👇\n"
+            "Для пополнения нажми ⭐ в самой игре",
+            reply_markup=markup
+        )
+    
+    except Exception as e:
+        print(f"Ошибка в /start: {e}")
+        bot.reply_to(message, "Произошла ошибка при запуске")
 
 
 def run_bot():
@@ -1523,6 +1532,7 @@ def run_bot():
 
 
 if __name__ == "__main__":
+    main()
     load_all()
     ensure_season()
     threading.Thread(target=crash_auto_loop, daemon=True).start()
