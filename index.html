@@ -820,7 +820,7 @@ seg.className='ar-seg';
 seg.style.background=['#3b7ddd','#2e8b57','#e05656','#8e44ad'][i%4];
 seg.style.width=(total>0?(p.stake/total*100):100/Math.max(1,players.length))+'%';
 seg.innerHTML=`<div class="ar-ava">${avaHTML(p.avatar||'snow',52)}</div><div class="ar-amt">⭐ ${p.stake} · ${p.chance}%</div>`;
-panel.appendChild(seg)})})}
+panel.appendChild(seg)})}}
 const l=$('ap-list');
 const apSig=players.map(p=>p.uid+':'+p.stake+':'+p.chance).join('|');
 if(l.dataset.sig!==apSig){l.dataset.sig=apSig;
