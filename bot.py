@@ -891,7 +891,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                                     dirnames[:] = []
                                     continue
                                 for fn in filenames:
-                                    if fn.lower() == "index.html":
+                                    if fn.lower() in ("index.html", "index.html.txt"):
                                         idx_path = os.path.join(dirpath, fn)
                                         break
                                 if idx_path:
