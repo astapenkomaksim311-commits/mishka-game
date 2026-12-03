@@ -208,6 +208,7 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 @keyframes giftBounce{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-6px) rotate(-6deg)}60%{transform:translateY(0) rotate(6deg)}}
 .dot-on{display:inline-block;animation:pulseDot 1.2s ease-in-out infinite}
 @keyframes pulseDot{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.35);opacity:.5}}
+.modal,#ar-players,#cr-bets{touch-action:pan-y}
 </style>
 </head>
 <body>
@@ -841,7 +842,7 @@ else{
 ph.innerHTML='🎉 Раунд завершён';
 tf.style.width='100%';
 act.className='cool';act.innerText='Ждём новый раунд…';
-if(rnd.result&&rnd.result.uid===myUid()&&arShownRes!==rnd.id){arShownRes=rnd.id;arRunBall(rnd.result)}
+if(rnd.result&&arShownRes!==rnd.id){arShownRes=rnd.id;arRunBall(rnd.result)}
 $('ar-hash').innerText='Хэш игры: '+(rnd.result?('раскрыт · сид '+(rnd.result.seed||'').slice(0,8)+'…'):'—')}}
 function arAction(){sfx('click');
 const rnd=arState&&arState.round;
