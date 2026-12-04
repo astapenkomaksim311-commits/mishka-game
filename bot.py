@@ -31,12 +31,6 @@ ARENA_SHOW = 7
 ARENA_FEE = 0.05
 ARENA_MAXP = 4
 
-# ===== ЛИДЕРБОЛЫ =====
-LOTTO_FILE = "/data/lotto.json"
-LOTTO_STARS_PER_TICKET = 10
-LOTTO_WEEK = 7 * 24 * 3600
-LOTTO = {"end": 0, "tickets": {}}
-
 bot = telebot.TeleBot(BOT_TOKEN)
 
 PLAYERS_FILE = "/data/players.json"
@@ -68,6 +62,10 @@ MINES_MIN = 1
 MINES_MAX = 24
 MINES_BET_MIN = 1
 MINES_BET_MAX = 500
+
+UPGRADE_MIN = 10
+UPGRADE_MAX = 500
+UPGRADE_SEGS = [0, 1.2, 0, 1.5, 0, 2, 0, 1.2, 0, 1.5, 0, 4]
 MINES_GAMES = {}
 
 GIFT_CATALOG = {
@@ -360,129 +358,6 @@ def ensure_season():
         save_json(SEASON_FILE, SEASON)
 
 
-# ===== ЛИДЕРБОЛЫ: функции =====
-
-def lt_load():
-    global LOTTO
-    d = load_json(LOTTO_FILE, {})
-    LOTTO = {"end": int(d.get("end") or 0), "tickets": dict(d.get("tickets") or {})}
-
-
-def lt_save():
-    save_json(LOTTO_FILE, LOTTO)
-
-
-def ensure_lotto():
-    now = int(time.time())
-    changed = False
-    if not LOTTO.get("end"):
-        LOTTO["end"] = now + LOTTO_WEEK
-        changed = True
-    if not isinstance(LOTTO.get("tickets"), dict):
-        LOTTO["tickets"] = {}
-        changed = True
-    if changed:
-        lt_save()
-
-
-def lt_tickets_of(uid):
-    return int(LOTTO.get("tickets", {}).get(str(uid), 0) or 0)
-
-
-def lt_add_tickets(uid, n):
-    if n <= 0:
-        return 0
-    with LOCK:
-        t = LOTTO.setdefault("tickets", {})
-        t[str(uid)] = int(t.get(str(uid), 0) or 0) + int(n)
-        lt_save()
-    return int(n)
-
-
-def lt_top(me_uid=None, limit=20):
-    items = []
-    with LOCK:
-        for uid, n in (LOTTO.get("tickets") or {}).items():
-            if int(n or 0) <= 0:
-                continue
-            p = PLAYERS.get(str(uid)) or {}
-            items.append({"uid": str(uid), "name": p.get("name") or "Игрок",
-                          "ava": p.get("avatar") or "snow",
-                          "tickets": int(n), "me": str(uid) == str(me_uid)})
-    items.sort(key=lambda x: -x["tickets"])
-    return items[:limit]
-
-
-def lotto_send_nft(winner_uid, winner_name):
-    """Отправляет победителю настоящий NFT-подарок Telegram (с оплатой апгрейда).
-    Возвращает True, если отправлено автоматически; иначе админу придёт напоминание."""
-    try:
-        gifts = bot.get_available_gifts().gifts
-        cands = []
-        for g in gifts:
-            if getattr(g, "can_be_upgraded", False) or getattr(g, "is_premium", False) or getattr(g, "is_limited", False):
-                cands.append(g)
-        if not cands:
-            cands = list(gifts)
-        cand = min(cands, key=lambda g: getattr(g, "star_count", 0) or 0)
-        bot.send_gift(winner_uid, cand.id, pay_for_upgrade=True,
-                      text="🏆 Победа в Лидерболах! Твой NFT 🎉")
-        return True
-    except Exception as e:
-        print("lotto_send_nft error:", e)
-        return False
-
-
-def lotto_settle():
-    """Подводит итоги недели: победитель — игрок с максимумом билетов."""
-    with LOCK:
-        end = LOTTO.get("end") or 0
-        if not end or int(time.time()) < end:
-            return
-        tickets = dict(LOTTO.get("tickets") or {})
-        ranked = sorted(((u, int(n or 0)) for u, n in tickets.items() if n > 0),
-                        key=lambda x: -x[1])
-        LOTTO["end"] = int(time.time()) + LOTTO_WEEK
-        LOTTO["tickets"] = {}
-        lt_save()
-    if not ranked:
-        notify_admin("🎟 Лидерболы: неделя закончилась, билетов никто не купил — новый раунд запущен.")
-        return
-    winner_uid, winner_n = ranked[0][0], ranked[0][1]
-    p = PLAYERS.get(winner_uid) or {}
-    wname = p.get("name") or "Игрок"
-    wuname = p.get("username") or ""
-    wlabel = ("@" + wuname) if wuname else wname
-    top_line = "\n".join(f"{i+1}. {esc((PLAYERS.get(u) or {}).get('name') or 'Игрок')} — {n} 🎟"
-                          for i, (u, n) in enumerate(ranked[:5]))
-    sent = lotto_send_nft(int(winner_uid) if winner_uid.isdigit() else winner_uid, wname)
-    if sent:
-        notify_admin(f"🏆 ЛИДЕРБОЛЫ: неделя завершена! Победитель {esc(wlabel)} ({winner_n} 🎟)."
-                     f"\nNFT-подарок отправлен автоматически.\n\n{top_line}")
-    else:
-        notify_admin(f"🏆 ЛИДЕРБОЛЫ: неделя завершена! Победитель {esc(wlabel)} ({winner_n} 🎟)."
-                     f"\n⚠️ Автоотправка NFT не удалась — отправьте подарок победителю вручную."
-                     f"\n\n{top_line}")
-    try:
-        bot.send_message(int(winner_uid) if winner_uid.isdigit() else winner_uid,
-                         f"🏆 Ты выиграл Лидерболы! У тебя было {winner_n} 🎟 — больше всех.\n"
-                         f"\nПриз: NFT-подарок из Telegram. Новый раунд уже начался!",
-                         reply_markup=InlineKeyboardMarkup().add(
-                             InlineKeyboardButton("🎮 Открыть игру",
-                                                  url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}?startapp=menu")))
-    except Exception:
-        pass
-
-
-def lotto_loop():
-    while True:
-        try:
-            lotto_settle()
-        except Exception as e:
-            print("lotto_loop error:", e)
-        time.sleep(60)
-
-
 def validate_init_data(init_data):
     try:
         pairs = dict(parse_qsl(init_data, keep_blank_values=True))
@@ -722,8 +597,6 @@ def cmd_promocode(message):
         PROMOS[code] = {"uses": uses, "used": [], "reward": reward}
         save_json(PROMOS_FILE, PROMOS)
     bot.send_message(message.chat.id, f"✅ Промокод «{code}» создан: {uses} активаций по {reward} ⭐")
-
-
 @bot.message_handler(content_types=['successful_payment'])
 def got_payment(message):
     payload = message.successful_payment.invoice_payload
@@ -750,9 +623,7 @@ def got_payment(message):
         return
 
     grant_or_create(uid, "stars", amount)
-    got_t = lt_add_tickets(uid, amount // LOTTO_STARS_PER_TICKET)
-    notify_admin(f"💰 ПОПОЛНЕНИЕ! Игрок {esc(name)} купил {amount} звёзд — начислено на сервере."
-                 + (f"\n🎟 Лидерболы: +{got_t} билет(ов), всего {lt_tickets_of(uid)}." if got_t else ""))
+    notify_admin(f"💰 ПОПОЛНЕНИЕ! Игрок {esc(name)} купил {amount} звёзд — начислено на сервере.")
     markup = InlineKeyboardMarkup()
     markup.add(InlineKeyboardButton("🎮 Открыть игру",
                                     url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}?startapp=menu"))
@@ -1368,140 +1239,45 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if not me:
                         MINES_GAMES.pop(uid, None)
                         self._reply(200, b'{"ok": false, "error": "nouser"}')
-                        self._reply(200, b'{"ok": false, "error": "nouser"}')
                         return
                     me["stars"] = int(me.get("stars", 0) or 0) + win
                     me["ts"] = time.time()
                     save_players()
                     stars = me["stars"]
                     MINES_GAMES.pop(uid, None)
-                notify_admin(f"🟩 МИНЫ: {esc(me.get('name') or 'игрок')} забрал {win} ⭐ "
-                             f"(ставка {g['bet']}, x{mult}, мин {g['mines']})")
-                self._reply(200, json.dumps({"ok": True, "mult": mult, "win": win, "stars": stars,
-                                             "seed": seed, "hash": ghash,
-                                             "minesPos": pos,
-                                             "minesN": g["mines"], "bet": g["bet"]}).encode("utf-8"))
-
-            elif self.path.startswith("/api/withdraw"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                try:
-                    n = int(data.get("n") or 0)
-                except Exception:
-                    n = 0
-                if n < WD_MIN or n > WD_MAX:
-                    self._reply(200, b'{"ok": false, "error": "range"}')
-                    return
-                with LOCK:
-                    me = PLAYERS.get(uid)
-                    if not me or int(me.get("stars", 0) or 0) < n:
-                        self._reply(200, b'{"ok": false, "error": "stars"}')
-                        return
-                    me["stars"] = int(me.get("stars", 0) or 0) - n
-                    me["ts"] = time.time()
-                    save_players()
-                    stars = me["stars"]
-                req = {"id": f"{uid}_{int(time.time()*1000)}", "uid": uid, "type": "stars",
-                       "n": n, "name": display_name(user),
-                       "username": (user.get("username") or "").lstrip("@")}
-                add_request(req)
-                notify_admin_request(req)
-                self._reply(200, json.dumps({"ok": True, "stars": stars}).encode("utf-8"))
-
-            elif self.path.startswith("/api/crash/bet"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                ms = int(time.time() * 1000)
-                idx, ph, _t, left, _prev = cr_phase(ms)
-                try:
-                    amt = int(data.get("amt") or 0)
-                    auto_raw = data.get("auto")
-                    auto = None if auto_raw in (None, "", 0) else round(float(auto_raw), 2)
-                except Exception:
-                    amt, auto = 0, None
-                if ph != "bet":
-                    self._reply(200, b'{"ok": false, "error": "phase"}')
-                    return
-                if amt < CRASH_MIN_AMT or amt > CRASH_MAX_AMT:
-                    self._reply(200, b'{"ok": false, "error": "range"}')
-                    return
-                if auto is not None and not (1.01 <= auto <= CRASH_AUTO_MAX):
-                    self._reply(200, b'{"ok": false, "error": "range"}')
-                    return
-                with LOCK:
-                    me = PLAYERS.get(uid)
-                    if not me:
-                        self._reply(200, b'{"ok": false, "error": "nouser"}')
-                        return
-                    rd = CRASH_BETS.setdefault(idx, {})
-                    if uid in rd:
-                        self._reply(200, b'{"ok": false, "error": "busy"}')
-                        return
-                    if int(me.get("stars", 0) or 0) < amt:
-                        self._reply(200, b'{"ok": false, "error": "stars"}')
-                        return
-                    me["stars"] = int(me.get("stars", 0) or 0) - amt
-                    me["ts"] = time.time()
-                    save_players()
-                    stars = me["stars"]
-                    rd[uid] = {"amt": amt, "auto": auto, "cash": None,
-                               "name": display_name(user)}
-                self._reply(200, json.dumps({"ok": True, "stars": stars, "idx": idx,
-                                             "left": left}).encode("utf-8"))
-
-            elif self.path.startswith("/api/crash/cashout"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                ms = int(time.time() * 1000)
-                idx, ph, _t, _left, _prev = cr_phase(ms)
-                if ph != "fly":
-                    self._reply(200, b'{"ok": false, "error": "phase"}')
-                    return
-                m = cr_mult_at(ms)
-                cap = cr_mult_of(idx)
-                if m > cap:
-                    m = cap
-                with LOCK:
-                    rd = CRASH_BETS.get(idx) or {}
-                    b = rd.get(uid)
-                    if not b or b.get("cash") is not None:
-                        self._reply(200, b'{"ok": false, "error": "nobet"}')
-                        return
-                    if m >= cap:
-                        self._reply(200, b'{"ok": false, "error": "crashed"}')
-                        return
-                    win = int(b["amt"] * m)
-                    me = PLAYERS.get(uid)
-                    if me:
-                        me["stars"] = int(me.get("stars", 0) or 0) + win
-                        me["ts"] = time.time()
-                        save_players()
-                        stars = me["stars"]
-                    else:
-                        stars = None
-                    b["cash"] = float(m)
-                self._reply(200, json.dumps({"ok": True, "mult": m, "win": win,
+                self._reply(200, json.dumps({"ok": True, "win": win, "mult": mult,
+                                             "mines": pos, "seed": seed, "hash": ghash,
                                              "stars": stars}).encode("utf-8"))
 
-            elif self.path.startswith("/api/crash/state"):
-                user = validate_init_data(data.get("initData", "")) if data.get("initData") else None
-                ms = int(time.time() * 1000)
-                self._reply(200, json.dumps(cr_state_response(user, ms), ensure_ascii=False).encode("utf-8"))
+            elif self.path.startswith("/api/mines/state"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                with LOCK:
+                    g = MINES_GAMES.get(uid)
+                    if not g:
+                        self._reply(200, b'{"ok": false, "game": false}')
+                        return
+                    out = {"ok": True, "game": {"id": uid, "mines": g["mines"], "bet": g["bet"],
+                                                "picked": g["picked"], "hash": g["hash"]}}
+                self._reply(200, json.dumps(out).encode("utf-8"))
 
             elif self.path.startswith("/api/arena/state"):
-                user = validate_init_data(data.get("initData", "")) if data.get("initData") else None
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                if user:
+                    _uid = str(user.get("id", ""))
+                    with LOCK:
+                        _p = PLAYERS.get(_uid)
+                        if _p:
+                            _p["ts"] = time.time()
                 self._reply(200, json.dumps(arena_state(user), ensure_ascii=False).encode("utf-8"))
 
-            elif self.path.startswith("/api/arena/join"):
+            elif self.path.startswith("/api/arena/bet"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
                     self._reply(401, b'{"ok": false, "error": "auth"}')
@@ -1515,16 +1291,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                     self._reply(200, b'{"ok": false, "error": "range"}')
                     return
                 with LOCK:
-                    r = ARENA.get("round")
-                    if not r or r["phase"] != "countdown":
-                        self._reply(200, b'{"ok": false, "error": "nophase"}')
-                        return
-                    if len(r["players"]) >= ARENA_MAXP:
-                        self._reply(200, b'{"ok": false, "error": "full"}')
-                        return
-                    if any(pl["uid"] == uid for pl in r["players"]):
-                        self._reply(200, b'{"ok": false, "error": "busy"}')
-                        return
                     me = PLAYERS.get(uid)
                     if not me:
                         self._reply(200, b'{"ok": false, "error": "nouser"}')
@@ -1532,10 +1298,23 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if int(me.get("stars", 0) or 0) < stake:
                         self._reply(200, b'{"ok": false, "error": "stars"}')
                         return
+                    r = ARENA.get("round")
+                    if r and r["phase"] != "countdown":
+                        self._reply(200, b'{"ok": false, "error": "closed"}')
+                        return
+                    if r and any(pl["uid"] == uid for pl in r["players"]):
+                        self._reply(200, b'{"ok": false, "error": "already"}')
+                        return
+                    if r and len(r["players"]) >= ARENA_MAXP:
+                        self._reply(200, b'{"ok": false, "error": "full"}')
+                        return
                     me["stars"] = int(me.get("stars", 0) or 0) - stake
                     me["ts"] = time.time()
                     save_players()
                     stars = me["stars"]
+                    if not r:
+                        r = arena_round_new()
+                        ARENA["round"] = r
                     r["players"].append({"uid": uid, "name": display_name(user),
                                          "avatar": me.get("avatar") or "snow", "stake": stake})
                 self._reply(200, json.dumps({"ok": True, "stars": stars}).encode("utf-8"))
@@ -1549,102 +1328,277 @@ class ApiHandler(BaseHTTPRequestHandler):
                 with LOCK:
                     r = ARENA.get("round")
                     if not r or r["phase"] != "countdown":
-                        self._reply(200, b'{"ok": false, "error": "nophase"}')
+                        self._reply(200, b'{"ok": false, "error": "closed"}')
                         return
                     pl = next((x for x in r["players"] if x["uid"] == uid), None)
                     if not pl:
-                        self._reply(200, b'{"ok": false, "error": "nojoin"}')
+                        self._reply(200, b'{"ok": false, "error": "nobet"}')
                         return
                     r["players"].remove(pl)
-                    grant_to(uid, "stars", pl["stake"])
                     me = PLAYERS.get(uid)
-                    stars = int(me.get("stars", 0) or 0) if me else None
-                self._reply(200, json.dumps({"ok": True, "stars": stars}).encode("utf-8"))
-
-            elif self.path.startswith("/api/lotto/info"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                ensure_lotto()
-                self._reply(200, json.dumps({"ok": True, "end": float(LOTTO.get("end") or 0),
-                                             "my": lt_tickets_of(uid), "top": lt_top(uid)},
-                                            ensure_ascii=False).encode("utf-8"))
-
-            elif self.path.startswith("/api/lotto/buy"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                try:
-                    stars = int(data.get("stars") or 0)
-                except Exception:
-                    stars = 0
-                if stars < LOTTO_STARS_PER_TICKET:
-                    self._reply(200, b'{"ok": false, "error": "stars"}')
-                    return
-                ensure_lotto()
-                with LOCK:
-                    p = PLAYERS.get(uid)
-                    if not p or int(p.get("stars", 0) or 0) < stars:
-                        self._reply(200, b'{"ok": false, "error": "stars"}')
-                        return
-                    p["stars"] = int(p.get("stars", 0) or 0) - stars
-                    new_stars = int(p["stars"])
-                    save_players()
-                got = lt_add_tickets(uid, stars // LOTTO_STARS_PER_TICKET)
-                notify_admin(f"🎟 ЛИДЕРБОЛЫ: {esc(display_name(user))} купил {got} 🎟 за {stars} ⭐ (всего {lt_tickets_of(uid)}).")
-                self._reply(200, json.dumps({"ok": True, "stars": new_stars, "my": lt_tickets_of(uid),
-                                             "tickets": got, "top": lt_top(uid)},
-                                            ensure_ascii=False).encode("utf-8"))
+                    if me:
+                        me["stars"] = int(me.get("stars", 0) or 0) + pl["stake"]
+                        save_players()
+                    if not r["players"]:
+                        ARENA["round"] = None
+                self._reply(200, b'{"ok": true}')
 
             elif self.path.startswith("/api/topup"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
                     self._reply(401, b'{"ok": false, "error": "auth"}')
                     return
-                uid = str(user.get("id", ""))
                 try:
-                    amount = int(data.get("amount") or 0)
+                    n = int(data.get("stars") or 0)
                 except Exception:
-                    amount = 0
-                if amount < TOPUP_MIN or amount > TOPUP_MAX:
+                    n = 0
+                if n < TOPUP_MIN or n > TOPUP_MAX:
                     self._reply(200, b'{"ok": false, "error": "range"}')
                     return
-                prices = [LabeledPrice(label=f"{amount} звёзд", amount=amount)]
                 try:
-                    inv = bot.send_invoice(uid, "Звёзды Mishka", "Пополнение баланса звёзд",
-                                           "stars_topup", currency="XTR", prices=prices)
-                    self._reply(200, b'{"ok": true}')
+                    link = bot.create_invoice_link(
+                        provider_token="",
+                        title=f"Пополнение {n} ⭐",
+                        description=f"{n} звёзд для Mishka App",
+                        payload=f"topup_{n}",
+                        currency="XTR",
+                        prices=[LabeledPrice(label=f"{n} ⭐", amount=n)],
+                    )
+                    self._reply(200, json.dumps({"ok": True, "invoice": link}).encode("utf-8"))
                 except Exception as e:
-                    print("invoice error:", e)
-                    self._reply(200, b'{"ok": false, "error": "invoice"}')
+                    print("topup error:", e)
+                    self._reply(200, b'{"ok": false}')
+
+            elif self.path.startswith("/api/crash/state"):
+                user = validate_init_data(data.get("initData", ""))
+                if user:
+                    _uid = str(user.get("id", ""))
+                    with LOCK:
+                        _p = PLAYERS.get(_uid)
+                        if _p:
+                            _p["ts"] = time.time()
+                ms = int(time.time() * 1000)
+                cur, _start = cr_anchor(ms)
+                with LOCK:
+                    for k in [k for k in CRASH_BETS if k < cur]:
+                        CRASH_BETS.pop(k, None)
+                self._reply(200, json.dumps(cr_state_response(user, ms), ensure_ascii=False).encode("utf-8"))
+
+            elif self.path.startswith("/api/crash/bet"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                ms = int(time.time() * 1000)
+                idx, ph, t, left, _prev = cr_phase(ms)
+                if ph != "bet":
+                    self._reply(200, b'{"ok": false, "error": "closed"}')
+                    return
+                if left < 300:
+                    self._reply(200, b'{"ok": false, "error": "closed"}')
+                    return
+                try:
+                    amt = int(data.get("amount") or 0)
+                except Exception:
+                    amt = 0
+                if amt < CRASH_MIN_AMT or amt > CRASH_MAX_AMT:
+                    self._reply(200, b'{"ok": false, "error": "range"}')
+                    return
+                auto = data.get("auto")
+                if auto is not None:
+                    try:
+                        auto = round(max(1.10, min(CRASH_AUTO_MAX, float(auto))), 2)
+                    except Exception:
+                        auto = None
+                with LOCK:
+                    me = PLAYERS.get(uid)
+                    if not me:
+                        self._reply(200, b'{"ok": false, "error": "nouser"}')
+                        return
+                    if int(me.get("stars", 0) or 0) < amt:
+                        self._reply(200, b'{"ok": false, "error": "stars"}')
+                        return
+                    rd = CRASH_BETS.setdefault(idx, {})
+                    if uid in rd:
+                        self._reply(200, b'{"ok": false, "error": "already"}')
+                        return
+                    me["stars"] = int(me.get("stars", 0) or 0) - amt
+                    rd[uid] = {"name": display_name(user), "amt": amt, "auto": auto, "cash": None}
+                    save_players()
+                    stars = me["stars"]
+                self._reply(200, json.dumps({"ok": True, "stars": stars}).encode("utf-8"))
+
+            elif self.path.startswith("/api/crash/cashout"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                ms = int(time.time() * 1000)
+                idx, ph, t, left, _prev = cr_phase(ms)
+                try:
+                    ridx = int(data.get("idx") or 0)
+                except Exception:
+                    ridx = idx
+                if ph != "fly" or ridx != idx:
+                    self._reply(200, b'{"ok": false, "error": "closed"}')
+                    return
+                m = cr_mult_at(ms)
+                with LOCK:
+                    rd = CRASH_BETS.get(idx)
+                    b = rd.get(uid) if rd else None
+                    me = PLAYERS.get(uid)
+                    if not b or b.get("cash") is not None or not me:
+                        self._reply(200, b'{"ok": false, "error": "nobet"}')
+                        return
+                    mx = m
+                    win = int(b["amt"] * mx)
+                    me["stars"] = int(me.get("stars", 0) or 0) + win
+                    me["ts"] = time.time()
+                    b["cash"] = mx
+                    save_players()
+                    stars = me["stars"]
+                self._reply(200, json.dumps({"ok": True, "win": win, "mult": mx,
+                                             "stars": stars}).encode("utf-8"))
+
+            elif self.path.startswith("/api/upgrade/start"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                try:
+                    bet = int(data.get("bet") or 0)
+                except Exception:
+                    bet = 0
+                if bet < UPGRADE_MIN or bet > UPGRADE_MAX:
+                    self._reply(200, b'{"ok": false, "error": "range"}')
+                    return
+                with LOCK:
+                    me = PLAYERS.get(uid)
+                    if not me:
+                        self._reply(200, b'{"ok": false, "error": "nouser"}')
+                        return
+                    if int(me.get("stars", 0) or 0) < bet:
+                        self._reply(200, b'{"ok": false, "error": "stars"}')
+                        return
+                    me["stars"] = int(me.get("stars", 0) or 0) - bet
+                    seed = f"upg:{uid}:{int(time.time() * 1000)}:{os.urandom(8).hex()}"
+                    ghash = hashlib.sha256(seed.encode()).hexdigest()
+                    h = int(hashlib.sha256((ghash + "|seg").encode()).hexdigest()[:12], 16)
+                    idx = h % len(UPGRADE_SEGS)
+                    mult = UPGRADE_SEGS[idx]
+                    win = int(bet * mult) if mult > 0 else 0
+                    if win > 0:
+                        me["stars"] = int(me.get("stars", 0) or 0) + win
+                    me["ts"] = time.time()
+                    save_players()
+                    stars = me["stars"]
+                self._reply(200, json.dumps({
+                    "ok": True, "stars": stars, "bet": bet,
+                    "mult": mult, "win": win, "seg": idx,
+                    "seed": seed, "hash": ghash
+                }, ensure_ascii=False).encode("utf-8"))
+
             else:
-                self._reply(404, b'{"ok": false, "error": "unknown"}')
+                self._reply(404, b'{"ok": false}')
         except Exception as e:
-            print("POST error:", traceback.format_exc())
-            self._reply(500, b'{"ok": false}')
+            print("POST error:", e)
+            traceback.print_exc()
+            try:
+                self._reply(500, b'{"ok": false}')
+            except Exception:
+                pass
+
+    def log_message(self, *args):
+        pass
 
 
 def run_api():
-    server = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", 8080))), ApiHandler)
-    server.serve_forever()
+    ports = []
+    try:
+        env_port = int(os.environ.get("PORT", 0) or 0)
+        if env_port:
+            ports.append(env_port)
+    except Exception:
+        pass
+    ports += [8080, 5000, 80]
+    for port in ports:
+        try:
+            ThreadingHTTPServer(("0.0.0.0", port), ApiHandler).serve_forever()
+        except Exception as e:
+            print("API port", port, "failed:", e)
+
+
+@bot.message_handler(commands=['start'])
+def cmd_start(message):
+    ensure_season()
+    uid = str(message.from_user.id)
+    uname = (message.from_user.username or "").lstrip("@")
+
+    # Обновляем имя пользователя в базе
+    with LOCK:
+        p = PLAYERS.get(uid)
+        if p is not None and uname and p.get("username") != uname:
+            p["username"] = uname
+            save_players()
+
+        changed = False
+        for r in REQUESTS:
+            if r.get("uid") == uid and uname and r.get("username") != uname:
+                r["username"] = uname
+                changed = True
+        if changed:
+            save_json(REQUESTS_FILE, REQUESTS)
+
+    # Обработка реферальной ссылки
+    ref = ""
+    try:
+        parts = message.text.split(maxsplit=1)
+        if len(parts) > 1:
+           ref = str(parts[1]).strip()
+
+    except Exception:
+        ref = ""
+
+    if ref and ref.isdigit() and ref != uid:
+        with LOCK:
+            _inv = PLAYERS.get(ref)
+        
+        if _inv:
+            grant_to(ref, "stars", 10)
+            try:
+                bot.send_message(
+                    int(ref),
+                    f"🤝 По твоей ссылке зашёл новый игрок {esc(display_name(message.from_user))}! Начислено +10 ⭐"
+                )
+            except Exception:
+                pass
+
+    # Кнопка
+    markup = InlineKeyboardMarkup()
+    markup.add(InlineKeyboardButton(
+        "🎮 Открыть игру",
+        url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}"
+    ))
+
+    bot.send_message(
+        message.chat.id,
+        "Привет! Играй в игру по кнопке ниже 👇\nДля пополнения нажми ⭐ в самой игре",
+        reply_markup=markup
+    )
+
 
 
 def run_bot():
-    print("🤖 Mishka bot: polling запущен")
-    bot.infinity_polling(skip_pending=True, timeout=90)
+    bot.infinity_polling(timeout=25, long_polling_timeout=25)
 
 
 if __name__ == "__main__":
     load_all()
-    lt_load()
     ensure_season()
-    ensure_lotto()
     threading.Thread(target=crash_auto_loop, daemon=True).start()
     threading.Thread(target=arena_loop, daemon=True).start()
-    threading.Thread(target=lotto_loop, daemon=True).start()
     threading.Thread(target=run_api, daemon=True).start()
     run_bot()
