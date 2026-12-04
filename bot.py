@@ -1633,6 +1633,11 @@ def run_api():
     server.serve_forever()
 
 
+def run_bot():
+    print("🤖 Mishka bot: polling запущен")
+    bot.infinity_polling(skip_pending=True, timeout=90)
+
+
 if __name__ == "__main__":
     load_all()
     lt_load()
