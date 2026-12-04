@@ -213,6 +213,26 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 #ar-players{min-height:44px;max-height:15vh;touch-action:pan-y;flex-shrink:0}
 #cr-bets{touch-action:pan-y}
 .modal,#ar-players,#cr-bets{touch-action:pan-y}
+.btn-upg{background:linear-gradient(135deg,#f39c12,#8e44ad);box-shadow:0 4px 15px rgba(142,68,173,.5)}
+#up-bal{background:#242418;border:1px solid #4a4a2a;color:#f1c40f;border-radius:14px;padding:8px 14px;font-weight:bold;font-size:14px;margin:10px auto;width:max-content}
+#up-wheel-wrap{position:relative;width:270px;height:270px;margin:8px auto}
+#up-canvas{width:100%;height:100%;display:block;transition:transform 4.6s cubic-bezier(.15,.75,.15,1);will-change:transform;transform-origin:center}
+#up-arrow{position:absolute;top:-14px;left:50%;transform:translateX(-50%);font-size:30px;color:#f1c40f;text-shadow:0 2px 8px rgba(0,0,0,.85);z-index:3;pointer-events:none}
+#up-hub{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:56px;height:56px;border-radius:50%;background:#15161c;border:3px solid #f1c40f;display:flex;align-items:center;justify-content:center;font-size:26px;z-index:2}
+#up-chances{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:380px;margin:0 auto 8px}
+.up-ch{background:#1c1c24;border:1px solid #2e2e3a;color:#cfd4e0;border-radius:10px;padding:5px 10px;font-size:12px;font-weight:bold}
+#up-betline{display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:8px}
+#up-bet{background:#1a1a20;border:2px solid #3a3a3e;border-radius:12px;color:#fff;font-size:18px;font-weight:900;text-align:center;outline:none;width:110px;padding:8px;pointer-events:auto}
+#up-bet:focus{border-color:#f1c40f}
+#up-chips{display:flex;gap:8px;justify-content:center;margin-bottom:10px;flex-wrap:wrap}
+#up-action{background:linear-gradient(135deg,#f39c12,#d35400);color:#fff;border:none;padding:15px;border-radius:16px;font-size:17px;font-weight:900;width:100%;max-width:430px;box-shadow:0 6px 20px rgba(243,156,18,.4);pointer-events:auto}
+#up-action:active{transform:scale(.97)}
+#up-action:disabled{filter:grayscale(.7);opacity:.6}
+#up-status{color:#9fd9a0;font-weight:bold;font-size:14px;text-align:center;margin-top:8px;min-height:18px}
+#up-hist-wrap{width:100%;max-width:430px;margin-top:8px}
+#up-hist-title{color:#7a8296;font-size:12px;font-weight:bold;padding:2px 4px 6px;text-align:center}
+#up-hist{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.up-hchip{border-radius:10px;padding:5px 10px;font-size:12px;font-weight:900;color:#fff}
 </style>
 </head>
 <body>
@@ -228,6 +248,7 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
   <button class="btn btn-crash" onclick="openCrash()">🚀 Краш</button>
   <button class="btn btn-mines" onclick="openMines()">💣 Мины — 5×5</button>
   <button class="btn btn-arena" onclick="openArena()">🏟 Арена</button>
+  <button class="btn btn-upg" onclick="openUpgrade()">⬆️ Апгрейд звёзд</button>
   <div class="btn-row">
     <button class="btn btn-dark2" onclick="renderAvatars()">✨ Аватарки</button>
     <button class="btn btn-stars" onclick="dailyBonus()">🎁 Бонус дня</button>
@@ -447,6 +468,35 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
   <p id="final-score" style="font-weight:bold;font-size:18px"></p>
   <button class="btn btn-red" onclick="restartRunner()">Ещё раз</button>
   <button class="btn" style="background:#333" onclick="exitRunner()">В меню</button>
+</div>
+
+<div id="upg" class="modal">
+  <button class="close-modal" onclick="closeModal('upg')">✕</button>
+  <div class="modal-header" style="color:#f1c40f">⬆️ Апгрейд звёзд</div>
+  <div class="modal-sub">Ставь звёзды и крути колесо: 6 секторов «мимо» и 6 выигрышных — x1.2, x1.5, x2 и x4. Возврат игроку 95%.</div>
+  <div id="up-bal">⭐ <span id="up-stars">0</span></div>
+  <div id="up-wheel-wrap">
+    <canvas id="up-canvas" width="560" height="560"></canvas>
+    <div id="up-arrow">▼</div>
+    <div id="up-hub">🐻</div>
+  </div>
+  <div id="up-chances"></div>
+  <div id="up-betline">
+    <input id="up-bet" inputmode="numeric" value="10">
+    <span style="font-size:22px">⭐</span>
+  </div>
+  <div id="up-chips">
+    <button class="bet-chip" onclick="upSetBet(10)">10</button>
+    <button class="bet-chip" onclick="upSetBet(50)">50</button>
+    <button class="bet-chip" onclick="upSetBet(100)">100</button>
+    <button class="bet-chip" onclick="upSetBet(500)">500</button>
+  </div>
+  <button id="up-action" onclick="upSpin()">Крутить ⭐</button>
+  <div id="up-status"></div>
+  <div id="up-hist-wrap">
+    <div id="up-hist-title">Последние прокрутки</div>
+    <div id="up-hist"></div>
+  </div>
 </div>
 
 <div id="toast"></div>
@@ -894,7 +944,7 @@ const dirx=Math.random()<0.5?-1:1;
 const diry=Math.random()<0.5?-1:1;
 const solveT=(from,dirn,to,P,Tmin)=>{const c=((to-pad)%P+P)%P,u0=((from-pad)%P+P)%P;
 let T=(((c-u0)*dirn)%P+P)%P;while(T<Tmin)T+=P;return T};
-const Tx=solveT(x0,dirx,wCenter,2*W,2.2*W);
+const Tx=solveT(x0,dirx,wCenter,2*W,5.5*W);
 const Ty=solveT(y0,diry,gy,2*Hv,Tx*0.45);
 const SPIN=1300,FLY=4200;
 ball.style.transition='none';
@@ -1860,6 +1910,55 @@ while(menuAcc>=STEP){menuTick();menuAcc-=STEP}}
 }catch(e){console.error('loop:',e)}
 requestAnimationFrame(mainLoop)}
 
+// ===== АПГРЕЙД ЗВЁЗД =====
+const UP_SEGS=[0,1.2,0,1.5,0,2,0,1.2,0,1.5,0,4];
+const UP_COLORS={0:'#3a3a3e','1.2':'#27ae60','1.5':'#2f7fd4','2':'#8e44ad','4':'#f39c12'};
+const UP_MIN=10,UP_MAX=500;
+let upRot=0,upSpinBusy=false;const upHist=[];
+function upDrawWheel(){
+const upCv=$('up-canvas');if(!upCv)return;const g=upCv.getContext('2d');
+const cx=280,cy=280,R=268,n=UP_SEGS.length,a0=-Math.PI/2,step=2*Math.PI/n;
+g.clearRect(0,0,560,560);
+for(let i=0;i<n;i++){
+g.beginPath();g.moveTo(cx,cy);g.arc(cx,cy,R,a0+i*step,a0+(i+1)*step);g.closePath();
+g.fillStyle=UP_COLORS[String(UP_SEGS[i])];g.fill();
+g.strokeStyle='#0a0a0f';g.lineWidth=4;g.stroke();
+g.save();g.translate(cx,cy);g.rotate(a0+(i+0.5)*step);
+g.fillStyle='#fff';g.font='bold 30px Segoe UI';g.textAlign='right';g.textBaseline='middle';
+g.fillText(UP_SEGS[i]?'x'+UP_SEGS[i]:'—',R-18,0);g.restore()}}
+function upRenderChances(){const c=$('up-chances');if(!c)return;
+c.innerHTML=UP_SEGS.map(v=>`<span class="up-ch" style="border-color:${UP_COLORS[String(v)]}">${v?'x'+v:'мимо'} · ~8%</span>`).join('')}
+function upRenderHist(){const h=$('up-hist');if(!h)return;
+h.innerHTML=upHist.slice(-12).reverse().map(v=>`<span class="up-hchip" style="background:${v?UP_COLORS[String(v)]:'#333'}">${v?'x'+v:'💥'}</span>`).join('')}
+function openUpgrade(){sfx('click');$('upg').style.display='flex';
+upDrawWheel();upRenderChances();upRenderHist();
+$('up-stars').innerText=state.stars}
+function upSetBet(n){$('up-bet').value=n;sfx('click')}
+async function upSpin(){
+if(upSpinBusy)return;
+const bet=parseInt($('up-bet').value,10);
+if(isNaN(bet)||bet<UP_MIN||bet>UP_MAX){toast(`Ставка от ${UP_MIN} до ${UP_MAX} ⭐`,true);haptic('heavy');return}
+if(bet>state.stars){toast('Не хватает звёзд',true);haptic('heavy');return}
+upSpinBusy=true;$('up-action').disabled=true;$('up-status').innerText='Кручу…';
+const r=await apiPost('/api/upgrade/start',{initData:tg.initData||'',bet:bet});
+if(!(r&&r.ok)){upSpinBusy=false;$('up-action').disabled=false;$('up-status').innerText='';
+toast(r&&r.error==='stars'?'Не хватает звёзд (сервер)':'Сервер недоступен',true);haptic('heavy');return}
+if(r.stars!=null){state.stars=r.stars;saveState()}
+const seg=(r.seg!=null)?r.seg:UP_SEGS.indexOf(r.mult||0);
+const step=360/UP_SEGS.length;
+const need=(360-((seg+0.5)*step)%360)%360;
+upRot+=360*4+((need-(upRot%360))+360)%360;
+$('up-canvas').style.transform='rotate('+upRot+'deg)';
+setTimeout(()=>{
+const m=UP_SEGS[seg]||0;
+upHist.push(m);upRenderHist();
+if(m>0){const win=(r.win!=null)?r.win:Math.floor(bet*m*0.95);
+toast(`🎉 Выпало x${m} → +${win} ⭐`);sfx('win');haptic('success');
+$('up-status').innerText=`✅ x${m} → +${win} ⭐`}
+else{toast('💥 Мимо — ставка сгорела',true);sfx('boom');haptic('heavy');
+$('up-status').innerText='💥 Мимо, попробуй ещё'}
+$('up-stars').innerText=state.stars;
+upSpinBusy=false;$('up-action').disabled=false;updateHUD();syncToServer()},5000)}
 resizeCv();initMenuBg();
 $('runner-hud').style.display='none';
 updateHUD();
