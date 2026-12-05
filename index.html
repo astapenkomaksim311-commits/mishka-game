@@ -1407,7 +1407,7 @@ $('fair').style.display='flex'}
 // ===== РАННЕР 3D v35: только бег и счёт, звёзд нет =====
 let r3d=null,rScore=0,rSpeed=.05,rObstacles=[],rLane=1,rLaneX=0,rBear=null,bearVy=0,onG=true;
 let rLastT=0,rAcc=0,rOver=false,rParts=[],rPrints=[],rSnow=[],rMtns=[];
-function resizeCv(){const cv=$('game');if(!cv)return;cv.width=innerWidth*DPR;cv.height=innerHeight*DPR;
+function resizeCv(){const cv=$('game');if(!cv)return;if(isRunner&&r3d)return;cv.width=innerWidth*DPR;cv.height=innerHeight*DPR;
 const ctx=cv.getContext('2d');ctx.setTransform(DPR,0,0,DPR,0,0)}
 function initMenuBg(){rSnow=[];rMtns=[];
 for(let i=0;i<70;i++)rSnow.push({x:Math.random(),y:Math.random(),r:.5+Math.random()*2,s:.05+Math.random()*.12,p:Math.random()*6.28});
