@@ -62,10 +62,6 @@ MINES_MIN = 1
 MINES_MAX = 24
 MINES_BET_MIN = 1
 MINES_BET_MAX = 500
-
-UPGRADE_MIN = 10
-UPGRADE_MAX = 500
-UPGRADE_SEGS = [0, 1.2, 0, 1.5, 0, 2, 0, 1.2, 0, 1.5, 0, 4]
 MINES_GAMES = {}
 
 GIFT_CATALOG = {
@@ -597,6 +593,8 @@ def cmd_promocode(message):
         PROMOS[code] = {"uses": uses, "used": [], "reward": reward}
         save_json(PROMOS_FILE, PROMOS)
     bot.send_message(message.chat.id, f"✅ Промокод «{code}» создан: {uses} активаций по {reward} ⭐")
+
+
 @bot.message_handler(content_types=['successful_payment'])
 def got_payment(message):
     payload = message.successful_payment.invoice_payload
@@ -802,6 +800,7 @@ def arena_loop():
             pass
         time.sleep(0.1)
 
+
 def arena_state(user):
     now = time.time()
     with LOCK:
@@ -985,7 +984,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                             pass
                 self._reply(200, b'{"ok": true}')
 
-
             elif self.path.startswith("/api/sync"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
@@ -1069,7 +1067,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                     pass
                 notify_admin(f"🎟 Промокод {code}: {esc(display_name(user))} (@{(user.get('username') or '').lstrip('@')}, ID {uid}) → +{reward} ⭐")
                 self._reply(200, json.dumps({"ok": True, "reward": reward}).encode("utf-8"))
-
 
             elif self.path.startswith("/api/buygift"):
                 user = validate_init_data(data.get("initData", ""))
@@ -1463,48 +1460,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._reply(200, json.dumps({"ok": True, "win": win, "mult": mx,
                                              "stars": stars}).encode("utf-8"))
 
-            elif self.path.startswith("/api/upgrade/start"):
-                user = validate_init_data(data.get("initData", ""))
-                if not user:
-                    self._reply(401, b'{"ok": false, "error": "auth"}')
-                    return
-                uid = str(user.get("id", ""))
-                try:
-                    bet = int(data.get("bet") or 0)
-                except Exception:
-                    bet = 0
-                if bet < UPGRADE_MIN or bet > UPGRADE_MAX:
-                    self._reply(200, b'{"ok": false, "error": "range"}')
-                    return
-                with LOCK:
-                    me = PLAYERS.get(uid)
-                    if not me:
-                        self._reply(200, b'{"ok": false, "error": "nouser"}')
-                        return
-                    if int(me.get("stars", 0) or 0) < bet:
-                        self._reply(200, b'{"ok": false, "error": "stars"}')
-                        return
-                    me["stars"] = int(me.get("stars", 0) or 0) - bet
-                    seed = f"upg:{uid}:{int(time.time() * 1000)}:{os.urandom(8).hex()}"
-                    ghash = hashlib.sha256(seed.encode()).hexdigest()
-                    h = int(hashlib.sha256((ghash + "|seg").encode()).hexdigest()[:12], 16)
-                    idx = h % len(UPGRADE_SEGS)
-                    mult = UPGRADE_SEGS[idx]
-                    win = int(bet * mult) if mult > 0 else 0
-                    if win > 0:
-                        me["stars"] = int(me.get("stars", 0) or 0) + win
-                    me["ts"] = time.time()
-                    save_players()
-                    stars = me["stars"]
-                self._reply(200, json.dumps({
-                    "ok": True, "stars": stars, "bet": bet,
-                    "mult": mult, "win": win, "seg": idx,
-                    "seed": seed, "hash": ghash
-                }, ensure_ascii=False).encode("utf-8"))
-
-
-
-
             else:
                 self._reply(404, b'{"ok": false}')
         except Exception as e:
@@ -1569,7 +1524,7 @@ def cmd_start(message):
     if ref and ref.isdigit() and ref != uid:
         with LOCK:
             _inv = PLAYERS.get(ref)
-
+        
         if _inv:
             grant_to(ref, "stars", 10)
             try:
@@ -1592,6 +1547,7 @@ def cmd_start(message):
         "Привет! Играй в игру по кнопке ниже 👇\nДля пополнения нажми ⭐ в самой игре",
         reply_markup=markup
     )
+
 
 
 def run_bot():
