@@ -241,7 +241,6 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 <div id="menu">
   <h1>🐻 Mishka</h1>
   <div class="tagline">Раннер 3D · краш · мины · арена · v35</div>
-  <div class="rec-line" id="rec-line">Рекорд забега: 0</div>
   <button class="btn btn-runner" onclick="startRunner()">🏂 Раннер — 3D зимние трассы</button>
   <button class="btn btn-crash" onclick="openCrash()">🚀 Краш</button>
   <button class="btn btn-mines" onclick="openMines()">💣 Мины — 5×5</button>
@@ -385,6 +384,7 @@ const $=id=>document.getElementById(id);
 let DPR=1;
 const tg=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:{expand(){},ready(){},showAlert:(m)=>{alert(m)},openTelegramLink:(u)=>{window.open(u,'_blank')},openInvoice:()=>{},HapticFeedback:{impactOccurred(){},notificationOccurred(){}}};
 try{tg.expand();tg.ready();
+try{if(tg.requestFullscreen)tg.requestFullscreen()}catch(e){}
 if(tg.setBackgroundColor)tg.setBackgroundColor('#141a22');
 if(tg.setHeaderColor)tg.setHeaderColor('#141a22');
 if(tg.onEvent)tg.onEvent('invoiceClosed',()=>{setTimeout(syncToServer,600);setTimeout(syncToServer,2500);setTimeout(syncToServer,6000)});
