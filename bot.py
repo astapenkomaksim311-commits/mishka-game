@@ -802,7 +802,6 @@ def arena_loop():
             pass
         time.sleep(0.1)
 
-
 def arena_state(user):
     now = time.time()
     with LOCK:
@@ -1071,6 +1070,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 notify_admin(f"🎟 Промокод {code}: {esc(display_name(user))} (@{(user.get('username') or '').lstrip('@')}, ID {uid}) → +{reward} ⭐")
                 self._reply(200, json.dumps({"ok": True, "reward": reward}).encode("utf-8"))
 
+
             elif self.path.startswith("/api/buygift"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
@@ -1338,7 +1338,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     r["players"].remove(pl)
                     me = PLAYERS.get(uid)
                     if me:
-                        me["stars"] = int(me.get("stars", 0) or 0) + pl["stake"]
+                                    me["stars"] = int(me.get("stars", 0) or 0) + pl["stake"]
                         save_players()
                     if not r["players"]:
                         ARENA["round"] = None
@@ -1502,6 +1502,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                     "seed": seed, "hash": ghash
                 }, ensure_ascii=False).encode("utf-8"))
 
+
+
+
             else:
                 self._reply(404, b'{"ok": false}')
         except Exception as e:
@@ -1566,7 +1569,7 @@ def cmd_start(message):
     if ref and ref.isdigit() and ref != uid:
         with LOCK:
             _inv = PLAYERS.get(ref)
-        
+
         if _inv:
             grant_to(ref, "stars", 10)
             try:
@@ -1589,7 +1592,6 @@ def cmd_start(message):
         "Привет! Играй в игру по кнопке ниже 👇\nДля пополнения нажми ⭐ в самой игре",
         reply_markup=markup
     )
-
 
 
 def run_bot():
