@@ -986,6 +986,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                             pass
                 self._reply(200, b'{"ok": true}')
 
+
             elif self.path.startswith("/api/sync"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
