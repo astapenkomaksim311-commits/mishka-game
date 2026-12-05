@@ -269,6 +269,102 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
     <button class="btn" id="admin-btn" style="background:#e67e22;display:none" onclick="renderAdmin()">🔔 Заявки</button>
   </div>
 </div>
+<div id="mines-screen" class="modal">
+  <button class="close-modal" onclick="exitMines()">✕</button>
+  <div id="mn-top">
+    <button id="mn-fair" onclick="openFair()">🔍 Честная игра</button>
+    <div id="mn-bal">⭐ <span id="mn-stars">0</span></div>
+  </div>
+  <div id="mn-setup"></div>
+  <div id="mn-betline">
+    <input id="mn-bet" inputmode="numeric" value="10">
+    <button class="bet-chip" onclick="mnSetBet(10)">10</button>
+    <button class="bet-chip" onclick="mnAddBet(50)">+50</button>
+    <button class="bet-chip" onclick="mnAddBet(100)">+100</button>
+    <button class="bet-chip" onclick="mnAddBet(500)">+500</button>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;width:100%;max-width:400px">
+    <div id="mn-info">Выбери мины и сумму</div>
+    <button id="mn-cash" onclick="mnCashout()" style="display:none">Забрать</button>
+  </div>
+  <button id="mn-start" onclick="mnStart()" style="margin:8px auto;display:block;width:100%;max-width:400px">▶ Старт</button>
+  <div id="mn-grid"></div>
+  <div id="mn-hist-wrap"><div id="mn-hist"></div></div>
+</div>
+
+<div id="fair" class="modal">
+  <button class="close-modal" onclick="closeModal('fair')">✕</button>
+  <div class="modal-header">🔍 Честная игра</div>
+  <div class="modal-sub">Позиции мин определяются хэшем до начала раунда</div>
+  <div id="fair-box"></div>
+</div>
+
+<div id="topup" class="modal">
+  <button class="close-modal" onclick="closeModal('topup')">✕</button>
+  <div class="modal-header">⭐ Пополнить</div>
+  <div class="modal-sub">Оплата звёздами Telegram</div>
+  <div id="topup-container"></div>
+</div>
+
+<div id="withdraw" class="modal">
+  <button class="close-modal" onclick="closeModal('withdraw')">✕</button>
+  <div class="modal-header">💸 Вывод звёзд</div>
+  <div class="modal-sub">от 50 до 1000 ⭐ · заявка админу, выплата в Telegram</div>
+  <input id="wd-input" inputmode="numeric" value="50">
+  <div class="btn-row" style="justify-content:center">
+    <button class="bet-chip" onclick="wdSet(50)">50</button>
+    <button class="bet-chip" onclick="wdSet(100)">100</button>
+    <button class="bet-chip" onclick="wdSet(250)">250</button>
+    <button class="bet-chip" onclick="wdSet(500)">500</button>
+    <button class="bet-chip" onclick="wdSet(1000)">1000</button>
+  </div>
+  <button class="btn btn-red" onclick="submitWithdraw()">Отправить заявку</button>
+</div>
+
+<div id="promo" class="modal">
+  <button class="close-modal" onclick="closeModal('promo')">✕</button>
+  <div class="modal-header">🎟 Промокод</div>
+  <div class="modal-sub">Введи промокод — звёзды упадут сразу</div>
+  <input id="promo-input" placeholder="КОД" autocomplete="off">
+  <button class="btn btn-green" onclick="activatePromo()">Активировать</button>
+  <div id="promo-status" style="color:#f1c40f;font-weight:bold;font-size:14px;margin-top:8px;text-align:center;min-height:18px"></div>
+</div>
+
+<div id="gifts-shop" class="modal">
+  <button class="close-modal" onclick="closeModal('gifts-shop')">✕</button>
+  <div class="modal-header">🎁 Подарки</div>
+  <div id="gifts-container"></div>
+</div>
+
+<div id="inventory" class="modal">
+  <button class="close-modal" onclick="closeModal('inventory')">✕</button>
+  <div class="modal-header">🎒 Инвентарь</div>
+  <div id="inv-container"></div>
+</div>
+
+<div id="leaderboard" class="modal">
+  <button class="close-modal" onclick="closeModal('leaderboard')">✕</button>
+  <div class="modal-header">🏆 Лидеры</div>
+  <div id="lb-container"></div>
+</div>
+
+<div id="stats" class="modal">
+  <button class="close-modal" onclick="closeModal('stats')">✕</button>
+  <div class="modal-header">📊 Статистика</div>
+  <div id="stats-container"></div>
+</div>
+
+<div id="avatars" class="modal">
+  <button class="close-modal" onclick="closeModal('avatars')">✕</button>
+  <div class="modal-header">✨ Аватарки</div>
+  <div id="av-container"></div>
+</div>
+
+<div id="admin" class="modal">
+  <button class="close-modal" onclick="closeModal('admin')">✕</button>
+  <div class="modal-header">🔔 Заявки</div>
+  <div id="admin-container"></div>
+</div>
 
 <div id="crash-screen" class="modal">
   <button class="close-modal" onclick="exitCrash()">✕</button>
