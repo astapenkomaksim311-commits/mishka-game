@@ -1338,7 +1338,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     r["players"].remove(pl)
                     me = PLAYERS.get(uid)
                     if me:
-                                    me["stars"] = int(me.get("stars", 0) or 0) + pl["stake"]
+                        me["stars"] = int(me.get("stars", 0) or 0) + pl["stake"]
                         save_players()
                     if not r["players"]:
                         ARENA["round"] = None
