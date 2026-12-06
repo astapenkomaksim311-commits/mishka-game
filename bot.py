@@ -70,6 +70,12 @@ MINES_GAMES = {}
 GIFT_CATALOG = {
     "tg15": {"name": "Мишка", "price": 15},
     "tg25": {"name": "Подарочек", "price": 25},
+    "tg50": {"name": "Ёлочка", "price": 50},
+    "tg75": {"name": "Снеговик", "price": 75},
+    "tg100": {"name": "Мишка XL", "price": 100},
+    "tg150": {"name": "Ракета", "price": 150},
+    "tg250": {"name": "Корона зимы", "price": 250},
+    "tg500": {"name": "Легенда трасс", "price": 500},
 }
 
 ARENA = {"round": None, "last": None, "n": 0}
