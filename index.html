@@ -2880,5 +2880,55 @@ if(typeof updateHUD==="function"&&typeof state!=="undefined")try{updateHUD()}cat
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · FIX АВАТАРОК ===== -->
+<!-- ===== MISHKA UPGRADES · FIX АВАТАРОК №2: без дёрганья в краше ===== -->
+<style>
+.m-fr-bronze{box-shadow:0 0 0 3px #e08a3c,0 0 14px rgba(224,138,60,.55)!important}
+.m-fr-silver{box-shadow:0 0 0 3px #cdd8e6,0 0 14px rgba(205,216,230,.55)!important}
+.m-fr-gold{box-shadow:0 0 0 3px #ffd75e,0 0 16px rgba(255,205,70,.75)!important}
+.m-fr-diam{box-shadow:0 0 0 3px #7ff3ff,0 0 18px rgba(110,230,255,.85)!important}
+</style>
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+function multTxt(x,mNow){
+  if(x.cash)return "x"+Number(x.mlt).toFixed(2)+" ✓";
+  if(crPhase==="bet")return "—";
+  return "x"+mNow.toFixed(2)}
+if(window.renderFeedLive&&!window.__mFeedPatched){
+  window.__mFeedPatched=true;
+  window.renderFeedLive=function(){
+    if(Date.now()-crLastFeedT<120)return;crLastFeedT=Date.now();
+    var l=q("#cb-list");if(!l)return;
+    var mNow=crPhase==="fly"?crMult:1;
+    var rows=crRows||[];
+    var sig=crPhase+"#"+rows.map(function(x){
+      return (x.mine?"M":x.name)+"|"+x.amt+"|"+(x.cash?1:0)+"|"+(x.avatar||"snow")
+    }).join("||");
+    if(l.dataset.msig!==sig){
+      l.dataset.msig=sig;
+      var html="";
+      rows.forEach(function(x){
+        var pot=crPhase==="bet"?"⭐ "+x.amt:"⭐ "+x.amt+' → <span class="pot">'+Math.floor(x.amt*(x.cash?x.mlt:mNow))+" ⭐</span>";
+        html+='<div class="cb-row'+(x.mine?" mine":'')+'"><div class="cb-ava">'+avaHTML(x.avatar||"snow",28)+
+        '</div><div class="cb-info"><div class="cb-name">'+escH(x.name)+(x.mine?" (ты)":"")+
+        '</div><div class="cb-amt">'+pot+'</div></div><div class="cb-mult'+(x.cash?" ok":"")+'">'+multTxt(x,mNow)+"</div></div>"});
+      l.innerHTML=html||'<div style="color:#5a7a58;font-size:12px;text-align:center;padding:8px">Ставок пока нет — будь первым! 🚀</div>';
+      return}
+    var els=l.querySelectorAll(".cb-row");
+    if(els.length!==rows.length){l.dataset.msig="";return}
+    rows.forEach(function(x,i){
+      var r=els[i];
+      var me=r.querySelector(".cb-mult");
+      if(me){var t=multTxt(x,mNow);
+        if(me.textContent!==t){me.textContent=t;me.className="cb-mult"+(x.cash?" ok":"")}}
+      var am=r.querySelector(".cb-amt");
+      if(am){var p=crPhase==="bet"?"⭐ "+x.amt:"⭐ "+x.amt+' → <span class="pot">'+Math.floor(x.amt*(x.cash?x.mlt:mNow))+" ⭐</span>";
+        if(am.innerHTML!==p)am.innerHTML=p}});
+  };
+}
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · FIX АВАТАРОК №2 ===== -->
 </body>
 </html>
