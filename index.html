@@ -2781,12 +2781,10 @@ if(typeof sfx==="function"&&!window.__mSfxPatched){
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 8 ===== -->
 <!-- ===== MISHKA UPGRADES · ПАКЕТ 9 ===== -->
 <style>
-.m-avafr{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;padding:3px;box-sizing:border-box;transition:box-shadow .4s}
-.m-avafr .ava{display:inline-flex}
-.m-fr-bronze{box-shadow:0 0 0 2px #cd7f32,0 0 10px rgba(205,127,50,.5)}
-.m-fr-silver{box-shadow:0 0 0 2px #c0c8d4,0 0 10px rgba(200,210,225,.5)}
-.m-fr-gold{box-shadow:0 0 0 2px #ffd75e,0 0 13px rgba(255,200,60,.6)}
-.m-fr-diam{box-shadow:0 0 0 2px #7ff3ff,0 0 15px rgba(110,230,255,.75)}
+.m-fr-bronze{box-shadow:0 0 0 2px #cd7f32,0 0 10px rgba(205,127,50,.5)!important}
+.m-fr-silver{box-shadow:0 0 0 2px #c0c8d4,0 0 10px rgba(200,210,225,.5)!important}
+.m-fr-gold{box-shadow:0 0 0 2px #ffd75e,0 0 13px rgba(255,200,60,.6)!important}
+.m-fr-diam{box-shadow:0 0 0 2px #7ff3ff,0 0 15px rgba(110,230,255,.75)!important}
 #menu.m-show{animation:mMenuIn .28s ease}
 @keyframes mMenuIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
 </style>
@@ -2825,7 +2823,7 @@ if(window.updateHUD&&!window.__mHudPatched){
   };
 }
 
-/* ===== 2. РАМКИ АВАТАРОК ПО УРОВНЮ ===== */
+/* ===== 2. РАМКИ АВАТАРОК ПО УРОВНЮ (без обёртки — кольцо на самой аватарке) ===== */
 function lvlOf(){
   var b=Math.floor(state.best||0);
   var l=1+Math.floor(b/300);
@@ -2833,15 +2831,19 @@ function lvlOf(){
 }
 if(typeof window.avaHTML==="function"&&!window.__mAvaPatched){
   window.__mAvaPatched=true;
-  var _ava=window.avaHTML;
   window.avaHTML=function(aid,size){
-    var inner=_ava.apply(this,arguments);
-    try{
-      var l=lvlOf();
-      var cls=l>=35?"m-fr-diam":(l>=20?"m-fr-gold":(l>=10?"m-fr-silver":"m-fr-bronze"));
-      return '<span class="m-avafr '+cls+'" style="width:'+(size+6)+'px;height:'+(size+6)+'px">'+inner+'</span>';
-    }catch(e){return inner}
+    var a=null;
+    if(window.AVATARS&&AVATARS.length)a=AVATARS.find(function(x){return x.id===aid})||AVATARS[0];
+    if(!a)return "";
+    var d=(String(aid).charCodeAt(0)%9)/10;
+    var l=lvlOf();
+    var fr=l>=35?"m-fr-diam":(l>=20?"m-fr-gold":(l>=10?"m-fr-silver":"m-fr-bronze"));
+    return '<span class="ava av-'+a.id+' '+fr+'" style="width:'+size+'px;height:'+size+'px;font-size:'+Math.round(size*.55)+'px">'
+      +'<span class="em" style="animation-delay:-'+d+'s">'+a.e+'</span></span>';
   };
+  if(typeof updateHUD==="function")updateHUD();
+  var av=document.querySelectorAll("#av-container .card");
+  if(av.length)renderAvatars();
 }
 
 /* ===== 3. ПЛАВНОЕ ПОЯВЛЕНИЕ МЕНЮ ===== */
