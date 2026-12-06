@@ -1064,7 +1064,7 @@ function closeBetModal(){$('bet-modal').style.display='none';sfx('click')}
 function toggleAuto(){crAutoOn=!crAutoOn;const c=$('bet-auto-check');
 c.className=crAutoOn?'on':'';c.innerText=crAutoOn?'✓':'';sfx('click')}
 function autoStep(d){crAutoX=Math.round((crAutoX+d*.1)*10)/10;
-if(crAutoX<1.10)crAutoX=1.10;if(crAutoX>9.99)crAutoX=9.99;
+if(crAutoX<1.10)crAutoX=1.10;if(crAutoX>24.99)crAutoX=24.99;
 $('auto-x').innerText='x '+crAutoX.toFixed(2);sfx('click')}
 async function submitBet(){sfx('click');
 if(crPhase!=='bet'){toast('Окно ставок закрыто',true);return}
@@ -2633,7 +2633,7 @@ function drawCrGraph(arr){
   var vals=arr.slice(0,20).map(Number).reverse();
   var pad=7,iw=w-pad*2,ih=h-pad*2;
   function yOf(m){
-    var k=Math.min(1,Math.max(0,(m-1)/(9)));
+    var k=Math.min(1,Math.max(0,(m-1)/(24)));
     return pad+(1-k)*ih;
   }
   var xs=vals.map(function(_,i){return pad+iw*(i/(vals.length-1||1))});
