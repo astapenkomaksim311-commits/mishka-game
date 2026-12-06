@@ -969,7 +969,7 @@ let crIgnite=0,crLastSec=-1;
 let crRows=[],crLastFeedT=0;
 let crRocketX=0,crRocketY=0;
 
-function crColor(m){return m<2?'#9aa3ad':(m<4?'#f1c40f':(m<6?'#4db2ff':(m<8?'#a86bff':'#ff4d4d')))}
+function crColor(m){return m<2?'#9aa3ad':(m<4?'#ff9f43':(m<7?'#4db2ff':(m<10?'#a86bff':(m<15?'#ff4d4d':(m<20?'#4169e1':'#2ecc71')))))}
 
 function serverMs(){return crSrvNow+(Date.now()-crLocNow)}
 
