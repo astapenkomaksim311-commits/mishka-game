@@ -1119,7 +1119,8 @@ crTrail=[];crIgnite=0;crFloat=null;crLastSec=-1;crSawFly=false}
 const off=ms-cur.start;
 if(off<BET_MS){
 crPhase='bet';crMult=1;
-if(cur.fly===0&&crBoomedIdx!==cur.idx)triggerBoom(1.01,cur.idx,cW*.3,cH*.72);
+const prevF=(crSched||[]).find(s=>s.idx===cur.idx-1);
+if(prevF&&prevF.fly===0&&crBoomedIdx!==cur.idx-1&&off<1600)triggerBoom(1.01,cur.idx-1,cW*.3,cH*.72);
 const left=BET_MS-off;
 $('cr-timer').innerText='⏱ До взлёта осталось '+Math.ceil(left/1000)+' с';
 if(tf)tf.style.width=(left/BET_MS*100)+'%';
@@ -1134,7 +1135,7 @@ const t=Math.min(off-BET_MS,cur.fly);
 crPhase='fly';crFlyT=t/1000;
 const cap=cur.mult;
 const rate=Math.log(Math.max(1.0001,cap))/(Math.max(1,cur.fly)/1000);
-crMult=Math.min(cap,Math.max(1.01,Math.floor((1.01+0.0099*Math.pow(t/1000,2))*100)/100));
+crMult=Math.min(cap,Math.max(1.01,Math.floor((1.01+0.05*t/1000+0.0049*Math.pow(t/1000,2))*100)/100));
 if(!crSawFly){crSawFly=true;
 if(t<400){sfx('launch');haptic('light');crIgnite=1}
 engineStart()}
