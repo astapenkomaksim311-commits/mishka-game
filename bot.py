@@ -272,7 +272,7 @@ def cr_state_response(user, ms):
     for uid, b in rd.items():
         p = PLAYERS.get(uid) or {}
         bets.append({"uid": uid, "name": b.get("name") or "Игрок",
-                     "avatar": p.get("avatar") or "snow",
+                     "avatar": p.get("avatar") or "snow", "lvl": player_level(p),
                      "amt": b["amt"],
                      "cash": bool(b.get("cash")),
                      "mult": float(b["cash"]) if b.get("cash") else (m if ph == "fly" else 0.0)})
@@ -869,7 +869,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 named.sort(key=lambda p: p.get("best", 0), reverse=True)
                 top = [{"id": p["id"], "name": "@" + p["username"], "best": p.get("best", 0),
                         "wallet": p.get("stars", 0),
-                        "avatar": p.get("avatar") or "snow",
+                        "avatar": p.get("avatar") or "snow", "lvl": player_level(p),
                         "online": (now - p.get("ts", 0)) < ONLINE_SEC} for p in named[:50]]
                 self._reply(200, json.dumps({"ok": True, "online": online, "total": len(players),
                                              "top": top}, ensure_ascii=False).encode("utf-8"))
