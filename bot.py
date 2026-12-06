@@ -132,13 +132,27 @@ def cr_hash(n):
     return h / 4294967296.0
 
 
+CRASH_BANDS = [
+    (0.60, 1.01, 1.99),
+    (0.80, 2.00, 5.99),
+    (0.90, 6.00, 10.99),
+    (0.96, 11.00, 15.99),
+    (0.998, 16.00, 20.99),
+    (1.00, 21.00, 25.00),
+]
+
+
 def cr_mult_of(idx):
     r = cr_hash((idx * 2654435761) % 4294967296)
-    if r > 0.999:
-        return 25.0
-    k = 1.0 - (1.0 - CRASH_EDGE) / CRASH_MAXX
-    m = (1.0 - CRASH_EDGE) / (1.0 - k * (r / 0.999))
-    return min(CRASH_MAXX, max(1.01, math.floor(m * 100) / 100.0))
+    prev = 0.0
+    for top, lo, hi in CRASH_BANDS:
+        if r < top:
+            cnt = int(round((hi - lo) * 100)) + 1
+            f = (r - prev) / (top - prev) if top > prev else 0.0
+            i = min(int(f * cnt), cnt - 1)
+            return round(lo + i * 0.01, 2)
+        prev = top
+    return 25.0
 
 
 def cr_fly_ms(m):
