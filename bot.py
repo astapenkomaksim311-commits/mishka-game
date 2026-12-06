@@ -139,7 +139,7 @@ def cr_mult_of(idx):
 def cr_fly_ms(m):
     if m <= 1.01:
         return 0
-    return int(1000 * math.sqrt((m - 1.01) / CRASH_K)
+    return int(1000 * math.sqrt((m - 1.01) / CRASH_K))
 
 
 def cr_rate_of(idx):
@@ -244,7 +244,7 @@ def cr_state_response(user, ms):
     if ph == "fly":
         cr_settle_auto(idx, ms)
         rate = cr_rate_of(idx)
-                m = min(cr_mult_of(idx), math.floor((1.01 + CRASH_K * (t / 1000.0) ** 2) * 100) / 100.0)
+        m = min(cr_mult_of(idx), math.floor((1.01 + CRASH_K * (t / 1000.0) ** 2) * 100) / 100.0)
         phase = "fly"
     else:
         phase = "bet"
