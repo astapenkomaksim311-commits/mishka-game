@@ -1982,7 +1982,7 @@ var mVol=parseFloat(localStorage.getItem("mVol")||"1");
 if(isNaN(mVol)||mVol<0)mVol=1;if(mVol>1)mVol=1;
 var masters=new Map(),origConnect=null;
 try{
-  origConnect=AudioNode.prototype.connect;
+  window.__mOrigConnect=AudioNode.prototype.connect;origConnect=window.__mOrigConnect;
   AudioNode.prototype.connect=function(to){
     try{
       if(to&&to instanceof AudioDestinationNode){
@@ -2664,5 +2664,120 @@ if(chips7&&!q("#m-crgraph")){
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 7 ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 8 ===== -->
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+var musicMuted=false,musicPrev=1;
+var mVolMusic=parseFloat(localStorage.getItem("mMusicVol"));
+if(isNaN(mVolMusic)||mVolMusic<0)mVolMusic=1;if(mVolMusic>1)mVolMusic=1;
+var musicGains=new Map();
+var origConn=window.__mOrigConnect||null;
+function musicGain(c){
+  if(!origConn)return null;
+  var g=musicGains.get(c);
+  if(!g){try{g=c.createGain();g.gain.value=mVolMusic;origConn.call(g,c.destination);musicGains.set(c,g)}catch(e){return null}}
+  return g;
+}
+function setMusicVol(v){mVolMusic=v;try{localStorage.setItem("mMusicVol",String(v))}catch(e){}
+  musicGains.forEach(function(g){try{g.gain.value=v}catch(e){}})}
+
+/* ===== 1. МУЗЫКА НА ОТДЕЛЬНЫЙ КАНАЛ ===== */
+if(typeof tone==="function"&&!window.__mVolPatched){
+ window.__mVolPatched=true;
+ var _tone=tone,_ts=typeof toneSlide==="function"?toneSlide:null;
+ tone=function(f,ty,v,d,w){
+   if(window.__mInMusic){
+     var c=getAudio();if(!c)return;
+     var t=c.currentTime+(w||0);
+     var o=c.createOscillator(),g=c.createGain();
+     o.type=ty;o.frequency.value=f;
+     var vv=Math.max(.0001,(v||0)*mVolMusic);
+     g.gain.setValueAtTime(.0001,t);
+     g.gain.exponentialRampToValueAtTime(vv,t+.01);
+     g.gain.exponentialRampToValueAtTime(.0001,t+d);
+     o.connect(g);
+     var mg=musicGain(c);
+     if(mg)origConn.call(g,mg);else g.connect(c.destination);
+     o.start(t);o.stop(t+d+.05);return}
+   return _tone.apply(this,arguments)};
+ if(_ts)toneSlide=function(f1,f2,ty,v,d,w){
+   if(window.__mInMusic){
+     var c=getAudio();if(!c)return;var t=c.currentTime+(w||0);
+     var o=c.createOscillator(),g=c.createGain();
+     o.type=ty;o.frequency.setValueAtTime(f1,t);
+     if(f2&&f2!==f1)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+     var vv=Math.max(.0001,(v||0)*mVolMusic);
+     g.gain.setValueAtTime(vv,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+     o.connect(g);
+     var mg=musicGain(c);
+     if(mg)origConn.call(g,mg);else g.connect(c.destination);
+     o.start(t);o.stop(t+d+.05);return}
+   return _ts.apply(this,arguments)};
+ var _mt=typeof musicTick==="function"?musicTick:null;
+ if(_mt){musicTick=function(){window.__mInMusic=true;try{return _mt.apply(this,arguments)}finally{window.__mInMusic=false}}
+   try{if(typeof musicStop==="function"&&typeof setMusic==="function"&&typeof music!=="undefined"){var cm=music.mode;musicStop();if(cm)setMusic(cm)}}catch(e){}}
+}
+
+/* ===== 2. НАСТРОЙКИ: ВТОРОЙ ПОЛЗУНОК ===== */
+(function(){
+ var vol=q("#m-vol");if(!vol)return;
+ try{var kids=vol.parentElement.querySelectorAll("*");
+  for(var i=0;i<kids.length;i++){var k=kids[i];
+   if(!k.children.length&&k.textContent.indexOf("Громкость звука")>=0){k.textContent="🔊 Эффекты";break}}}catch(e){}
+ var note=q(".m-note");if(note)note.textContent="Эффекты и музыка управляются раздельно. Значения сохраняются на устройстве.";
+ if(q("#m-mvol"))return;
+ var row=document.createElement("div");
+ row.style.cssText="display:flex;justify-content:space-between;align-items:center;width:100%;max-width:350px;background:#16161d;border:1px solid #2c2c3a;border-radius:12px;padding:10px 14px;margin:6px 0;font-size:13px";
+ row.innerHTML='<span>🎵 Музыка</span><b id="m-mvolpct">'+Math.round(mVolMusic*100)+'%</b>';
+ var sl=document.createElement("input");
+ sl.type="range";sl.id="m-mvol";sl.min=0;sl.max=100;sl.value=Math.round(mVolMusic*100);
+ sl.style.cssText="width:100%;max-width:350px;margin:2px 0 10px;accent-color:#7fd4ff";
+ (note||vol.parentElement).insertAdjacentElement("beforebegin",row);
+ row.insertAdjacentElement("afterend",sl);
+ sl.addEventListener("input",function(){setMusicVol(sl.value/100);
+  var pc=q("#m-mvolpct");if(pc)pc.textContent=sl.value+"%";musicMuted=false});
+ var mute=q("#m-mute");
+ if(mute)mute.addEventListener("click",function(){setTimeout(function(){
+  try{var mv=parseFloat(localStorage.getItem("mVol")||"1");
+   if(mv<=0){if(!musicMuted){musicPrev=mVolMusic>0?mVolMusic:1;setMusicVol(0);musicMuted=true}}
+   else if(musicMuted){setMusicVol(musicPrev);musicMuted=false}
+   sl.value=Math.round(mVolMusic*100);var pc2=q("#m-mvolpct");if(pc2)pc2.textContent=Math.round(mVolMusic*100)+"%";
+  }catch(e){}},0)});
+})();
+
+/* ===== 3. ПОЛЁТ ЗВЁЗД К БАЛАНСУ ===== */
+var flyLast=0;
+function starFly(){
+  var now=Date.now();if(now-flyLast<700)return;flyLast=now;
+  var ids=["#stars","#cb-wallet","#ar-stars","#mn-stars"],tgt=null;
+  for(var i=0;i<ids.length;i++){var el=q(ids[i]);if(el&&el.offsetParent!==null){tgt=el;break}}
+  if(!tgt)return;
+  var tr=tgt.getBoundingClientRect();
+  for(var i=0;i<5;i++){
+    (function(i){
+      var sp=document.createElement("div");sp.textContent="⭐";
+      var sx=window.innerWidth/2+(i-2)*16-10,sy=window.innerHeight-50;
+      sp.style.cssText="position:fixed;z-index:90;pointer-events:none;font-size:20px;left:"+sx+"px;top:"+sy+"px";
+      document.body.appendChild(sp);
+      var dx=tr.left+tr.width/2-sx-10,dy=tr.top+tr.height/2-sy-10;
+      setTimeout(function(){
+        sp.style.transition="transform .7s cubic-bezier(.3,.7,.4,1),opacity .7s";
+        sp.style.transform="translate("+dx+"px,"+dy+"px) scale(.45)";
+        sp.style.opacity="0";
+        setTimeout(function(){if(sp.parentNode)sp.parentNode.removeChild(sp)},760);
+      },80*i);
+    })(i);
+  }
+}
+if(typeof sfx==="function"&&!window.__mSfxPatched){
+  window.__mSfxPatched=true;
+  var _sfx=sfx;
+  sfx=function(n){if(n==="cash"){try{starFly()}catch(e){}}return _sfx.apply(this,arguments)};
+}
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 8 ===== -->
 </body>
 </html>
