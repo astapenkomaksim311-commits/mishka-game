@@ -50,7 +50,7 @@ AVATAR_IDS = ["snow", "star", "bear", "gift", "rocket", "crown", "fire", "gem", 
 
 CRASH_EPOCH = 1767225600000
 CRASH_BET_MS = 10000
-CRASH_GROWTH = 0.6
+CRASH_GROWTH = 0.04
 CRASH_EDGE = 0.05
 CRASH_MAXX = 25.0
 CRASH_AUTO_MAX = 24.99
