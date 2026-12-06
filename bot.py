@@ -78,6 +78,54 @@ GIFT_CATALOG = {
     "tg500": {"name": "Легенда трасс", "price": 500},
 }
 
+GIFT_MARKUP = 1.20
+GIFT_MARKET = {"list": [], "ts": 0}
+GIFT_MARKET_LOCK = threading.Lock()
+
+
+def refresh_gift_market(force=False):
+    try:
+        with GIFT_MARKET_LOCK:
+            now = time.time()
+            if not force and GIFT_MARKET["list"] and now - GIFT_MARKET["ts"] < 600:
+                return GIFT_MARKET["list"]
+            res = bot.get_available_gifts()
+            lst = []
+            for g in getattr(res, "gifts", []) or []:
+                try:
+                    lst.append({
+                        "id": str(g.id),
+                        "tg": int(g.star_count),
+                        "left": int(getattr(g, "remaining_count", 0) or 0),
+                        "total": int(getattr(g, "total_count", 0) or 0),
+                        "price": int(math.ceil(int(g.star_count) * GIFT_MARKUP)),
+                    })
+                except Exception:
+                    continue
+            lst.sort(key=lambda x: x["tg"])
+            if lst:
+                GIFT_MARKET["list"] = lst
+                GIFT_MARKET["ts"] = now
+            return GIFT_MARKET["list"]
+    except AttributeError:
+        print("gift market: обнови pyTelegramBotAPI (>=5.14), иначе рынок недоступен")
+        return GIFT_MARKET["list"]
+    except Exception as e:
+        print("gift market error:", e)
+        return GIFT_MARKET["list"]
+
+
+def send_real_gift(uid, gid):
+    try:
+        bot.send_gift(gift_id=gid, user_chat_id=int(uid), text="От @MishkaRunGame_bot ❤️")
+        return True
+    except Exception as e:
+        print("send_gift error:", e)
+        if isinstance(e, AttributeError):
+            print("gift market: обнови pyTelegramBotAPI (>=5.14)")
+        return False
+
+
 ARENA = {"round": None, "last": None, "n": 0}
 
 
@@ -1090,13 +1138,51 @@ class ApiHandler(BaseHTTPRequestHandler):
                 notify_admin(f"🎟 Промокод {code}: {esc(display_name(user))} (@{(user.get('username') or '').lstrip('@')}, ID {uid}) → +{reward} ⭐")
                 self._reply(200, json.dumps({"ok": True, "reward": reward}).encode("utf-8"))
 
-            elif self.path.startswith("/api/buygift"):
+                        elif self.path.startswith("/api/buygift"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
                     self._reply(401, b'{"ok": false, "error": "auth"}')
                     return
                 uid = str(user.get("id", ""))
                 gid = str(data.get("gift") or "")
+                if gid.startswith("tg_"):
+                    mlist = refresh_gift_market()
+                    mg = next((x for x in mlist if x["id"] == gid[3:]), None)
+                    if not mg:
+                        self._reply(200, b'{"ok": false, "error": "nogift"}')
+                        return
+                    if mg.get("total") and mg.get("left") is not None and mg["left"] <= 0:
+                        self._reply(200, b'{"ok": false, "error": "soldout"}')
+                        return
+                    price = int(mg["price"])
+                    with LOCK:
+                        me = PLAYERS.get(uid)
+                        if not me:
+                            self._reply(200, b'{"ok": false, "error": "nouser"}')
+                            return
+                        if int(me.get("stars", 0) or 0) < price:
+                            self._reply(200, b'{"ok": false, "error": "stars"}')
+                            return
+                        me["stars"] = int(me.get("stars", 0) or 0) - price
+                        me["ts"] = time.time()
+                        save_players()
+                        stars = me["stars"]
+                    sent = send_real_gift(uid, mg["id"])
+                    if sent:
+                        try:
+                            bot.send_message(int(uid), "🎁 Настоящий подарок Telegram отправлен тебе!\nПроверь чат с ботом ❤️")
+                        except Exception:
+                            pass
+                        notify_admin(f"🎁 Реальный подарок отправлен: {esc(user.get('username') or uid)} — {esc(mg['id'])} ({mg['tg']} ⭐ в TG, продан за {price} ⭐)")
+                    else:
+                        req = {"uid": uid, "type": "buy",
+                               "gift": f"TG-подарок {mg['id']} ({mg['tg']} ⭐)",
+                               "n": price, "name": display_name(user),
+                               "username": (user.get("username") or "").lstrip("@")}
+                        add_request(req)
+                        notify_admin_request(req)
+                    self._reply(200, json.dumps({"ok": True, "stars": stars, "sent": sent}).encode("utf-8"))
+                    return
                 g = GIFT_CATALOG.get(gid)
                 if not g:
                     self._reply(200, b'{"ok": false, "error": "nogift"}')
@@ -1117,6 +1203,12 @@ class ApiHandler(BaseHTTPRequestHandler):
                     save_players()
                     stars = me["stars"]
                 self._reply(200, json.dumps({"ok": True, "stars": stars}).encode("utf-8"))
+
+            
+            elif self.path.startswith("/api/gifts"):
+                lst = refresh_gift_market()
+                self._reply(200, json.dumps({"ok": True, "gifts": lst}, ensure_ascii=False).encode("utf-8"))
+
 
             elif self.path.startswith("/api/request"):
                 user = validate_init_data(data.get("initData", ""))
