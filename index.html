@@ -1867,100 +1867,206 @@ requestAnimationFrame(mainLoop);
 if(sound.on)setMusic('menu');
 try{if(tg.initData)syncToServer()}catch(e){}
 </script>
-<!-- ===== MISHKA UPGRADES · ПАКЕТ 1 ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 2 ===== -->
 <style>
-@keyframes mShake{0%,100%{transform:translate(0,0)}20%{transform:translate(-6px,2px)}40%{transform:translate(6px,-2px)}60%{transform:translate(-4px,1px)}80%{transform:translate(4px,-1px)}}
-body.m-shake{animation:mShake .4s}
-@keyframes mPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
-.m-pulse{animation:mPulse 1.4s ease-in-out infinite}
-.m-lvlwrap{width:90%;max-width:300px;height:9px;background:#16161f;border:1px solid #2c2c3a;border-radius:8px;margin-top:8px;overflow:hidden}
-.m-lvlfill{height:100%;width:0%;background:linear-gradient(90deg,#7fd4ff,#2f7fd4);border-radius:8px;transition:width .6s ease}
-.m-lvltxt{color:#9fc;font-size:11px;margin-top:3px;text-align:center}
-#m-fx{position:fixed;inset:0;pointer-events:none;z-index:80}
+#m-set,#m-hist{position:fixed;inset:0;background:rgba(8,9,15,.97);display:none;flex-direction:column;align-items:center;padding:calc(55px + env(safe-area-inset-top)) 16px 90px;overflow-y:auto;z-index:69}
+.m-close{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;background:#333;color:#fff;border:none;width:36px;height:36px;border-radius:50%;font-size:18px;font-weight:bold;z-index:5}
+.m-row{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:350px;background:#16161d;border:1px solid #2c2c36;border-radius:12px;padding:10px 14px;margin-bottom:8px;font-size:14px;font-weight:bold}
+.m-slider{width:100%;max-width:350px;margin:4px 0 16px;accent-color:#f1c40f}
+.m-note{color:#8899bb;font-size:12px;text-align:center;max-width:340px;margin:10px 0}
+.m-hitem{width:100%;max-width:350px;background:#16161d;border:1px solid #2c2c36;border-radius:12px;padding:9px 12px;margin-bottom:6px;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.m-hitem .t{color:#8899bb;font-size:11px;flex-shrink:0}
+.m-win{color:#4cd137;font-weight:bold}.m-loss{color:#ff6b6b;font-weight:bold}.m-info{color:#9fc;font-weight:bold}
+.m-rep{background:#1f5fa8;color:#fff;border:none;border-radius:10px;padding:8px 14px;font-weight:bold;font-size:12px;margin:8px auto 0;display:block;max-width:200px;width:auto}
+.m-rep:active{filter:brightness(1.25)}
 </style>
 <script>
 (function(){
 "use strict";
 function q(s){return document.querySelector(s)}
-var fx=document.createElement("canvas");fx.id="m-fx";document.body.appendChild(fx);
-var cx=fx.getContext("2d"),parts=[],raf=null;
-function sizeFx(){fx.width=innerWidth;fx.height=innerHeight}
-sizeFx();addEventListener("resize",sizeFx);
-var COLORS=["#f1c40f","#e74c3c","#2ecc71","#3498db","#9b59b6","#ff9f43","#7fd4ff"];
-function spawn(n,mk){n=Math.min(n,Math.max(0,260-parts.length));if(n<=0)return;for(var i=0;i<n;i++)parts.push(mk(i));if(!raf)raf=requestAnimationFrame(tick)}
-function tick(){cx.clearRect(0,0,fx.width,fx.height);parts=parts.filter(function(p){p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.r+=p.vr;if(p.l!==undefined)p.l--;return p.y<fx.height+40&&(p.l===undefined||p.l>0)});parts.forEach(function(p){cx.save();cx.translate(p.x,p.y);cx.rotate(p.r);cx.fillStyle=p.c;cx.fillRect(-p.s/2,-p.s/2,p.s,p.s*0.62);cx.restore()});if(parts.length)raf=requestAnimationFrame(tick);else{raf=null;cx.clearRect(0,0,fx.width,fx.height)}}
-function confetti(n){var w=fx.width;spawn(n,function(i){return{x:Math.random()*w,y:-30-Math.random()*120,vx:(Math.random()-.5)*2.5,vy:2+Math.random()*3.5,g:.06,s:5+Math.random()*6,c:COLORS[i%COLORS.length],r:Math.random()*6,vr:(Math.random()-.5)*.35,l:160}})}
-var boomLast=0;
-function boomAt(x,y){var bn=Date.now();if(bn-boomLast<1200)return;boomLast=bn;var n=22;spawn(n,function(i){var a=Math.random()*Math.PI*2,sp=2+Math.random()*7;return{x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-1,g:.14,s:4+Math.random()*5,c:["#ff6b6b","#f1c40f","#ff9f43"][i%3],r:Math.random()*6,vr:.25,l:90}})}
-function isWinToast(t){return /\+\d+/.test(t||"")}var confLast=0;
-function screenOpen(id){var s=q(id);return !!(s&&s.offsetParent!==null)}
-var confLast=0;
-function maybeConfetti(t){
-  if(screenOpen("#crash-screen"))return;
-  if(screenOpen("#mines-screen"))return;
-  if(!/\+\d+/.test(t||""))return;
-  var cn=Date.now();if(cn-confLast<4000)return;confLast=cn;confetti(40)}
+
+/* ===== 1. МАСТЕР-ГРОМКОСТЬ ЗВУКА ===== */
+var mVol=parseFloat(localStorage.getItem("mVol")||"1");
+if(isNaN(mVol)||mVol<0)mVol=1;if(mVol>1)mVol=1;
+var masters=new Map(),origConnect=null;
+try{
+  origConnect=AudioNode.prototype.connect;
+  AudioNode.prototype.connect=function(to){
+    try{
+      if(to&&to instanceof AudioDestinationNode){
+        var m=masters.get(this.context);
+        if(!m){m=this.context.createGain();m.gain.value=mVol;origConnect.call(m,to);masters.set(this.context,m)}
+        return origConnect.call(this,m);
+      }
+    }catch(e){}
+    return origConnect.call(this,to);
+  };
+}catch(e){}
+function setVol(v){mVol=v;try{localStorage.setItem("mVol",String(v))}catch(e){}
+  masters.forEach(function(m){try{m.gain.value=v}catch(e){}})}
+function testBeep(){try{
+  var c=null;masters.forEach(function(m){if(!c)c=m.context});
+  if(!c)c=new(window.AudioContext||window.webkitAudioContext)();
+  if(c.state==="suspended")c.resume();
+  var t=c.currentTime,o=c.createOscillator(),g=c.createGain();
+  o.type="sine";o.frequency.value=880;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.01);
+  g.gain.exponentialRampToValueAtTime(.0001,t+.3);
+  o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.35);
+}catch(e){}}
+
+/* ===== 2. ИСТОРИЯ ИГР ===== */
+var HKEY="mHistV2";
+function hist(){try{return JSON.parse(localStorage.getItem(HKEY)||"[]")}catch(e){return[]}}
+function addH(mode,delta,extra){
+  var h=hist();h.unshift({t:Date.now(),m:mode,d:delta,x:extra||""});
+  if(h.length>30)h.length=30;
+  try{localStorage.setItem(HKEY,JSON.stringify(h))}catch(e){}
+  renderHist();
+}
+var pend={crash:0,mines:0,arena:0};
+function clearPend(){pend.crash=0;pend.mines=0;pend.arena=0}
+
+/* сохранить ставку при подтверждении + запомнить для «повтора» */
+document.addEventListener("click",function(e){
+  var b=e.target&&e.target.closest?e.target.closest("button"):null;if(!b)return;
+  var id=b.id||"",v=0;
+  if(id==="bet-submit"){v=parseInt((q("#bet-input")||{}).value,10);if(v>0){pend.crash=v;try{localStorage.setItem("mRepCrash",String(v))}catch(x){}}}
+  else if(id==="mn-start"){v=parseInt((q("#mn-bet")||{}).value,10);if(v>0){pend.mines=v;try{localStorage.setItem("mRepMines",String(v))}catch(x){}}}
+  else if(id==="ar-action"){v=parseInt((q("#ar-stake")||{}).value,10);if(v>0){pend.arena=v;try{localStorage.setItem("mRepArena",String(v))}catch(x){}}}
+},true);
+
+/* тосты: краш-выигрыш/проигрыш, бонус, промокод */
 var toast=q("#toast");
 if(toast){new MutationObserver(function(){
   if(!toast.style.display||toast.style.display==="none")return;
-  if(toast.classList.contains("err")){document.body.classList.remove("m-shake");void document.body.offsetWidth;document.body.classList.add("m-shake");setTimeout(function(){document.body.classList.remove("m-shake")},450)}
-  else maybeConfetti(toast.textContent);
+  var t=toast.textContent||"",m;
+  if(t.indexOf("⭐ Ставка ")===0){m=t.match(/Ставка (\d+)/);if(m)pend.crash=parseInt(m[1],10)}
+  else if(t.indexOf("✅ Забрал x")===0){m=t.match(/\+(\d+)/);if(m)addH("🚀 Краш",parseInt(m[1],10),(t.match(/x[\d.]+/)||[""])[0]);pend.crash=0}
+  else if(t.indexOf("💥 Ракета взорвалась")===0){if(pend.crash>0)addH("🚀 Краш",-pend.crash,"");pend.crash=0}
+  else if(t.indexOf("🎁 Бонус дня")===0){m=t.match(/\+(\d+)/);if(m)addH("🎁 Бонус",parseInt(m[1],10),"")}
+  else if(t.indexOf("Промокод активирован")>=0){m=t.match(/\+(\d+)/);if(m)addH("🎟 Промокод",parseInt(m[1],10),"")}
+  else if(t.indexOf("Не хватает звёзд")>=0)clearPend();
+  else if(t.indexOf("Окно ставок закрыто")>=0||t.indexOf("Ставка уже принята")>=0||t.indexOf("Ракета уже в полёте")>=0||t.indexOf("Впиши сумму ставки")>=0)pend.crash=0;
+  else if(t.indexOf("Раунд полон")>=0||t.indexOf("Раунд уже идёт")>=0)pend.arena=0;
 }).observe(toast,{attributes:true,attributeFilter:["style","class"]})}
-var mnInfo=q("#mn-info");
-if(mnInfo){var mnConfLast=0;new MutationObserver(function(){
-  var t=mnInfo.textContent||"";
-  if(t.indexOf("🎉")!==0&&t.indexOf("Забрал")!==0)return;
-  var cn=Date.now();if(cn-mnConfLast<5000)return;mnConfLast=cn;confetti(40)
-}).observe(mnInfo,{childList:true,characterData:true,subtree:true})}
-var chips=q("#cr-chips");
-if(chips){new MutationObserver(function(){
-  chips.querySelectorAll(".cr-chip").forEach(function(c){
-    if(c.classList.contains("hot"))return;
-    var m=parseFloat((c.textContent||"").replace(",","."));
-    if(isNaN(m))return;
-    c.style.color=m>=10?"#4cd137":m>=2?"#f1c40f":"#ff6b6b";
-  })
-}).observe(chips,{childList:true,subtree:true})}
-var arRole=q("#ar-res-role");
-if(arRole){var arConfLast=0;new MutationObserver(function(){
-  if((arRole.textContent||"").indexOf("это ты")<0)return;
-  var cn=Date.now();if(cn-arConfLast<4000)return;arConfLast=cn;
-  setTimeout(function(){confetti(60)},200)
-}).observe(arRole,{childList:true,characterData:true,subtree:true})}
-function lvlUpd(){
-  var menu=q("#menu");if(!menu)return;
-  var rec=menu.querySelector(".rec-line");if(!rec)return;
-  var m=(rec.textContent||"").match(/\d+/);var best=m?parseInt(m[0],10):0;
-  var lvl=1+Math.floor(best/300),pr=best%300;
-  var wrap=menu.querySelector(".m-lvlwrap");
-  if(!wrap){
-    wrap=document.createElement("div");wrap.className="m-lvlwrap";
-    var f=document.createElement("div");f.className="m-lvlfill";wrap.appendChild(f);
-    var t=document.createElement("div");t.className="m-lvltxt";t.id="m-lvltxt";
-    rec.insertAdjacentElement("afterend",wrap);wrap.insertAdjacentElement("afterend",t);
-  }
-  wrap.querySelector(".m-lvlfill").style.width=Math.min(100,pr/3)+"%";
-  var tt=q("#m-lvltxt");if(tt)tt.textContent="Уровень "+lvl+" · до следующего: "+(300-pr)+" очков";
+
+/* мины */
+var mnI=q("#mn-info");
+if(mnI){var mnLast="";new MutationObserver(function(){
+  var t=mnI.textContent||"";
+  if(t===mnLast)return;mnLast=t;
+  var m;
+  if(t.indexOf("Открываю раунд")===0){var v=parseInt((q("#mn-bet")||{}).value,10);if(v>0)pend.mines=v}
+  else if(t.indexOf("🎉 Забрал")===0){m=t.match(/\+(\d+)/);if(m)addH("💣 Мины",parseInt(m[1],10),(t.match(/x[\d.]+/)||[""])[0]);pend.mines=0}
+  else if(t.indexOf("💥 Мина")===0){if(pend.mines>0)addH("💣 Мины",-pend.mines,"");pend.mines=0}
+  else if(t.indexOf("Сервер недоступен")>=0)pend.mines=0;
+}).observe(mnI,{childList:true,characterData:true,subtree:true})}
+
+/* арена */
+var arRes=q("#ar-res"),arR=q("#ar-res-role"),arW=q("#ar-res-win");
+if(arRes){var arWasShown=false;new MutationObserver(function(){
+  var shown=arRes.style.display&&arRes.style.display!=="none";
+  if(!shown){arWasShown=false;return}
+  if(arWasShown)return;arWasShown=true;
+  var me=arR&&(arR.textContent||"").indexOf("это ты")>=0;
+  if(me)addH("🏟 Арена",parseInt((arW?arW.textContent:"0"),10)||0,"");
+  else if(pend.arena>0)addH("🏟 Арена",-pend.arena,"");
+  pend.arena=0;
+}).observe(arRes,{attributes:true,attributeFilter:["style"]})}
+
+/* раннер */
+var go=q("#game-over");
+if(go){new MutationObserver(function(){
+  if(!go.style.display||go.style.display==="none")return;
+  var fs=q("#final-score"),m=fs?(fs.textContent||"").match(/\d+/):null;
+  if(m)addH("🏃 Забег",0,"счёт: "+m[0]);
+}).observe(go,{attributes:true,attributeFilter:["style"]})}
+
+/* ===== 3. КНОПКИ «ПОВТОР СТАВКИ» ===== */
+function addRep(afterSel,inputSel,key){
+  var after=q(afterSel),input=q(inputSel);
+  if(!after||!input||!after.parentElement)return;
+  if(after.parentElement.querySelector(".m-rep[data-k=\""+key+"\"]"))return;
+  var b=document.createElement("button");
+  b.className="m-rep";b.dataset.k=key;b.textContent="↺ Повтор ставки";
+  b.addEventListener("click",function(ev){
+    ev.stopPropagation();
+    var v=parseInt(localStorage.getItem(key)||"0",10);
+    if(v>0){input.value=v;input.dispatchEvent(new Event("input",{bubbles:true}));
+      b.textContent="↺ Ставка: "+v+" ⭐";setTimeout(function(){b.textContent="↺ Повтор ставки"},1200)}
+    else{b.textContent="↺ Прошлой ставки нет";setTimeout(function(){b.textContent="↺ Повтор ставки"},1200)}
+  });
+  after.insertAdjacentElement("afterend",b);
 }
-lvlUpd();setInterval(lvlUpd,2000);
-setInterval(function(){
-  document.querySelectorAll("#menu .btn").forEach(function(b){
-    var has=b.textContent.indexOf("Бонус")>=0;
-    if(has&&!b.classList.contains("m-pulse"))b.classList.add("m-pulse");
-    if(!has&&b.classList.contains("m-pulse"))b.classList.remove("m-pulse");
-  })
-},1200);
-var mult=q("#cr-mult");
-if(mult){var boomWas=false;new MutationObserver(function(){
-  var has=mult.classList.contains("boom");
-  if(has&&!boomWas&&screenOpen("#crash-screen")){
-    var w=q("#cr-cvwrap")||mult,r=w.getBoundingClientRect();
-    boomAt(r.left+r.width/2,r.top+r.height*0.62);
+function wireRep(){addRep("#bet-amount","#bet-input","mRepCrash");addRep("#mn-betline","#mn-bet","mRepMines");addRep("#ar-chips","#ar-stake","mRepArena")}
+wireRep();setInterval(wireRep,2000);
+
+/* ===== 4. МОДАЛКИ ===== */
+function buildModal(id,title){
+  if(q(id))return;
+  var d=document.createElement("div");d.id=id.slice(1);
+  var h='<button class="m-close" data-for="'+id.slice(1)+'">✕</button>';
+  h+='<div class="modal-header">'+title+"</div>";
+  d.innerHTML=h;
+  d.querySelector(".m-close").addEventListener("click",function(){d.style.display="none"});
+  q("body").appendChild(d);
+}
+buildModal("#m-set","⚙️ Настройки");
+buildModal("#m-hist","📜 История игр");
+var ms=q("#m-set"),mh=q("#m-hist");
+ms.insertAdjacentHTML("beforeend",
+ '<div class="m-row"><span>Громкость звука</span><b id="m-volpct">'+Math.round(mVol*100)+"%</b></div>"+
+ '<input type="range" id="m-vol" class="m-slider" min="0" max="100" value="'+Math.round(mVol*100)+'">'+
+ '<button class="btn btn-dark2" id="m-mute">🔇 Выключить звук</button>'+
+ '<button class="btn btn-dark2" id="m-test" style="margin-top:6px">🔊 Проверить звук</button>'+
+ '<p class="m-note">Ползунок управляет всеми звуками игры — и эффектами, и музыкой. Значение сохраняется на устройстве.</p>');
+var vol=q("#m-vol"),pct=q("#m-volpct"),mute=q("#m-mute"),tst=q("#m-test");
+vol.addEventListener("input",function(){setVol(vol.value/100);pct.textContent=vol.value+"%";
+  if(vol.value>0)mute.textContent="🔇 Выключить звук";else mute.textContent="🔊 Включить звук"});
+mute.addEventListener("click",function(){
+  if(mVol>0){try{localStorage.setItem("mVolPrev",String(mVol))}catch(e){}setVol(0);vol.value=0;pct.textContent="0%";mute.textContent="🔊 Включить звук"}
+  else{var p=parseFloat(localStorage.getItem("mVolPrev")||"1");if(isNaN(p)||p<=0)p=1;setVol(p);vol.value=Math.round(p*100);pct.textContent=Math.round(p*100)+"%";mute.textContent="🔇 Выключить звук"}});
+tst.addEventListener("click",testBeep);
+mh.insertAdjacentHTML("beforeend",
+ '<div class="modal-sub">Последние 30 событий. Хранится на этом устройстве.</div>'+
+ '<div id="m-hlist" style="width:100%;max-width:350px"></div>'+
+ '<button class="btn btn-red" id="m-hclear" style="margin-top:10px">Очистить историю</button>');
+q("#m-hclear").addEventListener("click",function(){try{localStorage.removeItem(HKEY)}catch(e){}renderHist()});
+function esc(s){return String(s).replace(/[<>&]/g,function(c){return{"<":"&lt;",">":"&gt;","&":"&amp;"}[c]})}
+function renderHist(){
+  var box=q("#m-hlist");if(!box)return;
+  var h=hist();
+  if(!h.length){box.innerHTML='<p class="m-note">Пока пусто — сыграй в краш, мины или арену.</p>';return}
+  var out="";
+  for(var i=0;i<h.length;i++){
+    var e=h[i],d=new Date(e.t);
+    var hh=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);
+    var cls=e.d>0?"m-win":e.d<0?"m-loss":"m-info";
+    var sign=e.d>0?"+"+e.d+" ⭐":e.d<0?e.d+" ⭐":"—";
+    out+='<div class="m-hitem"><span>'+esc(e.m)+(e.x?' <span class="t">'+esc(e.x)+"</span>":"")+'</span><span class="'+cls+'">'+sign+' <span class="t">'+hh+"</span></span></div>";
   }
-  boomWas=has;
-}).observe(mult,{attributes:true,attributeFilter:["class"]})}
+  box.innerHTML=out;
+}
+renderHist();
+
+/* ===== 5. КНОПКИ В МЕНЮ ===== */
+function addMenuButtons(){
+  var menu=q("#menu");if(!menu)return;
+  if(menu.querySelector(".m-menu-btn"))return;
+  var anchor=null;
+  menu.querySelectorAll(".btn").forEach(function(b){if((b.textContent||"").indexOf("Статистика")>=0)anchor=b});
+  if(!anchor)return;
+  var b1=document.createElement("button");b1.className="btn btn-dark2 m-menu-btn";b1.textContent="📜 История";
+  b1.addEventListener("click",function(){mh.style.display="flex";renderHist()});
+  var b2=document.createElement("button");b2.className="btn btn-dark2 m-menu-btn";b2.textContent="⚙️ Настройки";
+  b2.addEventListener("click",function(){ms.style.display="flex"});
+  anchor.insertAdjacentElement("afterend",b1);
+  b1.insertAdjacentElement("afterend",b2);
+}
+addMenuButtons();setInterval(addMenuButtons,1500);
 })();
 </script>
-<!-- ===== /MISHKA UPGRADES · ПАКЕТ 1 ===== -->
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 2 ===== -->
 </body>
 </html>
