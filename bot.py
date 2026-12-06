@@ -134,9 +134,11 @@ def cr_hash(n):
 
 def cr_mult_of(idx):
     r = cr_hash((idx * 2654435761) % 4294967296)
-    m = (1.0 - CRASH_EDGE) / (1.0 - r)
-    m = math.floor(m * 100) / 100.0
-    return min(CRASH_MAXX, max(1.01, m))
+    if r > 0.999:
+        return 25.0
+    k = 1.0 - (1.0 - CRASH_EDGE) / CRASH_MAXX
+    m = (1.0 - CRASH_EDGE) / (1.0 - k * (r / 0.999))
+    return min(CRASH_MAXX, max(1.01, math.floor(m * 100) / 100.0))
 
 
 def cr_fly_ms(m):
