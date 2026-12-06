@@ -378,7 +378,7 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 <div id="gifts-shop" class="modal">
   <button class="close-modal" onclick="closeModal('gifts-shop')">✕</button>
   <div class="modal-header" style="color:#e74c3c">🎁 Подарки</div>
-  <div class="modal-sub">Покупка за ⭐ → подарок в инвентаре → «Вывести» (заявка админу).</div>
+  <div class="modal-sub">Настоящие подарки Telegram: платишь ⭐ — подарок сразу прилетает тебе в чат с ботом.</div>
   <div id="gifts-container" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
 </div>
 
@@ -636,29 +636,37 @@ toast(er==='range'?`Вывод от ${WD_MIN} до ${WD_MAX} ⭐`:(er==='stars'?
 const giftsData=[
 {id:'tg15',emoji:'🧸',name:'Мишка',price:15},
 {id:'tg25',emoji:'🎁',name:'Подарочек',price:25}];
-function renderGifts(){sfx('click');const c=$('gifts-container');c.innerHTML='';
-giftsData.forEach(g=>{
-c.innerHTML+=`<div class="card"><div class="gift-anim" style="font-size:30px">${g.emoji}</div>
-<div class="card-info">${g.name}<br>
-<span style="font-size:11px;color:#8aa">покупка: заявка админу → подарок в Telegram</span><br>
-<span style="color:#f1c40f;font-size:13px">⭐ ${g.price}</span></div>
-<button class="card-btn" style="background:#e74c3c" onclick="buyGift('${g.id}')">Купить</button></div>`});
-$('gifts-shop').style.display='flex'}
-async function buyGift(id){sfx('click');const g=giftsData.find(x=>x.id===id);if(!g)return;
-if(state.stars<g.price){tg.showAlert('Не хватает звёзд! Нужно ⭐ '+g.price+', у тебя ⭐ '+state.stars+'.');haptic('heavy');return}
-const r=await apiPost('/api/buygift',{initData:tg.initData||'',gift:id});
-if(r&&r.ok){state.stars=r.stars;state.inv.push({g:id,ts:Date.now()});
-saveState();syncToServer();
-toast(`${g.emoji} Подарок успешно куплен!`);sfx('gift');haptic('success');
+let marketGifts=[];
+function renderGifts(){sfx('click');
 const c=$('gifts-container');
-c.innerHTML=`<div class="card me" style="flex-direction:column;gap:6px;text-align:center">
-<div class="gift-anim" style="font-size:34px">${g.emoji}</div>
-<div style="font-weight:900;font-size:16px;color:#2ecc71">Подарок успешно куплен 🎉</div>
-<div style="font-size:12px;color:#8aa">${g.name} уже в инвентаре</div>
-<button class="btn btn-green" style="max-width:220px;margin-top:4px" onclick="withdrawGift(${state.inv.length-1},'gifts')">Вывести</button>
-<button class="btn" style="background:#333;max-width:220px" onclick="renderGifts()">Назад к подаркам</button></div>`}
+c.innerHTML='<div style="color:#8aa;font-size:12px;text-align:center;margin:8px 0">Загружаю настоящие подарки Telegram…</div>';
+$('gifts-shop').style.display='flex';
+apiPost('/api/gifts',{initData:tg.initData||''}).then(r=>{
+if(r&&r.ok&&r.gifts&&r.gifts.length){marketGifts=r.gifts;
+c.innerHTML='<div class="modal-sub" style="margin-bottom:6px">Реальный каталог Telegram: покупаешь за ⭐ — подарок сразу в твоём чате. Цена в игре чуть выше цены Telegram.</div>';
+marketGifts.forEach(g=>{
+c.innerHTML+=`<div class="card"><div class="gift-anim" style="font-size:30px">🎁</div>
+<div class="card-info"><span style="background:#27ae60;font-size:10px;padding:2px 6px;border-radius:8px;color:#fff">Telegram</span><br>
+${g.total?'<span style="font-size:11px;color:#8aa">осталось '+g.left+' из '+g.total+'</span><br>':''}
+<span style="color:#f1c40f;font-size:14px">⭐ ${g.price} <span style="font-size:11px;color:#8aa">(в TG ${g.tg} ⭐)</span></span></div>
+<button class="card-btn" style="background:#e74c3c" onclick="buyMarketGift('${g.id}')">Купить</button></div>`});
+}else{
+c.innerHTML='<div style="color:#667;font-size:13px;text-align:center;margin-top:10px">Каталог недоступен. Проверь pyTelegramBotAPI>=5.14 в Amvera и пересобери 🔄</div>';
+}})}
+async function buyMarketGift(id){sfx('click');
+const g=marketGifts.find(x=>x.id===id);if(!g)return;
+if(state.stars<g.price){tg.showAlert('Не хватает звёзд! Нужно ⭐ '+g.price+', у тебя ⭐ '+state.stars+'.');haptic('heavy');return}
+const r=await apiPost('/api/buygift',{initData:tg.initData||'',gift:'tg_'+id});
+if(r&&r.ok){state.stars=r.stars;saveState();updateHUD();
+toast(r.sent?'🎁 Настоящий подарок отправлен тебе в Telegram!':'⭐ Куплено! Админ отправит подарок лично.');
+sfx('gift');haptic('success');
+const c=$('gifts-container');
+c.innerHTML=`<div class="card me" style="flex-direction:column;gap:6px;text-align:center"><div class="gift-anim" style="font-size:34px">🎁</div>
+<div style="font-weight:900;font-size:16px;color:#2ecc71">${r.sent?'Подарок отправлен в Telegram 🎉':'Куплено — админ отправит лично'}</div>
+<div style="font-size:12px;color:#8aa">Проверь чат с ботом</div>
+<button class="btn" style="background:#333;max-width:220px;margin-top:4px" onclick="renderGifts()">Назад к подаркам</button></div>`}
 else{const er=r&&r.error;
-toast(er==='stars'?'Не хватает звёзд (сервер)':'Не удалось купить — сервер недоступен',true);haptic('heavy')}}
+toast(er==='stars'?'Не хватает звёзд (сервер)':(er==='soldout'?'Подарок разобрали — нет в наличии':'Не удалось купить — сервер недоступен'),true);haptic('heavy')}}
 function renderInventory(){sfx('click');const c=$('inv-container');c.innerHTML='';
 if(!state.inv.length)c.innerHTML='<div style="color:#667;font-size:13px;text-align:center;margin-top:10px">Пока пусто. Купи подарок в «Подарках» 🎁</div>';
 state.inv.forEach((it,i)=>{const g=giftsData.find(x=>x.id===it.g);if(!g)return;
@@ -3068,5 +3076,102 @@ document.addEventListener('gesturestart',function(e){e.preventDefault()});
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ КРОСС-ПЛАТФОРМ ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 24 · КОНФЕТТИ ===== -->
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+var cv=null,g=null,parts=[],raf=null;
+function boot(){
+  if(cv)return;
+  cv=document.createElement("canvas");
+  cv.id="m-confetti";
+  cv.style.cssText="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:999";
+  document.body.appendChild(cv);
+  g=cv.getContext("2d");fit();
+  window.addEventListener("resize",fit);
+}
+function fit(){if(!cv)return;var d=Math.min(2,window.devicePixelRatio||1);
+  cv.width=innerWidth*d;cv.height=innerHeight*d;g.setTransform(d,0,0,d,0,0)}
+var COL=["#f1c40f","#2ecc71","#4db2ff","#ff6b6b","#a86bff","#ff9f43","#fff"];
+function mConfetti(n){
+  try{boot()}catch(e){return}
+  n=n||120;
+  for(var i=0;i<n;i++){
+    parts.push({x:Math.random()*innerWidth,y:-20-Math.random()*innerHeight*.3,
+      vx:(Math.random()-.5)*3.4,vy:2+Math.random()*4.2,
+      w:5+Math.random()*6,h:8+Math.random()*8,
+      a:Math.random()*Math.PI,va:(Math.random()-.5)*.3,
+      c:COL[Math.floor(Math.random()*COL.length)],l:150+Math.random()*80})}
+  if(!raf)raf=requestAnimationFrame(step);
+}
+function step(){
+  g.clearRect(0,0,innerWidth,innerHeight);
+  for(var i=parts.length-1;i>=0;i--){var p=parts[i];
+    p.x+=p.vx;p.y+=p.vy;p.vy+=.045;p.a+=p.va;p.l--;
+    if(p.l<=0||p.y>innerHeight+30){parts.splice(i,1);continue}
+    g.save();g.translate(p.x,p.y);g.rotate(p.a);
+    g.globalAlpha=Math.min(1,p.l/40);
+    g.fillStyle=p.c;g.fillRect(-p.w/2,-p.h/2,p.w,p.h);g.restore()}
+  if(parts.length)raf=requestAnimationFrame(step);
+  else{raf=null;g.clearRect(0,0,innerWidth,innerHeight)}
+}
+window.mConfetti=mConfetti;
+
+/* Хук 1: новый рекорд в раннере */
+if(typeof dieRunner==="function"&&!dieRunner.__mCf){
+  var dOld=dieRunner;
+  dieRunner=function(){var r=dOld.apply(this,arguments);
+    try{var f=q("#final-score");
+      if(f&&(f.innerText||"").indexOf("НОВЫЙ РЕКОРД")>=0)setTimeout(function(){mConfetti(160)},900)}catch(e){}
+    return r};
+  dieRunner.__mCf=true;
+}
+
+/* Хук 2: достижение */
+if(typeof toast==="function"&&!toast.__mCf){
+  var tOld=toast;
+  toast=function(t,e){var r=tOld.apply(this,arguments);
+    try{if(String(t||"").indexOf("🏅 Достижение")===0)mConfetti(90)}catch(x){}
+    return r};
+  toast.__mCf=true;
+}
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 24 ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 40 · ЗАРЯД СПРИНТА ===== -->
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+function runnerOn(){var h=q("#runner-hud");return !!(h&&h.offsetParent!==null)}
+var mCharge=100;
+try{
+  var holder={v:false};
+  Object.defineProperty(window,"MISHKA_SPRINT",{
+    get:function(){return holder.v&&mCharge>0},
+    set:function(v){holder.v=!!v},configurable:true});
+}catch(e){return}
+var bar=document.createElement("div");
+bar.id="m-charge";
+bar.style.cssText="background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:5px 14px;font-weight:900;font-size:12px;pointer-events:none;white-space:nowrap";
+bar.innerHTML='<span style="color:#7fd4ff">⚡ Заряд</span> <span id="m-charge-txt">100%</span>';
+function wire(){var h=q("#runner-hud");if(h&&!h.querySelector("#m-charge"))h.appendChild(bar)}
+wire();setInterval(wire,1500);
+setInterval(function(){
+  if(!runnerOn()){mCharge=Math.min(100,mCharge+.6);paint();return}
+  if(window.MISHKA_SPRINT)mCharge=Math.max(0,mCharge-1.7);
+  else mCharge=Math.min(100,mCharge+.6);
+  paint();
+},100);
+function paint(){
+  var t=q("#m-charge-txt");if(!t)return;
+  var v=Math.round(mCharge);
+  t.textContent=v+"%";
+  t.style.color=v>60?"#7fd4ff":(v>25?"#f1c40f":"#ff6b6b");
+}
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 40 ===== -->
 </body>
 </html>
