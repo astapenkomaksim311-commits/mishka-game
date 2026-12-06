@@ -1314,7 +1314,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         r = arena_round_new()
                         ARENA["round"] = r
                     r["players"].append({"uid": uid, "name": display_name(user),
-                                         "avatar": me.get("avatar") or "snow", "stake": stake})
+                                         "avatar": me.get("avatar") or "snow", "lvl": player_level(me), "stake": stake})
                 self._reply(200, json.dumps({"ok": True, "stars": stars}).encode("utf-8"))
 
             elif self.path.startswith("/api/arena/cancel"):
