@@ -1133,7 +1133,7 @@ const t=Math.min(off-BET_MS,cur.fly);
 crPhase='fly';crFlyT=t/1000;
 const cap=cur.mult;
 const rate=Math.log(Math.max(1.0001,cap))/(Math.max(1,cur.fly)/1000);
-crMult=Math.min(cap,Math.max(1.01,Math.exp(rate*t/1000)));
+crMult=Math.min(cap,Math.max(1.01,1.01+0.6*t));
 if(!crSawFly){crSawFly=true;
 if(t<400){sfx('launch');haptic('light');crIgnite=1}
 engineStart()}
@@ -1214,7 +1214,7 @@ let rx=cW*.3,ry=cH*.72,tilt=-.18;
 if(crPhase==='fly'&&!crBoomAnim){
 const p=Math.min(1,crFlyT/22);
 rx=cW*.3+(cW*.62)*(1-Math.pow(1-p,1.8));
-ry=cH*.72-Math.min(cH*.45,(crMult-1)*cH*.09)+Math.sin(Date.now()*.005)*4;
+ry=cH*.72-Math.min(cH*.45,(cH*.45)*(crMult-1)/24)+Math.sin(Date.now()*.005)*4;
 ry=Math.max(cH*.14,ry);
 tilt=-.42+Math.sin(Date.now()*.0038)*.05;
 crTrail.forEach(t=>{c.globalAlpha=t.l/50;
@@ -3043,5 +3043,28 @@ if(_olb){
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 10 (исправленный) ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ КРОСС-ПЛАТФОРМ ===== -->
+<style>
+.btn,.card-btn,.bet-chip,.ar-chip,.mn-mchip,.mn-cell,.stepper-btn,#cr-action,#ar-action,#mn-start,#mn-cash,#bet-submit{touch-action:manipulation}
+.modal,#cr-bets,#ar-players,#mn-hist{touch-action:pan-y;-webkit-overflow-scrolling:touch}
+</style>
+<script>
+(function(){
+"use strict";
+document.addEventListener('contextmenu',function(e){e.preventDefault()});
+document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:false});
+function refit(){
+  try{if(typeof DPR!=="undefined"&&typeof resizeCrash==="function"&&typeof screenOpen==="function"){
+    if(screenOpen("#crash-screen"))resizeCrash();
+  }}catch(e){}
+  try{if(typeof r3d!=="undefined"&&r3d.ready&&typeof resize3d==="function")resize3d()}catch(e){}
+}
+window.addEventListener('resize',function(){setTimeout(refit,80)},{passive:true});
+window.addEventListener('orientationchange',function(){setTimeout(refit,250)},{passive:true});
+if(window.visualViewport)visualViewport.addEventListener('resize',function(){setTimeout(refit,80)},{passive:true});
+document.addEventListener('gesturestart',function(e){e.preventDefault()});
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ КРОСС-ПЛАТФОРМ ===== -->
 </body>
 </html>
