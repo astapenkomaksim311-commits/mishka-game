@@ -1867,6 +1867,100 @@ requestAnimationFrame(mainLoop);
 if(sound.on)setMusic('menu');
 try{if(tg.initData)syncToServer()}catch(e){}
 </script>
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 1 ===== -->
+<style>
+@keyframes mShake{0%,100%{transform:translate(0,0)}20%{transform:translate(-6px,2px)}40%{transform:translate(6px,-2px)}60%{transform:translate(-4px,1px)}80%{transform:translate(4px,-1px)}}
+body.m-shake{animation:mShake .4s}
+@keyframes mPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+.m-pulse{animation:mPulse 1.4s ease-in-out infinite}
+.m-lvlwrap{width:90%;max-width:300px;height:9px;background:#16161f;border:1px solid #2c2c3a;border-radius:8px;margin-top:8px;overflow:hidden}
+.m-lvlfill{height:100%;width:0%;background:linear-gradient(90deg,#7fd4ff,#2f7fd4);border-radius:8px;transition:width .6s ease}
+.m-lvltxt{color:#9fc;font-size:11px;margin-top:3px;text-align:center}
+#m-fx{position:fixed;inset:0;pointer-events:none;z-index:80}
+</style>
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+function screenOpen(id){var s=q(id);return !!(s&&s.offsetParent!==null)}
+var fx=document.createElement("canvas");fx.id="m-fx";document.body.appendChild(fx);
+var cx=fx.getContext("2d"),parts=[],raf=null;
+function sizeFx(){fx.width=innerWidth;fx.height=innerHeight}
+sizeFx();addEventListener("resize",sizeFx);
+var COLORS=["#f1c40f","#e74c3c","#2ecc71","#3498db","#9b59b6","#ff9f43","#7fd4ff"];
+function spawn(n,mk){n=Math.min(n,Math.max(0,260-parts.length));if(n<=0)return;for(var i=0;i<n;i++)parts.push(mk(i));if(!raf)raf=requestAnimationFrame(tick)}
+function tick(){cx.clearRect(0,0,fx.width,fx.height);parts=parts.filter(function(p){p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.r+=p.vr;if(p.l!==undefined)p.l--;return p.y<fx.height+40&&(p.l===undefined||p.l>0)});parts.forEach(function(p){cx.save();cx.translate(p.x,p.y);cx.rotate(p.r);cx.fillStyle=p.c;cx.fillRect(-p.s/2,-p.s/2,p.s,p.s*0.62);cx.restore()});if(parts.length)raf=requestAnimationFrame(tick);else{raf=null;cx.clearRect(0,0,fx.width,fx.height)}}
+function confetti(n){var w=fx.width;spawn(n,function(i){return{x:Math.random()*w,y:-30-Math.random()*120,vx:(Math.random()-.5)*2.5,vy:2+Math.random()*3.5,g:.06,s:5+Math.random()*6,c:COLORS[i%COLORS.length],r:Math.random()*6,vr:(Math.random()-.5)*.35,l:160}})}
+var boomLast=0;
+function boomAt(x,y){var bn=Date.now();if(bn-boomLast<1200)return;boomLast=bn;var n=22;spawn(n,function(i){var a=Math.random()*Math.PI*2,sp=2+Math.random()*7;return{x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-1,g:.14,s:4+Math.random()*5,c:["#ff6b6b","#f1c40f","#ff9f43"][i%3],r:Math.random()*6,vr:.25,l:90}})}
+var confLast=0;
+function maybeConfetti(t){
+  if(screenOpen("#crash-screen"))return;
+  if(screenOpen("#mines-screen"))return;
+  if(!/\+\d+/.test(t||""))return;
+  var cn=Date.now();if(cn-confLast<4000)return;confLast=cn;confetti(40)}
+var toast=q("#toast");
+if(toast){new MutationObserver(function(){
+  if(!toast.style.display||toast.style.display==="none")return;
+  if(toast.classList.contains("err")){document.body.classList.remove("m-shake");void document.body.offsetWidth;document.body.classList.add("m-shake");setTimeout(function(){document.body.classList.remove("m-shake")},450)}
+  else maybeConfetti(toast.textContent);
+}).observe(toast,{attributes:true,attributeFilter:["style","class"]})}
+var mnInfo=q("#mn-info");
+if(mnInfo){var mnConfLast=0;new MutationObserver(function(){
+  var t=mnInfo.textContent||"";
+  if(t.indexOf("🎉")!==0&&t.indexOf("Забрал")!==0)return;
+  var cn=Date.now();if(cn-mnConfLast<5000)return;mnConfLast=cn;confetti(40)
+}).observe(mnInfo,{childList:true,characterData:true,subtree:true})}
+var arRole=q("#ar-res-role");
+if(arRole){var arConfLast=0;new MutationObserver(function(){
+  if((arRole.textContent||"").indexOf("это ты")<0)return;
+  var cn=Date.now();if(cn-arConfLast<4000)return;arConfLast=cn;
+  setTimeout(function(){confetti(60)},200)
+}).observe(arRole,{childList:true,characterData:true,subtree:true})}
+var chips=q("#cr-chips");
+if(chips){new MutationObserver(function(){
+  chips.querySelectorAll(".cr-chip").forEach(function(c){
+    if(c.classList.contains("hot"))return;
+    var m=parseFloat((c.textContent||"").replace(",","."));
+    if(isNaN(m))return;
+    c.style.color=m>=10?"#4cd137":m>=2?"#f1c40f":"#ff6b6b";
+  })
+}).observe(chips,{childList:true,subtree:true})}
+function lvlUpd(){
+  var menu=q("#menu");if(!menu)return;
+  var rec=menu.querySelector(".rec-line");if(!rec)return;
+  var m=(rec.textContent||"").match(/\d+/);var best=m?parseInt(m[0],10):0;
+  var lvl=1+Math.floor(best/300),pr=best%300;
+  var wrap=menu.querySelector(".m-lvlwrap");
+  if(!wrap){
+    wrap=document.createElement("div");wrap.className="m-lvlwrap";
+    var f=document.createElement("div");f.className="m-lvlfill";wrap.appendChild(f);
+    var t=document.createElement("div");t.className="m-lvltxt";t.id="m-lvltxt";
+    rec.insertAdjacentElement("afterend",wrap);wrap.insertAdjacentElement("afterend",t);
+  }
+  wrap.querySelector(".m-lvlfill").style.width=Math.min(100,pr/3)+"%";
+  var tt=q("#m-lvltxt");if(tt)tt.textContent="Уровень "+lvl+" · до следующего: "+(300-pr)+" очков";
+}
+lvlUpd();setInterval(lvlUpd,2000);
+setInterval(function(){
+  document.querySelectorAll("#menu .btn").forEach(function(b){
+    var has=b.textContent.indexOf("Бонус")>=0;
+    if(has&&!b.classList.contains("m-pulse"))b.classList.add("m-pulse");
+    if(!has&&b.classList.contains("m-pulse"))b.classList.remove("m-pulse");
+  })
+},1200);
+var mult=q("#cr-mult");
+if(mult){var boomWas=false;new MutationObserver(function(){
+  var has=mult.classList.contains("boom");
+  if(has&&!boomWas&&screenOpen("#crash-screen")){
+    var w=q("#cr-cvwrap")||mult,r=w.getBoundingClientRect();
+    boomAt(r.left+r.width/2,r.top+r.height*0.62);
+  }
+  boomWas=has;
+}).observe(mult,{attributes:true,attributeFilter:["class"]})}
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 1 ===== -->
 <!-- ===== MISHKA UPGRADES · ПАКЕТ 2 ===== -->
 <style>
 #m-set,#m-hist{position:fixed;inset:0;background:rgba(8,9,15,.97);display:none;flex-direction:column;align-items:center;padding:calc(55px + env(safe-area-inset-top)) 16px 90px;overflow-y:auto;z-index:69}
@@ -2068,5 +2162,62 @@ addMenuButtons();setInterval(addMenuButtons,1500);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 2 ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 3 ===== -->
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+var AC=window.AudioContext||window.webkitAudioContext,actx=null;
+function ctx(){if(!AC)return null;if(!actx){try{actx=new AC()}catch(e){actx=null}}if(actx&&actx.state==="suspended"){try{actx.resume()}catch(e){}}return actx}
+function beep(f1,f2,dur,type,vol,delay){
+  var c=ctx();if(!c)return;
+  var t=c.currentTime+(delay||0);
+  var o=c.createOscillator(),g=c.createGain();
+  o.type=type||"sine";
+  o.frequency.setValueAtTime(f1,t);
+  if(f2&&f2!==f1){o.frequency.exponentialRampToValueAtTime(f2,t+dur)}
+  g.gain.setValueAtTime(.0001,t);
+  g.gain.exponentialRampToValueAtTime(vol||.2,t+.015);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g);g.connect(c.destination);
+  o.start(t);o.stop(t+dur+.05);
+}
+function boomSound(){beep(180,40,.7,"sawtooth",.5,0);beep(90,30,.9,"triangle",.4,0)}
+function fanfare(){beep(523,523,.18,"square",.15,0);beep(659,659,.18,"square",.15,.18);beep(784,784,.18,"square",.15,.36);beep(1047,1047,.5,"square",.18,.54)}
+function tick(){beep(1200,1200,.05,"square",.08,0)}
+function whoosh(){beep(200,640,.35,"sine",.12,0)}
+var curMult=1;
+var mult=q("#cr-mult");
+if(mult){
+  var boomWas=false;
+  new MutationObserver(function(){
+    var m=parseFloat((mult.textContent||"").replace("x","").replace(",","."));
+    if(!isNaN(m))curMult=m;
+    var has=mult.classList.contains("boom");
+    if(has&&!boomWas){boomSound();if(curMult>=10)fanfare()}
+    if(!has&&boomWas&&curMult<=1.01)whoosh();
+    boomWas=has;
+  }).observe(mult,{attributes:true,attributeFilter:["class"],childList:true,subtree:true,characterData:true});
+}
+var fill=q("#cr-timerfill"),bar=q("#cr-timerbar");
+if(fill&&bar){
+  var lastTick=0;
+  setInterval(function(){
+    var crs=q("#crash-screen");
+    if(!crs||crs.offsetParent===null)return;
+    if(curMult>1.01)return;
+    var fw=fill.getBoundingClientRect().width,bw=bar.getBoundingClientRect().width;
+    if(!(bw>0&&fw>0))return;
+    var frac=Math.min(1,fw/bw);
+    var rem=frac*10;
+    if(rem<=0||rem>3)return;
+    var interval=Math.max(120,rem*1000/8);
+    var n=Date.now();
+    if(n-lastTick>=interval){lastTick=n;tick()}
+  },120);
+}
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 3 ===== -->
 </body>
 </html>
