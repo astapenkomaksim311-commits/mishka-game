@@ -2313,5 +2313,170 @@ if(go){
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 4 ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 5 ===== -->
+<style>
+#m-wheel,#m-ach{position:fixed;inset:0;background:rgba(8,9,15,.97);display:none;flex-direction:column;align-items:center;padding:calc(55px + env(safe-area-inset-top)) 16px 90px;overflow-y:auto;z-index:69}
+.m-wptr{position:relative;margin:-14px 0 4px;font-size:22px;filter:drop-shadow(0 2px 4px #000)}
+#m-wc{width:290px;height:290px;max-width:86vw;max-height:86vw}
+.m-wlast{color:#9fc;font-size:13px;font-weight:bold;min-height:18px;text-align:center}
+.m-wday{color:#8899bb;font-size:11px;text-align:center;margin-top:6px}
+.m-ach{width:100%;max-width:350px;background:#16161d;border:1px solid #2c2c36;border-radius:12px;padding:10px 12px;margin-bottom:6px;display:flex;align-items:center;gap:10px}
+.m-ach .ic{font-size:24px;flex-shrink:0}
+.m-ach .tx{flex:1;min-width:0}
+.m-ach .t{font-weight:bold;font-size:14px}
+.m-ach .d{color:#8899bb;font-size:12px}
+.m-ach.done{border-color:#2ecc71}
+.m-ach .pr{font-weight:900;color:#f1c40f;flex-shrink:0;font-size:13px}
+.m-ach .ok{color:#2ecc71;font-weight:900;flex-shrink:0}
+</style>
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+
+/* ===== 1. КОЛЕСО ФОРТУНЫ — раз в день, бесплатно ===== */
+var WSEG=Math.PI*2/8;
+var WSECT=[
+ {v:2,w:20,c:"#2f7fd4"},{v:5,w:20,c:"#8e44ad"},{v:1,w:25,c:"#16a085"},
+ {v:10,w:8,c:"#f39c12"},{v:3,w:15,c:"#c2185b"},{v:50,w:1,c:"#e74c3c"},
+ {v:15,w:4,c:"#27ae60"},{v:5,w:7,c:"#e67e22"}];
+function wDay(){var d=null;try{d=JSON.parse(localStorage.getItem("mWheel")||"{}")}catch(e){d={}}
+  return d.day===mskDay()}
+function wSave(){try{localStorage.setItem("mWheel",JSON.stringify({day:mskDay()}))}catch(e){}}
+function drawWheel(rot){
+  var c=q("#m-wc");if(!c)return;var g=c.getContext("2d");
+  var R=c.width/2-6,cx0=c.width/2,cy0=c.height/2;
+  g.clearRect(0,0,c.width,c.height);
+  g.save();g.translate(cx0,cy0);g.rotate(rot);
+  for(var i=0;i<8;i++){
+    var a0=-Math.PI/2+i*WSEG-WSEG/2;
+    g.beginPath();g.moveTo(0,0);g.arc(0,0,R,a0,a0+WSEG);g.closePath();
+    g.fillStyle=WSECT[i].c;g.fill();
+    g.strokeStyle="rgba(255,255,255,.55)";g.lineWidth=2;g.stroke();
+    g.save();g.rotate(a0+WSEG/2);g.translate(R*0.62,0);g.rotate(Math.PI/2);
+    g.fillStyle="#fff";g.font="bold "+Math.round(R*0.16)+"px Segoe UI";g.textAlign="center";g.textBaseline="middle";
+    g.fillText(String(WSECT[i].v),0,0);g.restore();
+  }
+  g.beginPath();g.arc(0,0,R*0.18,0,7);g.fillStyle="#16161d";g.fill();
+  g.strokeStyle="#f1c40f";g.lineWidth=3;g.stroke();
+  g.fillStyle="#f1c40f";g.font="bold "+Math.round(R*0.14)+"px Segoe UI";g.textAlign="center";g.textBaseline="middle";g.fillText("⭐",0,1);
+  g.restore();
+  g.beginPath();g.moveTo(cx0-10,2);g.lineTo(cx0+10,2);g.lineTo(cx0,18);g.closePath();
+  g.fillStyle="#fff";g.fill();g.strokeStyle="#111";g.stroke();
+}
+var wRot=0,wSpinning=false;
+function spinWheel(){
+  if(wSpinning)return;
+  if(wDay()){toast("🎡 Спин уже потрачен — приходи завтра!",true);return}
+  wSpinning=true;
+  var total=WSECT.reduce(function(s,x){return s+x.w},0),acc=0,r=Math.random()*total,pick=0;
+  for(var i=0;i<8;i++){acc+=WSECT[i].w;if(r<acc){pick=i;break}}
+  var cur=((wRot%(Math.PI*2))+Math.PI*2)%(Math.PI*2);
+  var target=Math.PI*2*10-i*WSEG;
+  var delta=((target-cur)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
+  var from=wRot,to=wRot+Math.PI*2*5+delta,t0=performance.now(),DUR=3800;
+  var btn=q("#m-wspin");if(btn)btn.disabled=true;
+  function anim(ts){
+    var k=Math.min(1,(ts-t0)/DUR),e=1-Math.pow(1-k,3);
+    wRot=from+(to-from)*e;drawWheel(wRot);
+    if(k<1)requestAnimationFrame(anim);
+    else{
+      wSpinning=false;wSave();
+      if(btn)btn.disabled=false;
+      var v=WSECT[pick].v;
+      var last=q("#m-wlast");if(last)last.textContent="🎉 Выпало: +"+v+" ⭐";
+      pendingRunStars+=v;saveState();syncToServer();
+      toast("🎡 Колесо: +"+v+" ⭐!");
+      sfx("cash");haptic("success");
+    }
+  }
+  requestAnimationFrame(anim);
+}
+function openWheel(){sfx("click");q("#m-wheel").style.display="flex";drawWheel(wRot);
+  var b=q("#m-wspin");if(b){b.disabled=wDay();b.textContent=wDay()?"Завтра снова 🌙":"Крутить! 🎡"}
+  var l=q("#m-wlast");if(l)l.textContent=""}
+
+/* ===== 2. ДОСТИЖЕНИЯ ===== */
+var ACH=[
+ {id:"run1",ic:"🏂",t:"Первый забег",d:"Сыграть 1 забег",r:3,c:function(){return (state.stats.games||0)>=1}},
+ {id:"crash1",ic:"💥",t:"Первый занос в краше",d:"Забрать ставку",r:5,c:function(){return (state.stats.crashWins||0)>=1}},
+ {id:"arena1",ic:"🏟",t:"Первая победа в арене",d:"Выиграть раунд",r:5,c:function(){return (state.stats.arenaWins||0)>=1}},
+ {id:"mines1",ic:"💣",t:"Первый кэшаут в минах",d:"Забрать до мины",r:5,c:function(){var h=state.mnHist||[];for(var i=0;i<h.length;i++)if(h[i].ok)return true;return false}},
+ {id:"best1k",ic:"🏃",t:"Забег на 1000",d:"Рекорд ≥ 1000",r:10,c:function(){return (state.best||0)>=1000}},
+ {id:"mult5",ic:"✈️",t:"Высший пилотаж",d:"x5.00 в краше",r:10,c:function(){return (state.stats.maxMult||0)>=5}},
+ {id:"best3k",ic:"🏔",t:"Забег на 3000",d:"Рекорд ≥ 3000",r:15,c:function(){return (state.best||0)>=3000}},
+ {id:"run25",ic:"⛈",t:"Марафонец",d:"25 забегов",r:15,c:function(){return (state.stats.games||0)>=25}},
+ {id:"crash10",ic:"🎯",t:"Десяточка",d:"10 заносов в краше",r:20,c:function(){return (state.stats.crashWins||0)>=10}},
+ {id:"streak7",ic:"🔥",t:"Неделя МИШКИ",d:"Серия бонуса 7 дней",r:20,c:function(){return (state.streak||0)>=7}},
+ {id:"best5k",ic:"👑",t:"Легенда трасс",d:"Рекорд ≥ 5000",r:25,c:function(){return (state.best||0)>=5000}}
+];
+function achGet(){try{return JSON.parse(localStorage.getItem("mAchV1")||"[]")}catch(e){return[]}}
+function achHas(id){return achGet().indexOf(id)>=0}
+function achCheck(){
+  var got=achGet(),changed=false;
+  for(var i=0;i<ACH.length;i++){
+    var a=ACH[i];
+    if(achHas(a.id))continue;
+    var ok=false;try{ok=a.c()}catch(e){}
+    if(ok){
+      got.push(a.id);try{localStorage.setItem("mAchV1",JSON.stringify(got))}catch(e){}
+      pendingRunStars+=a.r;saveState();syncToServer();
+      toast("🏅 Достижение: "+a.ic+" "+a.t+" → +"+a.r+" ⭐");
+      changed=true;
+    }
+  }
+  if(changed)refreshAchModal();
+}
+function refreshAchModal(){
+  var c=q("#m-alist");if(!c)return;
+  var done=achGet(),n=0;
+  c.innerHTML=ACH.map(function(a){
+    var ok=done.indexOf(a.id)>=0;if(ok)n++;
+    return '<div class="m-ach'+(ok?" done":"")+'"><span class="ic">'+a.ic+'</span><span class="tx"><div class="t">'+a.t+'</div><div class="d">'+a.d+'</div></span>'+
+      (ok?'<span class="ok">✓</span>':'<span class="pr">+'+a.r+' ⭐</span>')+"</div>";
+  }).join("")+'<div class="m-wday">Открыто '+n+" из "+ACH.length+"</div>";
+}
+function openAch(){sfx("click");refreshAchModal();q("#m-ach").style.display="flex"}
+
+/* ===== 3. МОДАЛКИ ===== */
+function buildModal(id,title){
+  if(q(id))return;
+  var d=document.createElement("div");d.id=id.slice(1);
+  d.innerHTML='<button class="m-close" data-for="'+id.slice(1)+'">✕</button><div class="modal-header">'+title+"</div>";
+  d.querySelector(".m-close").addEventListener("click",function(){d.style.display="none"});
+  q("body").appendChild(d);
+}
+buildModal("#m-wheel","🎡 Колесо фортуны");
+buildModal("#m-ach","🏅 Достижения");
+var mw=q("#m-wheel");
+mw.insertAdjacentHTML("beforeend",
+ '<div class="m-wptr">▼</div><canvas id="m-wc" width="290" height="290"></canvas>'+
+ '<div class="m-wlast" id="m-wlast"></div>'+
+ '<button class="btn btn-stars" id="m-wspin" style="max-width:240px;margin-top:8px">Крутить! 🎡</button>'+
+ '<div class="m-wday">Бесплатный спин раз в день. Главный приз — 50 ⭐.</div>');
+q("#m-wspin").addEventListener("click",spinWheel);
+var mh=q("#m-ach");
+mh.insertAdjacentHTML("beforeend",' <div id="m-alist" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>');
+refreshAchModal();drawWheel(wRot);
+setInterval(achCheck,2000);
+
+/* ===== 4. КНОПКИ В МЕНЮ ===== */
+function addMenuButtons5(){
+  var menu=q("#menu");if(!menu)return;
+  if(menu.querySelector(".m-menu-btn5"))return;
+  var anchor=null;
+  menu.querySelectorAll(".btn").forEach(function(b){if((b.textContent||"").indexOf("Статистика")>=0)anchor=b});
+  if(!anchor)return;
+  var b1=document.createElement("button");b1.className="btn btn-dark2 m-menu-btn5";b1.textContent="🎡 Колесо";
+  b1.addEventListener("click",openWheel);
+  var b2=document.createElement("button");b2.className="btn btn-dark2 m-menu-btn5";b2.textContent="🏅 Достижения";
+  b2.addEventListener("click",openAch);
+  anchor.insertAdjacentElement("afterend",b1);
+  b1.insertAdjacentElement("afterend",b2);
+}
+addMenuButtons5();setInterval(addMenuButtons5,1500);
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 5 ===== -->
 </body>
 </html>
