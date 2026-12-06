@@ -1144,7 +1144,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 notify_admin(f"🎟 Промокод {code}: {esc(display_name(user))} (@{(user.get('username') or '').lstrip('@')}, ID {uid}) → +{reward} ⭐")
                 self._reply(200, json.dumps({"ok": True, "reward": reward}).encode("utf-8"))
 
-                        elif self.path.startswith("/api/buygift"):
+            elif self.path.startswith("/api/buygift"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
                     self._reply(401, b'{"ok": false, "error": "auth"}')
