@@ -1541,7 +1541,7 @@ pos.setY(i,y);pos.setX(i,x)}
 pos.needsUpdate=true}}
 
 function runnerTick(){if(!isRunner||paused||rOver)return;
-const target=BASE_SPEED+(MAX_SPEED-BASE_SPEED)*(1-Math.exp(-score/9000));
+const target=(BASE_SPEED+(MAX_SPEED-BASE_SPEED)*(1-Math.exp(-score/9000)))*(window.MISHKA_SPRINT?1.45:1);
 speed+=(target-speed)*.03;
 dist+=speed;tick++;
 score+=speed*.036;
@@ -2219,5 +2219,99 @@ if(fill&&bar){
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 3 ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 4 ===== -->
+<style>
+#m-tint{position:fixed;inset:0;pointer-events:none;z-index:8;opacity:0;transition:opacity 1s,background 1s}
+.m-hextra{color:#cfe8ff;font-size:12px;font-weight:bold;text-align:center;text-shadow:0 1px 4px #000}
+.m-sprint{color:#f1c40f;font-size:13px;font-weight:900;text-shadow:0 1px 5px #000;display:none;animation:mSp .5s ease-in-out infinite alternate}
+@keyframes mSp{from{opacity:.55}to{opacity:1}}
+#m-redflash{position:fixed;inset:0;pointer-events:none;z-index:78;box-shadow:inset 0 0 120px 40px rgba(220,40,40,.55);opacity:0;transition:opacity .15s}
+#m-fx4{position:fixed;inset:0;pointer-events:none;z-index:81}
+</style>
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+function runnerOn(){var h=q("#runner-hud");return !!(h&&h.offsetParent!==null)}
+
+/* 1. СПРИНТ: удержание = ускорение */
+window.MISHKA_SPRINT=false;
+var spT=null;
+function spOn(e){
+  if(!runnerOn())return;
+  if(e&&e.target&&e.target.closest&&e.target.closest("button"))return;
+  clearTimeout(spT);
+  spT=setTimeout(function(){if(runnerOn())window.MISHKA_SPRINT=true},250);
+}
+function spOff(){clearTimeout(spT);window.MISHKA_SPRINT=false}
+["pointerdown","touchstart"].forEach(function(ev){document.addEventListener(ev,spOn,{passive:true,capture:true})});
+["pointerup","pointercancel","touchend","touchcancel"].forEach(function(ev){document.addEventListener(ev,spOff,{passive:true,capture:true})});
+document.addEventListener("visibilitychange",function(){if(document.hidden)spOff()});
+
+/* 2. HUD: индикатор спринта + время суток + до рекорда */
+var tint=document.createElement("div");tint.id="m-tint";document.body.appendChild(tint);
+var ind=document.createElement("div");ind.className="m-hextra";ind.id="m-hrec";
+var spn=document.createElement("div");spn.className="m-sprint";spn.textContent="⚡ СПРИНТ";
+function hudWire(){
+  var h=q("#runner-hud");if(!h)return;
+  if(!h.querySelector("#m-hrec")){h.appendChild(ind);h.appendChild(spn)}
+}
+hudWire();setInterval(hudWire,1500);
+
+var PHASES=[
+ {s:0,bg:"transparent",o:0,n:""},
+ {s:1500,bg:"linear-gradient(180deg,rgba(255,140,50,.20),rgba(255,80,80,.10) 60%,rgba(60,20,80,.16))",o:1,n:"🌅 Закат"},
+ {s:3200,bg:"linear-gradient(180deg,rgba(120,60,140,.22),rgba(30,20,60,.28))",o:1,n:"🌆 Сумерки"},
+ {s:4800,bg:"linear-gradient(180deg,rgba(8,15,50,.42),rgba(4,8,30,.5))",o:1,n:"🌙 Ночь"}
+];
+var phaseIdx=-1;
+function num(t){var m=(t||"").match(/\d+/);return m?parseInt(m[0],10):0}
+setInterval(function(){
+  if(!runnerOn()){tint.style.opacity=0;spn.style.display="none";return}
+  var sEl=q("#rh-score"),sc=num(sEl&&sEl.textContent);
+  var bEl=q("#rh-best"),best=num(bEl&&bEl.textContent);
+  var ph=PHASES[0],pi=0;
+  for(var i=0;i<PHASES.length;i++)if(sc>=PHASES[i].s){ph=PHASES[i];pi=i}
+  if(pi!==phaseIdx){phaseIdx=pi;tint.style.background=ph.bg;tint.style.opacity=ph.o}
+  if(sc<best)ind.textContent=(ph.n?ph.n+" · ":"")+"до рекорда "+(best-sc);
+  else ind.textContent="🏅 Рекорд побит!";
+  spn.style.display=window.MISHKA_SPRINT?"block":"none";
+},400);
+
+/* 3. Салют за новый рекорд */
+var fxc=document.createElement("canvas");fxc.id="m-fx4";document.body.appendChild(fxc);
+var fc=fxc.getContext("2d"),fp=[],fr=null;
+function fsz(){fxc.width=innerWidth;fxc.height=innerHeight}
+fsz();addEventListener("resize",fsz);
+var FC=["#f1c40f","#e74c3c","#2ecc71","#3498db","#9b59b6","#ff9f43"];
+function fconf(n){
+  for(var i=0;i<n;i++)fp.push({x:Math.random()*fxc.width,y:-30-Math.random()*80,vx:(Math.random()-.5)*2.5,vy:2+Math.random()*3,g:.06,s:5+Math.random()*6,c:FC[i%FC.length],r:Math.random()*6,vr:(Math.random()-.5)*.3,l:150});
+  if(!fr)fr=requestAnimationFrame(ftick);
+}
+function ftick(){
+  fc.clearRect(0,0,fxc.width,fxc.height);
+  fp=fp.filter(function(p){p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.r+=p.vr;p.l--;return p.y<fxc.height+40&&p.l>0});
+  fp.forEach(function(p){fc.save();fc.translate(p.x,p.y);fc.rotate(p.r);fc.fillStyle=p.c;fc.fillRect(-p.s/2,-p.s/2,p.s,p.s*.62);fc.restore()});
+  if(fp.length)fr=requestAnimationFrame(ftick);else{fr=null;fc.clearRect(0,0,fxc.width,fxc.height)}
+}
+
+/* 4. Врезание: тряска + красная вспышка; новый рекорд: салют */
+var go=q("#game-over");
+if(go){
+  var rf=document.createElement("div");rf.id="m-redflash";document.body.appendChild(rf);
+  var goWas=false;
+  new MutationObserver(function(){
+    var shown=go.style.display&&go.style.display!=="none";
+    if(!shown){goWas=false;return}
+    if(goWas)return;goWas=true;
+    var fs=q("#final-score"),t=(fs&&fs.textContent)||"";
+    if(t.indexOf("НОВЫЙ РЕКОРД")>=0)fconf(70);
+    document.body.classList.add("m-shake");rf.style.opacity=1;
+    setTimeout(function(){rf.style.opacity=0;document.body.classList.remove("m-shake")},450);
+  }).observe(go,{attributes:true,attributeFilter:["style"]});
+}
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 4 ===== -->
 </body>
 </html>
