@@ -2478,5 +2478,103 @@ addMenuButtons5();setInterval(addMenuButtons5,1500);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 5 ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 6 ===== -->
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+
+/* ===== 1. СВАЙП-СВОРАЧИВАНИЕ ОТКЛЮЧЕНО ===== */
+(function(){
+ function dis(){
+  try{
+   var w=window.Telegram&&window.Telegram.WebApp;
+   if(!w)return;
+   if(typeof w.disableVerticalSwipes==="function")w.disableVerticalSwipes();
+   else if("isVerticalSwipesEnabled" in w)w.isVerticalSwipesEnabled=false;
+   if(w.expand)w.expand();
+  }catch(e){}
+ }
+ dis();setInterval(dis,3000);
+ document.addEventListener("visibilitychange",function(){if(!document.hidden)dis()});
+})();
+
+/* ===== 2. ЗВУКИ КОЛЕСА ===== */
+var AC=window.AudioContext||window.webkitAudioContext,actx=null;
+function ctx6(){if(!AC)return null;if(!actx){try{actx=new AC()}catch(e){actx=null}}if(actx&&actx.state==="suspended"){try{actx.resume()}catch(e){}}return actx}
+function beep6(f1,f2,dur,type,vol,delay){
+ var c=ctx6();if(!c)return;
+ var t=c.currentTime+(delay||0);
+ var o=c.createOscillator(),g=c.createGain();
+ o.type=type||"sine";o.frequency.setValueAtTime(f1,t);
+ if(f2&&f2!==f1)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol||.15,t+.012);
+ g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+dur+.05);
+}
+function mskDayStr(){return new Date(Date.now()+3*3600000).toISOString().slice(0,10)}
+function wheelSpent(){var d=null;try{d=JSON.parse(localStorage.getItem("mWheel")||"{}")}catch(e){}
+ return !!(d&&d.day===mskDayStr())}
+var mw=q("#m-wheel");
+if(mw){new MutationObserver(function(){
+ if(mw.style.display&&mw.style.display!=="none"){
+  beep6(440,660,.16,"sine",.10,0);beep6(660,880,.20,"sine",.08,.09)}
+}).observe(mw,{attributes:true,attributeFilter:["style"]})}
+document.addEventListener("click",function(e){
+ var b=e.target&&e.target.closest?e.target.closest("#m-wspin"):null;if(!b)return;
+ if(wheelSpent())return;
+ var t0=Date.now(),last=0;
+ var iv=setInterval(function(){
+  var t=Date.now()-t0;
+  if(t>3900){clearInterval(iv);return}
+  var gap=90+330*Math.pow(t/3900,2);
+  if(Date.now()-last>=gap){last=Date.now();beep6(950,950,.03,"square",.06,0)}
+ },40);
+},true);
+
+/* ===== 3. СТАТИСТИКА КРАША: ручной кэшаут теперь учитывается ===== */
+if(window.doCashout&&!window.__mDoPatched){
+ window.__mDoPatched=true;
+ var _doCash=window.doCashout;
+ window.doCashout=function(){
+  window.__mCashFlag=true;
+  try{return _doCash.apply(this,arguments)}
+  finally{setTimeout(function(){window.__mCashFlag=false},5000)}
+ };
+}
+var tEl=q("#toast");
+if(tEl){new MutationObserver(function(){
+ if(!tEl.style.display||tEl.style.display==="none")return;
+ var t=tEl.textContent||"";
+ if(t.indexOf("✅ Забрал x")!==0)return;
+ var m=parseFloat((t.match(/x([\d.]+)/)||[])[1]);
+ if(m&&(state.stats.maxMult||0)<m){state.stats.maxMult=m;saveState()}
+ if(window.__mCashFlag){window.__mCashFlag=false;
+  state.stats.crashWins=(state.stats.crashWins||0)+1;saveState()}
+}).observe(tEl,{attributes:true,attributeFilter:["style","class"]})}
+
+/* ===== 4. КНОПКИ МЕНЮ — ПАРНЫЕ РЯДЫ ===== */
+function menuRowsFix(){
+ var menu=q("#menu");if(!menu)return;
+ var mine=[];
+ menu.querySelectorAll(".m-menu-btn,.m-menu-btn5").forEach(function(b){mine.push(b)});
+ if(!mine.length)return;
+ if(menu.querySelector(".m-menu-row"))return;
+ var anchorRow=null;
+ menu.querySelectorAll(".btn-row").forEach(function(r){
+  if((r.textContent||"").indexOf("Промокод")>=0)anchorRow=r});
+ if(!anchorRow)return;
+ var row=document.createElement("div");row.className="btn-row m-menu-row";
+ anchorRow.insertAdjacentElement("afterend",row);
+ for(var i=0;i<mine.length;i++){
+  if(i>0&&i%2===0){var nr=document.createElement("div");nr.className="btn-row m-menu-row";
+   row.insertAdjacentElement("afterend",nr);row=nr}
+  row.appendChild(mine[i]);
+ }
+}
+menuRowsFix();setInterval(menuRowsFix,1500);
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 6 ===== -->
 </body>
 </html>
