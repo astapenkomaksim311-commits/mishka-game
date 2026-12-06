@@ -2574,5 +2574,95 @@ menuRowsFix();setInterval(menuRowsFix,1500);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 6 ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 7 ===== -->
+<style>
+#m-crgraph{width:100%;max-width:340px;height:46px;margin:2px 0;background:rgba(10,20,8,.55);border:1px solid #223a1c;border-radius:10px}
+#cr-mult.pulse{animation:mMultPulse2 .38s ease-in-out infinite!important}
+@keyframes mMultPulse2{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
+</style>
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+function msk7(){return new Date(Date.now()+3*3600000).toISOString().slice(0,10)}
+
+/* ===== 1. БОНУС ДНЯ: честный стрик + x3 на 7-й день ===== */
+if(window.dailyBonus&&!window.__mBonusPatched){
+  window.__mBonusPatched=true;
+  window.dailyBonus=function(){
+    var d=msk7();
+    if(state.lastDaily!==d){
+      var y=new Date(Date.now()+3*3600000-86400000).toISOString().slice(0,10);
+      state.streak=(state.lastDaily===y)?(state.streak||0)+1:1;
+      state.lastDaily=d;
+    }
+    if(state.dailyClaimed===d){toast('🎁 Бонус уже получен, приходи завтра!',true);return}
+    var streak=Math.min(state.streak||1,7);
+    var s=streak;
+    if(streak===7)s=21;
+    pendingRunStars+=s;state.dailyClaimed=d;
+    if(streak===7)toast('🎁 Бонус дня: +'+s+' ⭐! Серия 7 дней — x3 максимум!');
+    else toast('🎁 Бонус дня: +'+s+' ⭐ · серия '+streak+'/7 дней');
+    sfx('cash');haptic('success');saveState();syncToServer();
+  };
+  setInterval(function(){
+    var b=q('#menu .btn[onclick*="dailyBonus"]');
+    if(!b)return;
+    var claimed=(state.dailyClaimed===msk7());
+    var st=Math.min(state.streak||0,7);
+    var txt=(claimed?'🎁 Бонус · серия ':'🎁 Бонус дня · серия ')+st+'/7';
+    if(st>=7)txt+=' 🔥';
+    if(b.textContent!==txt)b.textContent=txt;
+  },1500);
+}
+
+/* ===== 2. ГРАФИК ИСТОРИИ КРАША (цветные точки-график) ===== */
+function drawCrGraph(arr){
+  var c=q("#m-crgraph");if(!c)return;
+  var g=c.getContext("2d");
+  var w=c.clientWidth||300,h=c.clientHeight||46;
+  var pw=Math.round(w*2),ph=Math.round(h*2);
+  if(c.width!==pw||c.height!==ph){c.width=pw;c.height=ph}
+  g.setTransform(2,0,0,2,0,0);
+  g.clearRect(0,0,w,h);
+  if(!arr.length){
+    g.fillStyle="#556b52";g.font="11px Segoe UI";g.textAlign="center";
+    g.fillText("История раундов появится после первого взлёта",w/2,h/2+4);
+    return;
+  }
+  var vals=arr.slice(0,20).map(Number).reverse();
+  var pad=7,iw=w-pad*2,ih=h-pad*2;
+  function yOf(m){
+    var k=Math.min(1,Math.max(0,(m-1)/(9)));
+    return pad+(1-k)*ih;
+  }
+  var xs=vals.map(function(_,i){return pad+iw*(i/(vals.length-1||1))});
+  g.strokeStyle="rgba(255,255,255,.20)";g.lineWidth=1;
+  g.beginPath();
+  vals.forEach(function(m,i){if(i===0)g.moveTo(xs[i],yOf(m));else g.lineTo(xs[i],yOf(m))});
+  g.stroke();
+  vals.forEach(function(m,i){
+    var col=(typeof window.crColor==="function")?window.crColor(m):"#9aa3ad";
+    g.beginPath();g.arc(xs[i],yOf(m),i===vals.length-1?4:3,0,6.28);
+    g.fillStyle=col;g.fill();
+    if(i===vals.length-1){g.strokeStyle="#fff";g.lineWidth=1.5;g.stroke()}
+  });
+}
+var _rc=window.renderChips;
+if(_rc&&!window.__mGraphPatched){
+  window.__mGraphPatched=true;
+  window.renderChips=function(arr){
+    try{drawCrGraph(arr||[])}catch(e){}
+    return _rc.apply(this,arguments);
+  };
+}
+var chips7=q("#cr-chips");
+if(chips7&&!q("#m-crgraph")){
+  var gc=document.createElement("canvas");gc.id="m-crgraph";
+  chips7.insertAdjacentElement("beforebegin",gc);
+}
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 7 ===== -->
 </body>
 </html>
