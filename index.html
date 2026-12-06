@@ -2779,5 +2779,82 @@ if(typeof sfx==="function"&&!window.__mSfxPatched){
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 8 ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 9 ===== -->
+<style>
+.m-avafr{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;padding:3px;box-sizing:border-box;transition:box-shadow .4s}
+.m-avafr .ava{display:block}
+.m-fr-bronze{box-shadow:0 0 0 2px #cd7f32,0 0 10px rgba(205,127,50,.5)}
+.m-fr-silver{box-shadow:0 0 0 2px #c0c8d4,0 0 10px rgba(200,210,225,.5)}
+.m-fr-gold{box-shadow:0 0 0 2px #ffd75e,0 0 13px rgba(255,200,60,.6)}
+.m-fr-diam{box-shadow:0 0 0 2px #7ff3ff,0 0 15px rgba(110,230,255,.75)}
+#menu.m-show{animation:mMenuIn .28s ease}
+@keyframes mMenuIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+</style>
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+
+/* ===== 1. ПЕРЕЛИСТЫВАНИЕ ЦИФР СЧЁТЧИКОВ ===== */
+function rollTo(el,target){
+  if(!el)return;
+  var cur=parseInt(el.dataset.mval,10);
+  if(isNaN(cur))cur=parseInt(el.textContent,10);
+  if(isNaN(cur))cur=target;
+  el.dataset.mval=String(target);
+  if(cur===target)return;
+  if(el._mRoll)try{cancelAnimationFrame(el._mRoll)}catch(e){}
+  var t0=performance.now(),DUR=Math.min(900,320+Math.abs(target-cur)*2);
+  function step(ts){
+    var k=Math.min(1,(ts-t0)/DUR);k=1-Math.pow(1-k,3);
+    el.textContent=String(Math.round(cur+(target-cur)*k));
+    if(k<1)el._mRoll=requestAnimationFrame(step);
+    else el._mRoll=null;
+  }
+  el._mRoll=requestAnimationFrame(step);
+}
+if(window.updateHUD&&!window.__mHudPatched){
+  window.__mHudPatched=true;
+  var _uh=window.updateHUD;
+  window.updateHUD=function(){
+    _uh.apply(this,arguments);
+    rollTo(q("#stars"),state.stars||0);
+    rollTo(q("#cb-wallet"),state.stars||0);
+    rollTo(q("#ar-stars"),state.stars||0);
+    rollTo(q("#mn-stars"),state.stars||0);
+  };
+}
+
+/* ===== 2. РАМКИ АВАТАРОК ПО УРОВНЮ ===== */
+function lvlOf(){
+  var b=Math.floor(state.best||0);
+  var l=1+Math.floor(b/300);
+  return Math.min(50,Math.max(1,l));
+}
+if(typeof window.avaHTML==="function"&&!window.__mAvaPatched){
+  window.__mAvaPatched=true;
+  var _ava=window.avaHTML;
+  window.avaHTML=function(aid,size){
+    var inner=_ava.apply(this,arguments);
+    try{
+      var l=lvlOf();
+      var cls=l>=35?"m-fr-diam":(l>=20?"m-fr-gold":(l>=10?"m-fr-silver":"m-fr-bronze"));
+      return '<span class="m-avafr '+cls+'" style="width:'+(size+6)+'px;height:'+(size+6)+'px">'+inner+'</span>';
+    }catch(e){return inner}
+  };
+}
+
+/* ===== 3. ПЛАВНОЕ ПОЯВЛЕНИЕ МЕНЮ ===== */
+(function(){
+  var menu=q("#menu");if(!menu)return;
+  new MutationObserver(function(){
+    if(menu.style.display&&menu.style.display!=="none"){
+      menu.classList.remove("m-show");void menu.offsetWidth;menu.classList.add("m-show");
+    }
+  }).observe(menu,{attributes:true,attributeFilter:["style"]});
+})();
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 9 ===== -->
 </body>
 </html>
