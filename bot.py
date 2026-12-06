@@ -50,9 +50,9 @@ AVATAR_IDS = ["snow", "star", "bear", "gift", "rocket", "crown", "fire", "gem", 
 
 CRASH_EPOCH = 1767225600000
 CRASH_BET_MS = 10000
-CRASH_GROWTH = 0.06
-CRASH_MAXX = 10.0
-CRASH_AUTO_MAX = 9.99
+CRASH_GROWTH = 0.08
+CRASH_MAXX = 25.0
+CRASH_AUTO_MAX = 24.99
 CRASH_MIN_AMT = 1
 CRASH_MAX_AMT = 500
 CRASH_BETS = {}
@@ -131,8 +131,10 @@ def cr_hash(n):
 
 def cr_mult_of(idx):
     r = cr_hash((idx * 2654435761) % 4294967296)
-    m = 1.01 + (r ** 4.5) * (CRASH_MAXX - 1.01)
-    return round(max(1.01, min(CRASH_MAXX, m)), 2)
+    if r < 0.0396:
+        return 1.00
+    m = 0.97 / (1.0 - r)
+    return round(min(CRASH_MAXX, max(1.01, m)), 2)
 
 
 def cr_fly_ms(m):
