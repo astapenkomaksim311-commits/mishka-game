@@ -2858,5 +2858,27 @@ if(typeof window.avaHTML==="function"&&!window.__mAvaPatched){
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 9 ===== -->
+<!-- ===== MISHKA UPGRADES · FIX АВАТАРОК (финальный) ===== -->
+<script>
+(function(){
+"use strict";
+var IDS=["snow","star","bear","gift","rocket","crown","fire","gem","santa","tree"];
+var EMO=["❄️","⭐","🐻","🎁","🚀","👑","🔥","💎","🎅","🎄"];
+function lvlOf(){
+  var b=Math.floor((typeof state!=="undefined"&&state.best)||0);
+  var l=1+Math.floor(b/300);
+  return Math.min(50,Math.max(1,l));
+}
+window.avaHTML=function(aid,size){
+  var i=IDS.indexOf(String(aid));if(i<0)i=0;
+  var d=(String(aid).charCodeAt(0)%9)/10;
+  var l=lvlOf();
+  var fr=l>=35?"m-fr-diam":(l>=20?"m-fr-gold":(l>=10?"m-fr-silver":"m-fr-bronze"));
+  return '<span class="ava av-'+IDS[i]+' '+fr+'" style="width:'+size+'px;height:'+size+'px;font-size:'+Math.round(size*.55)+'px"><span class="em" style="animation-delay:-'+d+'s">'+EMO[i]+'</span></span>';
+};
+if(typeof updateHUD==="function"&&typeof state!=="undefined")try{updateHUD()}catch(e){}
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · FIX АВАТАРОК ===== -->
 </body>
 </html>
