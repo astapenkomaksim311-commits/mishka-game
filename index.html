@@ -1133,7 +1133,7 @@ const t=Math.min(off-BET_MS,cur.fly);
 crPhase='fly';crFlyT=t/1000;
 const cap=cur.mult;
 const rate=Math.log(Math.max(1.0001,cap))/(Math.max(1,cur.fly)/1000);
-crMult=Math.min(cap,Math.max(1.01,1.01+0.6*t));
+crMult=Math.min(cap,Math.max(1.01,1.01+0.6*t/1000));
 if(!crSawFly){crSawFly=true;
 if(t<400){sfx('launch');haptic('light');crIgnite=1}
 engineStart()}
