@@ -10,6 +10,7 @@ import html
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
+import urllib.request
 from telebot.types import LabeledPrice, InlineKeyboardMarkup, InlineKeyboardButton
 
 BOT_TOKEN = "9174710090:AAFr30dxf2YzMyVHy6yMvj0Msvzge-RGSl4"
@@ -83,22 +84,31 @@ GIFT_MARKET = {"list": [], "ts": 0}
 GIFT_MARKET_LOCK = threading.Lock()
 
 
+def _tg_api(method, payload=None):
+    url = "https://api.telegram.org/bot" + BOT_TOKEN + "/" + method
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
 def refresh_gift_market(force=False):
     try:
         with GIFT_MARKET_LOCK:
             now = time.time()
             if not force and GIFT_MARKET["list"] and now - GIFT_MARKET["ts"] < 600:
                 return GIFT_MARKET["list"]
-            res = bot.get_available_gifts()
+            res = _tg_api("getAvailableGifts")
+            if not res.get("ok"):
+                raise RuntimeError(str(res.get("description")))
             lst = []
-            for g in getattr(res, "gifts", []) or []:
+            for g in res.get("result", {}).get("gifts", []) or []:
                 try:
                     lst.append({
-                        "id": str(g.id),
-                        "tg": int(g.star_count),
-                        "left": int(getattr(g, "remaining_count", 0) or 0),
-                        "total": int(getattr(g, "total_count", 0) or 0),
-                        "price": int(math.ceil(int(g.star_count) * GIFT_MARKUP)),
+                        "id": str(g.get("id")),
+                        "tg": int(g.get("star_count", 0)),
+                        "left": int(g.get("remaining_count", 0) or 0),
+                        "total": int(g.get("total_count", 0) or 0),
+                        "price": int(math.ceil(int(g.get("star_count", 0)) * GIFT_MARKUP)),
                     })
                 except Exception:
                     continue
@@ -107,9 +117,6 @@ def refresh_gift_market(force=False):
                 GIFT_MARKET["list"] = lst
                 GIFT_MARKET["ts"] = now
             return GIFT_MARKET["list"]
-    except AttributeError:
-        print("gift market: обнови pyTelegramBotAPI (>=5.14), иначе рынок недоступен")
-        return GIFT_MARKET["list"]
     except Exception as e:
         print("gift market error:", e)
         return GIFT_MARKET["list"]
@@ -117,12 +124,11 @@ def refresh_gift_market(force=False):
 
 def send_real_gift(uid, gid):
     try:
-        bot.send_gift(gift_id=gid, user_chat_id=int(uid), text="От @MishkaRunGame_bot ❤️")
-        return True
+        r = _tg_api("sendGift", {"gift_id": gid, "user_chat_id": int(uid),
+                                 "text": "От @MishkaRunGame_bot ❤️"})
+        return bool(r.get("ok"))
     except Exception as e:
         print("send_gift error:", e)
-        if isinstance(e, AttributeError):
-            print("gift market: обнови pyTelegramBotAPI (>=5.14)")
         return False
 
 
