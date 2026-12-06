@@ -50,7 +50,7 @@ AVATAR_IDS = ["snow", "star", "bear", "gift", "rocket", "crown", "fire", "gem", 
 
 CRASH_EPOCH = 1767225600000
 CRASH_BET_MS = 10000
-CRASH_GROWTH = 0.06
+CRASH_GROWTH = 0.6
 CRASH_EDGE = 0.05
 CRASH_MAXX = 25.0
 CRASH_AUTO_MAX = 24.99
@@ -185,7 +185,7 @@ def cr_mult_at(ms):
     if ph == "bet":
         return 1.0
     rate = cr_rate_of(idx)
-    return round(min(cr_mult_of(idx), min(cr_mult_of(idx), 1.01 + CRASH_GROWTH * t / 1000.0)
+    return round(min(cr_mult_of(idx), 1.01 + CRASH_GROWTH * t / 1000.0), 2)
 
 
 def cr_auto_cross_ms(idx, auto):
@@ -244,7 +244,7 @@ def cr_state_response(user, ms):
     if ph == "fly":
         cr_settle_auto(idx, ms)
         rate = cr_rate_of(idx)
-        m = round(min(cr_mult_of(idx), min(cr_mult_of(idx), 1.01 + CRASH_GROWTH * t / 1000.0)
+        m = round(min(cr_mult_of(idx), 1.01 + CRASH_GROWTH * t / 1000.0), 2)
         phase = "fly"
     else:
         phase = "bet"
