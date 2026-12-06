@@ -1944,9 +1944,7 @@ function lvlUpd(){
 lvlUpd();setInterval(lvlUpd,2000);
 setInterval(function(){
   document.querySelectorAll("#menu .btn").forEach(function(b){
-    var has=b.textContent.indexOf("Бонус")>=0;
-    if(has&&!b.classList.contains("m-pulse"))b.classList.add("m-pulse");
-    if(!has&&b.classList.contains("m-pulse"))b.classList.remove("m-pulse");
+    if(!b.classList.contains("m-pulse"))b.classList.add("m-pulse");
   })
 },1200);
 var mult=q("#cr-mult");
