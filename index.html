@@ -676,7 +676,11 @@ else{const er=r&&r.error;
 toast(er==='stars'?'Не хватает звёзд (сервер)':(er==='soldout'?'Подарок разобрали — нет в наличии':'Не удалось купить — сервер недоступен'),true);haptic('heavy')}}
 function renderInventory(){sfx('click');const c=$('inv-container');c.innerHTML='';
 if(!state.inv.length)c.innerHTML='<div style="color:#667;font-size:13px;text-align:center;margin-top:10px">Пока пусто. Купи подарок в «Подарках» 🎁</div>';
-state.inv.forEach((it,i)=>{const g=giftsData.find(x=>x.id===it.g);if(!g)return;
+state.inv.forEach((it,i)=>{const g=giftsData.find(x=>x.id===it.g);
+const mk=g?null:marketGifts.find(x=>x.id===it.g);
+if(!g&&!mk)return;
+if(mk){c.innerHTML+=`<div class="card"><img src="${mk.img||''}" style="width:40px;height:40px;object-fit:contain;vertical-align:middle"><div class="card-info">${GNAME(mk)}<br><span style="font-size:11px;color:#8aa">вывести — заявка админу, придёт в Telegram</span></div>
+<button class="card-btn" style="background:#e67e22" onclick="withdrawGift(${i},'inv')">Вывести</button></div>`;return}
 c.innerHTML+=`<div class="card"><div class="gift-anim" style="font-size:28px">${g.emoji}</div>
 <div class="card-info">${g.name}<br><span style="font-size:11px;color:#8aa">вывести — заявка админу, придёт в Telegram</span></div>
 <button class="card-btn" style="background:#e67e22" onclick="withdrawGift(${i},'inv')">Вывести</button></div>`});
