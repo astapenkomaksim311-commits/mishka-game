@@ -679,7 +679,7 @@ if(!state.inv.length)c.innerHTML='<div style="color:#667;font-size:13px;text-ali
 state.inv.forEach((it,i)=>{const g=giftsData.find(x=>x.id===it.g);
 const mk=g?null:marketGifts.find(x=>x.id===it.g);
 if(!g&&!mk)return;
-if(mk){c.innerHTML+=`<div class="card"><img src="${mk.img||''}" style="width:40px;height:40px;object-fit:contain;vertical-align:middle"><div class="card-info">${GNAME(mk)}<br><span style="font-size:11px;color:#8aa">вывести — заявка админу, придёт в Telegram</span></div>
+if(mk){c.innerHTML+=`<div class="card"><img src="${mk.img||''}" style="width:40px;height:40px;object-fit:contain;vertical-align:middle"><div class="card-info">${GNAME(mk)}<br><span style="font-size:11px;color:#8aa">вывод — подарок придёт в Telegram</span></div>
 <button class="card-btn" style="background:#e67e22" onclick="withdrawGift(${i},'inv')">Вывести</button></div>`;return}
 c.innerHTML+=`<div class="card"><div class="gift-anim" style="font-size:28px">${g.emoji}</div>
 <div class="card-info">${g.name}<br><span style="font-size:11px;color:#8aa">вывести — заявка админу, придёт в Telegram</span></div>
