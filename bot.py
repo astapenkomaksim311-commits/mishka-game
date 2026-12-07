@@ -161,7 +161,7 @@ def refresh_gift_market(force=False):
             if not res.get("ok"):
                 raise RuntimeError(str(res.get("description")))
             lst = []
-                        for g in res.get("result", {}).get("gifts", []) or []:
+            for g in res.get("result", {}).get("gifts", []) or []:
                 try:
                     st = g.get("sticker") or {}
                     th = st.get("thumbnail") or {}
@@ -179,7 +179,7 @@ def refresh_gift_market(force=False):
                 except Exception:
                     continue
             lst.sort(key=lambda x: x["tg"])
-                        nm = _gift_names()
+            nm = _gift_names()
             for x in lst:
                 info = nm.get(x["id"])
                 if info:
@@ -1288,7 +1288,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._reply(200, json.dumps({"ok": True, "gifts": lst}, ensure_ascii=False).encode("utf-8"))
 
 
-                        elif self.path.startswith("/api/giftimg"):
+            elif self.path.startswith("/api/giftimg"):
                 try:
                     u = dict(parse_qsl(self.path.split("?", 1)[1])).get("u", "")
                 except Exception:
