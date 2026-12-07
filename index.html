@@ -635,7 +635,7 @@ toast(er==='range'?`Вывод от ${WD_MIN} до ${WD_MAX} ⭐`:(er==='stars'?
 const giftsData=[
 {id:'tg15',emoji:'🧸',name:'Мишка',price:15},
 {id:'tg25',emoji:'🎁',name:'Подарочек',price:25}];
-let marketGifts=[];
+let marketGifts=[];let GNAMES={};let GNAMED=false;function GNAME(g){return GNAMES[g.id]||g.name||'Подарок Telegram'}
 function renderGifts(){sfx('click');
 const c=$('gifts-container');
 c.style.cssText='display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:6px 2px';
@@ -643,6 +643,7 @@ c.innerHTML='<div style="color:#8aa;font-size:12px;text-align:center;grid-column
 $('gifts-shop').style.display='flex';
 apiPost('/api/gifts',{initData:tg.initData||''}).then(r=>{
 if(r&&r.ok&&r.gifts&&r.gifts.length){marketGifts=r.gifts;
+if(!GNAMED){GNAMED=true;fetch('https://cdn.jsdelivr.net/gh/ssamy2/TG_Photos@main/Gifts_Details.json').then(rr=>rr.json()).then(jj=>{(jj.unupgraded||[]).forEach(it=>{if(it.id)GNAMES[it.id]=it.full_name||'Подарок'});(jj.upgraded||[]).forEach(it=>{if(it.regular_id)GNAMES[it.regular_id]=it.full_name||'Подарок'});Object.keys(GNAMES).forEach(id=>{const el=document.getElementById('gn_'+id);if(el)el.textContent=GNAMES[id]})}).catch(()=>{})}
 c.innerHTML='<div class="modal-sub" style="grid-column:1/-1;margin-bottom:4px">Настоящий каталог Telegram — платишь ⭐, подарок сразу в твоём чате.</div>';
 marketGifts.forEach(g=>{
 const img=g.img
@@ -650,7 +651,7 @@ const img=g.img
 :'<div style="font-size:44px">🎁</div>';
 c.innerHTML+=`<div class="card" style="flex-direction:column;align-items:center;gap:6px;padding:10px 6px">
 <div class="gift-anim" style="display:flex;justify-content:center">${img}</div>
-<div style="font-weight:900;font-size:12px;text-align:center;min-height:28px">${g.name||'Подарок Telegram'}</div>
+<div id="gn_${g.id}" style="font-weight:900;font-size:12px;text-align:center;min-height:28px">${GNAME(g)}</div>
 <div style="color:#f1c40f;font-weight:900;font-size:14px">⭐ ${g.price}</div>
 <div style="font-size:10px;color:#8aa">в TG ${g.tg} ⭐${g.total?' · осталось '+g.left:''}</div>
 <button class="card-btn" style="background:#e74c3c;width:100%" onclick="buyMarketGift('${g.id}')">Купить</button></div>`});
@@ -666,9 +667,10 @@ if(r&&r.ok){state.stars=r.stars;saveState();updateHUD();
 toast(r.sent?'🎁 Настоящий подарок отправлен тебе в Telegram!':'⭐ Куплено! Админ отправит подарок лично.');
 sfx('gift');haptic('success');
 const c=$('gifts-container');
-c.innerHTML=`<div class="card me" style="flex-direction:column;gap:6px;text-align:center"><div class="gift-anim" style="font-size:34px">🎁</div>
-<div style="font-weight:900;font-size:16px;color:#2ecc71">${r.sent?'Подарок отправлен в Telegram 🎉':'Куплено — админ отправит лично'}</div>
-<div style="font-size:12px;color:#8aa">Проверь чат с ботом</div>
+const gimg=g.img?`<img src="${g.img}" style="width:64px;height:64px;object-fit:contain">`:'<div style="font-size:34px">🎁</div>';
+c.innerHTML=`<div class="card me" style="flex-direction:column;gap:6px;text-align:center">${gimg}
+<div style="font-weight:900;font-size:16px;color:#2ecc71">${GNAME(g)} — куплен 🎉</div>
+<div style="font-size:12px;color:#8aa">${r.sent?'Проверь чат с ботом — подарок уже там':'Админ отправит подарок лично'}</div>
 <button class="btn" style="background:#333;max-width:220px;margin-top:4px" onclick="renderGifts()">Назад к подаркам</button></div>`}
 else{const er=r&&r.error;
 toast(er==='stars'?'Не хватает звёзд (сервер)':(er==='soldout'?'Подарок разобрали — нет в наличии':'Не удалось купить — сервер недоступен'),true);haptic('heavy')}}
