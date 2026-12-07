@@ -121,6 +121,36 @@ def _tg_api(method, payload=None):
     with urllib.request.urlopen(req, timeout=15) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
+GIFT_IMG_DIR = "/data/gift_imgs"
+try:
+    os.makedirs(GIFT_IMG_DIR, exist_ok=True)
+except Exception:
+    pass
+
+
+def _gift_img_url(fuid, fid):
+    if not fuid or not fid:
+        return ""
+    fn = "".join(ch for ch in str(fuid) if ch.isalnum() or ch in "-_") + ".webp"
+    path = os.path.join(GIFT_IMG_DIR, fn)
+    if not os.path.exists(path):
+        try:
+            r = _tg_api("getFile", {"file_id": fid})
+            fp = (r.get("result") or {}).get("file_path")
+            if not fp:
+                return ""
+            req = urllib.request.Request("https://api.telegram.org/file/bot" + BOT_TOKEN + "/" + fp,
+                                         headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                data = resp.read()
+            if data:
+                with open(path, "wb") as f:
+                    f.write(data)
+        except Exception as e:
+            print("gift img error:", e)
+            return ""
+    return "/api/giftimg?u=" + fn
+
 def refresh_gift_market(force=False):
     try:
         with GIFT_MARKET_LOCK:
@@ -131,25 +161,30 @@ def refresh_gift_market(force=False):
             if not res.get("ok"):
                 raise RuntimeError(str(res.get("description")))
             lst = []
-            for g in res.get("result", {}).get("gifts", []) or []:
+                        for g in res.get("result", {}).get("gifts", []) or []:
                 try:
+                    st = g.get("sticker") or {}
+                    th = st.get("thumbnail") or {}
                     lst.append({
                         "id": str(g.get("id")),
                         "tg": int(g.get("star_count", 0)),
                         "left": int(g.get("remaining_count", 0) or 0),
                         "total": int(g.get("total_count", 0) or 0),
                         "price": int(math.ceil(int(g.get("star_count", 0)) * GIFT_MARKUP)),
+                        "tfid": th.get("file_id") or "",
+                        "tuid": th.get("file_unique_id") or "",
+                        "sfid": st.get("file_id") or "",
+                        "suid": st.get("file_unique_id") or "",
                     })
                 except Exception:
                     continue
             lst.sort(key=lambda x: x["tg"])
-            nm = _gift_names()
+                        nm = _gift_names()
             for x in lst:
                 info = nm.get(x["id"])
                 if info:
                     x["name"] = info["name"]
-                    if info["sn"]:
-                        x["img"] = "https://cdn.jsdelivr.net/gh/ssamy2/TG_Photos@main/webp/by_name/" + info["sn"] + ".webp"
+                x["img"] = _gift_img_url(x.get("tuid"), x.get("tfid")) or _gift_img_url(x.get("suid"), x.get("sfid"))
             if lst:
                 GIFT_MARKET["list"] = lst
                 GIFT_MARKET["ts"] = now
@@ -1252,6 +1287,30 @@ class ApiHandler(BaseHTTPRequestHandler):
                 lst = refresh_gift_market()
                 self._reply(200, json.dumps({"ok": True, "gifts": lst}, ensure_ascii=False).encode("utf-8"))
 
+
+                        elif self.path.startswith("/api/giftimg"):
+                try:
+                    u = dict(parse_qsl(self.path.split("?", 1)[1])).get("u", "")
+                except Exception:
+                    u = ""
+                if not u or len(u) > 80 or not u.endswith(".webp") or not u[:-5].isalnum():
+                    self._reply(404, b'{"ok": false}')
+                    return
+                p = os.path.join(GIFT_IMG_DIR, u)
+                if not os.path.exists(p):
+                    self._reply(404, b'{"ok": false}')
+                    return
+                try:
+                    with open(p, "rb") as f:
+                        data = f.read()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/webp")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "public, max-age=86400")
+                    self.end_headers()
+                    self.wfile.write(data)
+                except Exception:
+                    pass
 
             elif self.path.startswith("/api/request"):
                 user = validate_init_data(data.get("initData", ""))
