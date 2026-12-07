@@ -142,7 +142,7 @@ def refresh_gift_market(force=False):
                     })
                 except Exception:
                     continue
-                        lst.sort(key=lambda x: x["tg"])
+            lst.sort(key=lambda x: x["tg"])
             nm = _gift_names()
             for x in lst:
                 info = nm.get(x["id"])
