@@ -102,6 +102,14 @@ GIFT_NAME_MAP = {
 }
 
 
+def _gift_display_name(gid):
+    gid = str(gid)
+    info = _gift_names().get(gid)
+    if info and info.get("name"):
+        return info["name"]
+    return GIFT_NAME_MAP.get(gid, "TG-подарок " + gid)
+
+
 def _gift_names():
     now = time.time()
     if GIFT_NAMES["m"] and now - GIFT_NAMES["ts"] < 86400:
@@ -1116,7 +1124,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     except Exception:
                         pass
                     remove_request(rid)
-                    notify_admin(f"🎁 Автоподарок выдан: {esc(req.get('name'))} — {esc(gid or '?')}")
+                    notify_admin(f"🎁 Автоподарок выдан: {esc(req.get('name'))} — {_gift_display_name(gid)}")
                     self._reply(200, b'{"ok": true}')
                     return
                 if req and cancel:
@@ -1272,10 +1280,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                             bot.send_message(int(uid), "🎁 Настоящий подарок Telegram отправлен тебе!\nПроверь чат с ботом ❤️")
                         except Exception:
                             pass
-                        notify_admin(f"🎁 Реальный подарок отправлен: {esc(user.get('username') or uid)} — {esc(mg['id'])} ({mg['tg']} ⭐ в TG, продан за {price} ⭐)")
+                        notify_admin(f"🎁 Реальный подарок отправлен: {esc(user.get('username') or uid)} — {_gift_display_name(mg['id'])} ({mg['tg']} ⭐ в TG, продан за {price} ⭐)")
                     else:
                         req = {"uid": uid, "type": "buy",
-                               "gift": f"TG-подарок {mg['id']} ({mg['tg']} ⭐)",
+                               "gift": f"{_gift_display_name(mg['id'])} ({mg['tg']} ⭐)",
                                "n": price, "name": display_name(user),
                                "username": (user.get("username") or "").lstrip("@")}
                         add_request(req)
