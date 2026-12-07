@@ -85,17 +85,34 @@ GIFT_MARKET_LOCK = threading.Lock()
 GIFT_NAMES = {"m": {}, "ts": 0}
 
 
+GIFT_NAME_MAP = {
+    "5170145012310081615": "Сердечко 💝",
+    "5170233102089322756": "Мишка 🧸",
+    "5170250947678437525": "Подарок 🎁",
+    "5168103777563050263": "Роза 🌹",
+    "5170144170496491616": "Торт 🎂",
+    "5170314324215857265": "Букет 💐",
+    "5170564780938756245": "Ракета 🚀",
+    "5168043875654172773": "Кубок 🏆",
+    "5170690322832818290": "Кольцо 💍",
+    "5170521118301225164": "Бриллиант 💎",
+    "6028601630662853006": "Шампанское 🍾",
+    "6046178578163303744": "Торт 🎂",
+    "5992502615223568003": "Мишка 🧸",
+}
+
+
 def _gift_names():
     now = time.time()
     if GIFT_NAMES["m"] and now - GIFT_NAMES["ts"] < 86400:
         return GIFT_NAMES["m"]
+    m = {gid: {"name": nm, "sn": ""} for gid, nm in GIFT_NAME_MAP.items()}
     for url in ("https://cdn.jsdelivr.net/gh/ssamy2/TG_Photos@main/Gifts_Details.json",
                 "https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/Gifts_Details.json"):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=15) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
-            m = {}
             items = []
             if isinstance(data, dict):
                 items = (data.get("unupgraded") or []) + (data.get("upgraded") or [])
@@ -107,17 +124,15 @@ def _gift_names():
                     sn = it.get("short_name") or ""
                     for gid in (it.get("id"), it.get("regular_id")):
                         gid = str(gid or "").strip()
-                        if gid and gid not in m:
+                        if gid and gid not in GIFT_NAME_MAP and gid not in m:
                             m[gid] = {"name": full or "Подарок", "sn": sn}
                 except Exception:
                     continue
-            if m:
-                GIFT_NAMES["m"] = m
-                GIFT_NAMES["ts"] = now
-                return m
         except Exception as e:
             print("gift names error:", url, e)
-    return GIFT_NAMES["m"]
+    GIFT_NAMES["m"] = m
+    GIFT_NAMES["ts"] = now
+    return m
 
 
 def _tg_api(method, payload=None):
