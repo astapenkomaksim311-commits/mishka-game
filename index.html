@@ -3376,5 +3376,77 @@ setTimeout(async function(){render(await fetchQ())},4000);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ВОЛНА 2 ===== -->
+<!-- ===== MISHKA UPGRADES · ВОЛНА 3 · КОСТИ-ДУЭЛЬ ===== -->
+<style>
+.m-dice{font-size:64px;letter-spacing:8px;margin:10px 0}
+.m-dice.shake{animation:mshake .5s infinite}
+@keyframes mshake{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg) translateY(-4px)}75%{transform:rotate(8deg) translateY(4px)}}
+.m-dice-res{font-size:18px;font-weight:bold;min-height:24px}
+.m-chips{display:flex;gap:6px;justify-content:center;margin:8px 0;flex-wrap:wrap}
+.m-chip{background:#232b45;border:1px solid #3a4468;color:#fff;border-radius:10px;padding:8px 14px;font-weight:bold;font-size:14px;pointer-events:auto}
+.m-chip.act{background:#f1c40f;color:#111;border-color:#f1c40f}
+</style>
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+var busy=false;
+function bal(s){if(s==null)return;try{state.stars=s;updateHUD()}catch(e){}}
+async function rollDice(){
+  if(busy)return;
+  var el=q('#m-dice-in');var b=parseInt(el?el.value:'0',10);
+  if(!b||b<1||b>100){toast('Ставка от 1 до 100 ⭐');return}
+  busy=true;sfx('click');haptic('light');
+  var d=q('#m-dice-face');d.classList.add('shake');d.textContent='🎲🎲';
+  q('#m-dice-res').textContent='...';
+  try{
+    var r=await apiPost('/api/dice',{initData:tg.initData||'',bet:b});
+    if(!r.ok){toast(r.error==='auth'?'Ошибка входа':'Недостаточно звёзд');d.classList.remove('shake');busy=false;return}
+    setTimeout(function(){
+      d.classList.remove('shake');
+      d.textContent='🎲 '+r.you+'  ⚡  '+r.bot+' 🤖';
+      var res=q('#m-dice-res');
+      if(r.result==='win'){res.textContent='🏆 Победа! +'+r.win+' ⭐';res.style.color='#4cd137';sfx('win');haptic('success');if(typeof mConfetti==='function')mConfetti()}
+      else{res.textContent='💀 Проигрыш −'+b+' ⭐';res.style.color='#e05656';sfx('cellboom');haptic('heavy')}
+      bal(r.stars);
+      busy=false;
+    },900);
+  }catch(e){d.classList.remove('shake');busy=false}
+}
+function openDice(){
+  sfx('click');
+  if(!q('#m-dice')){
+    var d=document.createElement('div');d.className='modal';d.id='m-dice';
+    d.innerHTML='<button class="close-modal" onclick="this.parentNode.style.display=\'none\'">✕</button>'+
+      '<div class="modal-header">🎲 Кости-дуэль</div>'+
+      '<div class="modal-sub">Кинь 2 кубика против бота. Сумма больше — забираешь ×1.9 ставки. Ничья — переброс.</div>'+
+      '<div class="m-chips">'+[5,10,25,50,100].map(function(v){return '<button class="m-chip'+(v===10?' act':'')+'" data-v="'+v+'">'+v+'</button>'}).join('')+'</div>'+
+      '<div style="display:flex;align-items:center;gap:8px;justify-content:center">'+
+      '<input id="m-dice-in" type="number" inputmode="numeric" value="10" min="1" max="100" style="width:90px;background:#1a1a20;border:1px solid #333;border-radius:10px;color:#fff;padding:10px;font-size:16px;text-align:center;pointer-events:auto"> ⭐</div>'+
+      '<button class="btn btn-purple" style="max-width:280px;margin-top:10px" id="m-dice-go">🎲 Бросить кубики</button>'+
+      '<div class="m-dice" id="m-dice-face">🎲🎲</div>'+
+      '<div class="m-dice-res" id="m-dice-res">Сделай ставку и жми</div>';
+    document.body.appendChild(d);
+    q('#m-dice-go').addEventListener('click',rollDice);
+    q('.m-chips').addEventListener('click',function(e){
+      var c=e.target.closest('.m-chip');if(!c)return;
+      q('#m-dice-in').value=c.dataset.v;
+      q('.m-chips').querySelectorAll('.m-chip').forEach(function(x){x.classList.toggle('act',x===c)});
+      sfx('click');
+    });
+  }
+  q('#m-dice').style.display='flex';
+}
+function addBtn(){
+  var menu=q('#menu');if(!menu||menu.querySelector('#m-dice-btn'))return;
+  var b=document.createElement('button');b.className='btn btn-purple';b.id='m-dice-btn';b.textContent='🎲 Кости';
+  b.addEventListener('click',openDice);
+  var anc=null;menu.querySelectorAll('.btn').forEach(function(x){if((x.textContent||'').indexOf('Задания')>=0)anc=x});
+  if(anc)anc.insertAdjacentElement('afterend',b);else menu.appendChild(b);
+}
+addBtn();setInterval(addBtn,1500);
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ВОЛНА 3 ===== -->
 </body>
 </html>
