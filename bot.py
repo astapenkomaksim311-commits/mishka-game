@@ -1485,13 +1485,13 @@ class ApiHandler(BaseHTTPRequestHandler):
                     me = PLAYERS.get(uid)
                     if not me:
                         MINES_GAMES.pop(uid, None)
-                qprog(uid, "mines", 1)
                         self._reply(200, b'{"ok": false, "error": "nouser"}')
                         return
                     me["stars"] = int(me.get("stars", 0) or 0) + win
                     me["ts"] = time.time()
                     save_players()
                     stars = me["stars"]
+                    qprog(uid, "mines", 1)
                     MINES_GAMES.pop(uid, None)
                 self._reply(200, json.dumps({"ok": True, "win": win, "mult": mult,
                                              "mines": pos, "seed": seed, "hash": ghash,
@@ -1564,7 +1564,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         r = arena_round_new()
                         ARENA["round"] = r
                     qprog(uid, "arena", 1)
-                     r["players"].append({"uid": uid, "name": display_name(user),
+                    r["players"].append({"uid": uid, "name": display_name(user),
                                          "avatar": me.get("avatar") or "snow", "lvl": player_level(me), "stake": stake})
                 self._reply(200, json.dumps({"ok": True, "stars": stars}).encode("utf-8"))
 
