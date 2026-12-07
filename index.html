@@ -673,14 +673,6 @@ c.innerHTML=`<div class="card me" style="flex-direction:column;gap:6px;text-alig
 <button class="btn" style="background:#333;max-width:220px;margin-top:4px" onclick="renderGifts()">Назад к подаркам</button></div>`}
 else{const er=r&&r.error;
 toast(er==='stars'?'Не хватает звёзд (сервер)':(er==='soldout'?'Подарок разобрали — нет в наличии':'Не удалось купить — сервер недоступен'),true);haptic('heavy')}}
-sfx('gift');haptic('success');
-const c=$('gifts-container');
-c.innerHTML=`<div class="card me" style="flex-direction:column;gap:6px;text-align:center"><div class="gift-anim" style="font-size:34px">🎁</div>
-<div style="font-weight:900;font-size:16px;color:#2ecc71">${r.sent?'Подарок отправлен в Telegram 🎉':'Куплено — админ отправит лично'}</div>
-<div style="font-size:12px;color:#8aa">Проверь чат с ботом</div>
-<button class="btn" style="background:#333;max-width:220px;margin-top:4px" onclick="renderGifts()">Назад к подаркам</button></div>`}
-else{const er=r&&r.error;
-toast(er==='stars'?'Не хватает звёзд (сервер)':(er==='soldout'?'Подарок разобрали — нет в наличии':'Не удалось купить — сервер недоступен'),true);haptic('heavy')}}
 function renderInventory(){sfx('click');const c=$('inv-container');c.innerHTML='';
 if(!state.inv.length)c.innerHTML='<div style="color:#667;font-size:13px;text-align:center;margin-top:10px">Пока пусто. Купи подарок в «Подарках» 🎁</div>';
 state.inv.forEach((it,i)=>{const g=giftsData.find(x=>x.id===it.g);if(!g)return;
