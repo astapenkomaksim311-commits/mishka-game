@@ -3184,5 +3184,59 @@ function paint(){
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 40 ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 50 · СКОРОСТЬ И НАСТРОЙКИ ===== -->
+<link rel="preconnect" href="https://mishka-ranner-miska-boss.mia0.amvera.tech">
+<link rel="dns-prefetch" href="https://mishka-ranner-miska-boss.mia0.amvera.tech">
+<style>
+button{touch-action:manipulation}
+body.m-lite .btn,body.m-lite button{animation:none!important}
+body.m-lite *{backdrop-filter:none!important}
+</style>
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+var S={sound:true,vib:true,lite:false};
+try{S=Object.assign(S,JSON.parse(localStorage.getItem('mSetup')||'{}'))}catch(e){}
+function save(){try{localStorage.setItem('mSetup',JSON.stringify(S))}catch(e){}}
+function applyLite(){document.body.classList.toggle('m-lite',!!S.lite)}
+if(!window.__mSetup){
+  window.__mSetup=true;
+  if(typeof sfx==="function"&&!sfx.__mS){var _s=sfx;sfx=function(n){if(!S.sound)return;return _s.apply(this,arguments)};sfx.__mS=true}
+  if(typeof haptic==="function"&&!haptic.__mS){var _h=haptic;haptic=function(t){if(!S.vib)return;return _h.apply(this,arguments)};haptic.__mS=true}
+}
+window.m50Open=function(){
+  var d=q("#m50-modal");
+  if(d){d.style.display="flex";return}
+  d=document.createElement("div");d.className="modal";d.id="m50-modal";
+  d.innerHTML='<button class="close-modal" onclick="document.getElementById(\'m50-modal\').style.display=\'none\'">✕</button><div class="modal-header" style="color:#9fd4ff">⚙️ Настройки</div><div class="modal-sub">Сохраняется на устройстве. Эконом-режим убирает лишние эффекты — выше FPS и быстрее отклик на слабых телефонах.</div><div id="m50-list" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>';
+  document.body.appendChild(d);
+  function row(k,label,desc){
+    var on=S[k];
+    return '<div class="card"><div class="card-info">'+label+'<br><span style="font-size:11px;color:#8aa">'+desc+'</span></div><button class="card-btn" style="background:'+(on?'#27ae60':'#555')+'" id="m50-'+k+'">'+(on?'ВКЛ':'ВЫКЛ')+'</button></div>';
+  }
+  function render(){
+    q("#m50-list").innerHTML=
+      row('sound','🔊 Звук','Щелчки, победы, музыка игры')+
+      row('vib','📳 Вибрация','Отклик на нажатия и выигрыши')+
+      row('lite','⚡ Эконом-режим','Больше FPS, меньше украшений');
+    ['sound','vib','lite'].forEach(function(k){
+      q("#m50-"+k).onclick=function(){S[k]=!S[k];save();applyLite();render()};
+    });
+  }
+  render();d.style.display="flex";
+};
+function addBtn(){
+  var menu=q("#menu");if(!menu||q("#m50-btn"))return;
+  var r=document.createElement("div");r.className="btn-row";r.id="m50-btn";
+  var b=document.createElement("button");b.className="btn";b.style.background="#2a2a35";
+  b.innerText="⚙️ Настройки";b.onclick=window.m50Open;
+  r.appendChild(b);menu.appendChild(r);
+}
+if(document.readyState!=="loading")addBtn();else document.addEventListener("DOMContentLoaded",addBtn);
+applyLite();
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 50 ===== -->
 </body>
 </html>
