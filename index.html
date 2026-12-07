@@ -3184,5 +3184,81 @@ function paint(){
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 40 ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 41 · КЕЙСЫ ===== -->
+<style>
+.m-case{transition:transform .15s}
+.m-case:active{transform:scale(.95)}
+.m-cbox{font-size:56px;text-align:center;height:70px}
+.m-cshake{animation:mCShake .5s ease-in-out}
+@keyframes mCShake{0%,100%{transform:translateX(0) rotate(0)}20%{transform:translateX(-9px) rotate(-7deg)}40%{transform:translateX(9px) rotate(7deg)}60%{transform:translateX(-7px) rotate(-5deg)}80%{transform:translateX(7px) rotate(5deg)}}
+.m-copen{font-size:70px;text-align:center;padding:14px 0;animation:mCPop .35s ease}
+@keyframes mCPop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+.m-cres{font-size:22px;font-weight:900;text-align:center;min-height:30px}
+</style>
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+var CASES=[
+ {tier:"basic",icon:"📦",name:"Обычный кейс",price:25,max:800,c:"#2f7fd4"},
+ {tier:"rare",icon:"🎁",name:"Редкий кейс",price:100,max:2000,c:"#8e44ad"},
+ {tier:"legend",icon:"👑",name:"Легендарный кейс",price:500,max:30000,c:"#e67e22"}];
+function bal(s){try{state.stars=s;updateHUD()}catch(e){}}
+async function openCase(tier,box,btn,res){
+  var cs=CASES.find(function(x){return x.tier===tier});
+  btn.disabled=true;res.textContent="";
+  box.classList.remove("m-cshake");box.textContent=cs.icon;
+  void box.offsetWidth;box.classList.add("m-cshake");
+  var r=null;
+  try{r=await apiPost("/api/case/open",{initData:tg.initData,tier:tier})}catch(e){}
+  setTimeout(function(){
+    btn.disabled=false;box.classList.remove("m-cshake");
+    if(!r||!r.ok){toast(r&&r.error==="stars"?"Не хватает звёзд":"Кейс недоступен",true);return}
+    bal(r.stars);
+    box.classList.add("m-copen");box.textContent=r.win>0?"💸":"💨";
+    if(r.win>0){
+      res.textContent="+"+r.win+" ⭐";res.style.color=r.win>=cs.price?"#4cd137":"#f1c40f";
+      toast("🎉 Кейс: +"+r.win+" ⭐!");sfx("cash");haptic("success");
+      if(r.win>=500){mConfetti&&mConfetti()}
+    }else{
+      res.textContent="Пусто 😢";res.style.color="#ff6b6b";
+      toast("Пусто. В следующий раз повезёт!",true);haptic("heavy");
+    }
+  },550);
+}
+function openCases(){
+  sfx("click");
+  if(!q("#m-cases")){
+    var d=document.createElement("div");d.className="modal";d.id="m-cases";
+    d.innerHTML='<button class="close-modal" onclick="this.parentNode.style.display=\'none\'">✕</button>'+
+      '<div class="modal-header">📦 Кейсы</div>'+
+      '<div class="modal-sub">Вскрой кейс — внутри звёзды. В каждом есть джекпот!</div>'+
+      '<div id="m-clist" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>';
+    document.body.appendChild(d);
+    CASES.forEach(function(cs){
+      var c=document.createElement("div");c.className="card m-case";
+      c.innerHTML='<div class="m-cbox">'+cs.icon+'</div>'+
+        '<div class="card-info">'+cs.name+'<br><span style="font-size:11px;color:#8aa">до '+cs.max+' ⭐ · '+cs.price+' ⭐</span></div>'+
+        '<button class="card-btn" style="background:'+cs.c+'">Вскрыть</button>';
+      c.querySelector(".card-btn").addEventListener("click",function(){
+        openCase(cs.tier,c.querySelector(".m-cbox"),this,c.querySelector(".m-cres"));
+      });
+      var rw=document.createElement("div");rw.className="m-cres";
+      c.appendChild(rw);d.querySelector("#m-clist").appendChild(c);
+    });
+  }
+  q("#m-cases").style.display="flex";
+}
+function addBtn(){
+  var menu=q("#menu");if(!menu||menu.querySelector("#m-case-btn"))return;
+  var b=document.createElement("button");b.className="btn btn-purple m-menu-btn5";b.id="m-case-btn";
+  b.textContent="📦 Кейсы";b.addEventListener("click",openCases);
+  var anchor=null;menu.querySelectorAll(".btn").forEach(function(x){if((x.textContent||"").indexOf("Колесо")>=0)anchor=x});
+  if(anchor)anchor.insertAdjacentElement("afterend",b);else menu.appendChild(b);
+}
+addBtn();setInterval(addBtn,1500);
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 41 ===== -->
 </body>
 </html>
