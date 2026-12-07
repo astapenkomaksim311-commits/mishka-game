@@ -639,19 +639,25 @@ const giftsData=[
 let marketGifts=[];
 function renderGifts(){sfx('click');
 const c=$('gifts-container');
-c.innerHTML='<div style="color:#8aa;font-size:12px;text-align:center;margin:8px 0">Загружаю настоящие подарки Telegram…</div>';
+c.style.cssText='display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:6px 2px';
+c.innerHTML='<div style="color:#8aa;font-size:12px;text-align:center;grid-column:1/-1">Загружаю настоящие подарки Telegram…</div>';
 $('gifts-shop').style.display='flex';
 apiPost('/api/gifts',{initData:tg.initData||''}).then(r=>{
 if(r&&r.ok&&r.gifts&&r.gifts.length){marketGifts=r.gifts;
-c.innerHTML='<div class="modal-sub" style="margin-bottom:6px">Реальный каталог Telegram: покупаешь за ⭐ — подарок сразу в твоём чате. Цена в игре чуть выше цены Telegram.</div>';
+c.innerHTML='<div class="modal-sub" style="grid-column:1/-1;margin-bottom:4px">Настоящий каталог Telegram — платишь ⭐, подарок сразу в твоём чате.</div>';
 marketGifts.forEach(g=>{
-c.innerHTML+=`<div class="card"><div class="gift-anim" style="font-size:30px">🎁</div>
-<div class="card-info"><span style="background:#27ae60;font-size:10px;padding:2px 6px;border-radius:8px;color:#fff">Telegram</span><br>
-${g.total?'<span style="font-size:11px;color:#8aa">осталось '+g.left+' из '+g.total+'</span><br>':''}
-<span style="color:#f1c40f;font-size:14px">⭐ ${g.price} <span style="font-size:11px;color:#8aa">(в TG ${g.tg} ⭐)</span></span></div>
-<button class="card-btn" style="background:#e74c3c" onclick="buyMarketGift('${g.id}')">Купить</button></div>`});
+const img=g.img
+?`<img src="${g.img}" style="width:76px;height:76px;object-fit:contain" onerror="this.style.display='none';this.nextElementSibling.style.display=''"><div style="font-size:44px;display:none">🎁</div>`
+:'<div style="font-size:44px">🎁</div>';
+c.innerHTML+=`<div class="card" style="flex-direction:column;align-items:center;gap:6px;padding:10px 6px">
+<div class="gift-anim" style="display:flex;justify-content:center">${img}</div>
+<div style="font-weight:900;font-size:12px;text-align:center;min-height:28px">${g.name||'Подарок Telegram'}</div>
+<div style="color:#f1c40f;font-weight:900;font-size:14px">⭐ ${g.price}</div>
+<div style="font-size:10px;color:#8aa">в TG ${g.tg} ⭐${g.total?' · осталось '+g.left:''}</div>
+<button class="card-btn" style="background:#e74c3c;width:100%" onclick="buyMarketGift('${g.id}')">Купить</button></div>`});
 }else{
-c.innerHTML='<div style="color:#667;font-size:13px;text-align:center;margin-top:10px">Каталог недоступен. Проверь pyTelegramBotAPI>=5.14 в Amvera и пересобери 🔄</div>';
+c.style.cssText='';
+c.innerHTML='<div style="color:#667;font-size:13px;text-align:center;margin-top:10px">Каталог недоступен. Пересобери проект 🔄</div>';
 }})}
 async function buyMarketGift(id){sfx('click');
 const g=marketGifts.find(x=>x.id===id);if(!g)return;
@@ -659,6 +665,14 @@ if(state.stars<g.price){tg.showAlert('Не хватает звёзд! Нужно
 const r=await apiPost('/api/buygift',{initData:tg.initData||'',gift:'tg_'+id});
 if(r&&r.ok){state.stars=r.stars;saveState();updateHUD();
 toast(r.sent?'🎁 Настоящий подарок отправлен тебе в Telegram!':'⭐ Куплено! Админ отправит подарок лично.');
+sfx('gift');haptic('success');
+const c=$('gifts-container');
+c.innerHTML=`<div class="card me" style="flex-direction:column;gap:6px;text-align:center"><div class="gift-anim" style="font-size:34px">🎁</div>
+<div style="font-weight:900;font-size:16px;color:#2ecc71">${r.sent?'Подарок отправлен в Telegram 🎉':'Куплено — админ отправит лично'}</div>
+<div style="font-size:12px;color:#8aa">Проверь чат с ботом</div>
+<button class="btn" style="background:#333;max-width:220px;margin-top:4px" onclick="renderGifts()">Назад к подаркам</button></div>`}
+else{const er=r&&r.error;
+toast(er==='stars'?'Не хватает звёзд (сервер)':(er==='soldout'?'Подарок разобрали — нет в наличии':'Не удалось купить — сервер недоступен'),true);haptic('heavy')}}
 sfx('gift');haptic('success');
 const c=$('gifts-container');
 c.innerHTML=`<div class="card me" style="flex-direction:column;gap:6px;text-align:center"><div class="gift-anim" style="font-size:34px">🎁</div>
