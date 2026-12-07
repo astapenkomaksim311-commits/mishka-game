@@ -1586,6 +1586,38 @@ class ApiHandler(BaseHTTPRequestHandler):
                         ARENA["round"] = None
                 self._reply(200, b'{"ok": true}')
 
+                        elif self.path.startswith("/api/case/open"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                tier = str(data.get("tier") or "basic")
+                price = CASE_PRICES.get(tier)
+                if not price:
+                    self._reply(200, b'{"ok": false, "error": "tier"}')
+                    return
+                with LOCK:
+                    me = PLAYERS.get(uid)
+                    if not me:
+                        self._reply(200, b'{"ok": false, "error": "nouser"}')
+                        return
+                    if int(me.get("stars", 0) or 0) < price:
+                        self._reply(200, b'{"ok": false, "error": "stars"}')
+                        return
+                    me["stars"] = int(me.get("stars", 0) or 0) - price
+                    win = _case_roll(tier)
+                    if win:
+                        me["stars"] = int(me.get("stars", 0) or 0) + win
+                    me["ts"] = time.time()
+                    save_players()
+                    stars = me["stars"]
+                if win >= 500:
+                    try:
+                        notify_admin(f"📦 Кейс {tier}: {esc(display_name(user))} — джекпот {win} ⭐ (взнос {price} ⭐)")
+                    except Exception:
+                        pass
+                self._reply(200, json.dumps({"ok": True, "win": win, "stars": stars}).encode("utf-8"))
             elif self.path.startswith("/api/topup"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
@@ -1795,6 +1827,26 @@ def cmd_start(message):
 
 
 
+# ===== MISHKA UPGRADES · КЕЙСЫ =====
+import random
+
+CASE_PRICES = {"basic": 25, "rare": 100, "legend": 500}
+CASE_PRIZE_TABLE = {
+    "basic": [(0.30, 0), (0.25, 5), (0.18, 10), (0.12, 20), (0.08, 40), (0.05, 75), (0.015, 250), (0.005, 800)],
+    "rare": [(0.27, 0), (0.25, 25), (0.18, 50), (0.14, 100), (0.09, 200), (0.05, 400), (0.025, 750), (0.005, 2000)],
+    "legend": [(0.35, 0), (0.22, 100), (0.17, 250), (0.13, 500), (0.08, 1000), (0.035, 2500), (0.012, 7500), (0.003, 30000)],
+}
+
+
+def _case_roll(tier):
+    r = random.random()
+    acc = 0.0
+    for w, v in CASE_PRIZE_TABLE[tier]:
+        acc += w
+        if r <= acc:
+            return v
+    return 0
+# ===== /MISHKA UPGRADES · КЕЙСЫ =====
 def run_bot():
     bot.infinity_polling(timeout=25, long_polling_timeout=25)
 
