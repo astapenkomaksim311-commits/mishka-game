@@ -635,7 +635,7 @@ toast(er==='range'?`Вывод от ${WD_MIN} до ${WD_MAX} ⭐`:(er==='stars'?
 const giftsData=[
 {id:'tg15',emoji:'🧸',name:'Мишка',price:15},
 {id:'tg25',emoji:'🎁',name:'Подарочек',price:25}];
-let marketGifts=[];let GNAMES={};let GNAMED=false;function GNAME(g){return GNAMES[g.id]||g.name||'Подарок Telegram'}
+let marketGifts=[];let GNAMES={"5170145012310081615":"Сердечко 💝","5170233102089322756":"Мишка 🧸","5170250947678437525":"Подарок 🎁","5168103777563050263":"Роза 🌹","5170144170496491616":"Торт 🎂","5170314324215857265":"Букет 💐","5170564780938756245":"Ракета 🚀","5168043875654172773":"Кубок 🏆","5170690322832818290":"Кольцо 💍","5170521118301225164":"Бриллиант 💎","6028601630662853006":"Шампанское 🍾","6046178578163303744":"Торт 🎂","5992502615223568003":"Мишка 🧸"};let GNAMED=false;function GNAME(g){return GNAMES[g.id]||g.name||'Подарок Telegram'}
 function renderGifts(){sfx('click');
 const c=$('gifts-container');
 c.style.cssText='display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:6px 2px';
