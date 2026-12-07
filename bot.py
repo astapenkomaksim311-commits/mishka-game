@@ -1637,7 +1637,47 @@ class ApiHandler(BaseHTTPRequestHandler):
                     stars = int(me.get("stars", 0) or 0) if me else None
                     out = {"ok": True, "qs": st["qs"], "bonus": st.get("bonus", False), "stars": stars}
                 self._reply(200, json.dumps(out, ensure_ascii=False).encode("utf-8"))
-
+            elif self.path.startswith("/api/dice"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                with LOCK:
+                    me = PLAYERS.get(uid)
+                    if not me:
+                        self._reply(200, b'{"ok": false, "error": "nouser"}')
+                        return
+                    try:
+                        bet = int(data.get("bet", 0) or 0)
+                    except Exception:
+                        bet = 0
+                    if bet < DICE_MIN or bet > DICE_MAX:
+                        self._reply(200, b'{"ok": false, "error": "bet"}')
+                        return
+                    if int(me.get("stars", 0) or 0) < bet:
+                        self._reply(200, b'{"ok": false, "error": "stars"}')
+                        return
+                    me["stars"] = int(me.get("stars", 0) or 0) - bet
+                    me["ts"] = time.time()
+                    while True:
+                        mine = random.randint(1, 6) + random.randint(1, 6)
+                        bots = random.randint(1, 6) + random.randint(1, 6)
+                        if mine != bots:
+                            break
+                    if mine > bots:
+                        win = int(bet * DICE_PAYOUT)
+                        me["stars"] = int(me.get("stars", 0) or 0) + win
+                        res = "win"
+                        qprog(uid, "dice", 1)
+                    else:
+                        win = 0
+                        res = "lose"
+                    save_players()
+                    stars = me["stars"]
+                self._reply(200, json.dumps({"ok": True, "you": mine, "bot": bots,
+                                             "result": res, "win": win, "stars": stars},
+                                            ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/topup"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
@@ -1880,6 +1920,7 @@ QUEST_POOL = [
     ("mines2",  "Забери выигрыш в минах 2 раза",   "mines",   2,   4),
     ("case1",   "Вскрой 1 кейс",                   "case",    1,   3),
     ("arena1",  "Сыграй раунд в арене",            "arena",   1,   3),
+    ("dice1",   "Выиграй дуэль в костях",       "dice",    1,   4),
 ]
 QUEST_BONUS = 3
 QUESTS_MEM = {}
@@ -1945,6 +1986,9 @@ def qprog(uid, kind, val=1, mode="inc"):
     except Exception as e:
         print("quest error:", e)
 # ===== /MISHKA UPGRADES · ВОЛНА 2 =====
+DICE_MIN = 1
+DICE_MAX = 100
+DICE_PAYOUT = 1.9
 def run_bot():
     bot.infinity_polling(timeout=25, long_polling_timeout=25)
 
