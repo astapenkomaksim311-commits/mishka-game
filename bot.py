@@ -82,6 +82,36 @@ GIFT_CATALOG = {
 GIFT_MARKUP = 1.20
 GIFT_MARKET = {"list": [], "ts": 0}
 GIFT_MARKET_LOCK = threading.Lock()
+GIFT_NAMES = {"m": {}, "ts": 0}
+
+
+def _gift_names():
+    now = time.time()
+    if GIFT_NAMES["m"] and now - GIFT_NAMES["ts"] < 86400:
+        return GIFT_NAMES["m"]
+    for url in ("https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/Gifts_Details.json",
+                "https://raw.githubusercontent.com/ssamy2/TelegramGiftsAssests/main/Gifts_Details.json"):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            m = {}
+            for key, idfield in (("unupgraded", "id"), ("upgraded", "regular_id")):
+                for it in (data.get(key) or []):
+                    try:
+                        gid = str(it.get(idfield) or "").strip()
+                        if gid:
+                            m[gid] = {"name": it.get("full_name") or "Подарок",
+                                      "sn": it.get("short_name") or ""}
+                    except Exception:
+                        continue
+            if m:
+                GIFT_NAMES["m"] = m
+                GIFT_NAMES["ts"] = now
+                return m
+        except Exception as e:
+            print("gift names error:", url, e)
+    return GIFT_NAMES["m"]
 
 
 def _tg_api(method, payload=None):
@@ -112,7 +142,14 @@ def refresh_gift_market(force=False):
                     })
                 except Exception:
                     continue
-            lst.sort(key=lambda x: x["tg"])
+                        lst.sort(key=lambda x: x["tg"])
+            nm = _gift_names()
+            for x in lst:
+                info = nm.get(x["id"])
+                if info:
+                    x["name"] = info["name"]
+                    if info["sn"]:
+                        x["img"] = "https://cdn.jsdelivr.net/gh/ssamy2/TG_Photos@main/webp/by_name/" + info["sn"] + ".webp"
             if lst:
                 GIFT_MARKET["list"] = lst
                 GIFT_MARKET["ts"] = now
