@@ -1586,7 +1586,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         ARENA["round"] = None
                 self._reply(200, b'{"ok": true}')
 
-                        elif self.path.startswith("/api/case/open"):
+            elif self.path.startswith("/api/case/open"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
                     self._reply(401, b'{"ok": false, "error": "auth"}')
