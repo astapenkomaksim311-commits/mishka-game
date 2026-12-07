@@ -89,22 +89,28 @@ def _gift_names():
     now = time.time()
     if GIFT_NAMES["m"] and now - GIFT_NAMES["ts"] < 86400:
         return GIFT_NAMES["m"]
-    for url in ("https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/Gifts_Details.json",
-                "https://raw.githubusercontent.com/ssamy2/TelegramGiftsAssests/main/Gifts_Details.json"):
+    for url in ("https://cdn.jsdelivr.net/gh/ssamy2/TG_Photos@main/Gifts_Details.json",
+                "https://cdn.jsdelivr.net/gh/ssamy2/TelegramGiftsAssests@main/Gifts_Details.json"):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=15) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             m = {}
-            for key, idfield in (("unupgraded", "id"), ("upgraded", "regular_id")):
-                for it in (data.get(key) or []):
-                    try:
-                        gid = str(it.get(idfield) or "").strip()
-                        if gid:
-                            m[gid] = {"name": it.get("full_name") or "Подарок",
-                                      "sn": it.get("short_name") or ""}
-                    except Exception:
-                        continue
+            items = []
+            if isinstance(data, dict):
+                items = (data.get("unupgraded") or []) + (data.get("upgraded") or [])
+            elif isinstance(data, list):
+                items = data
+            for it in items:
+                try:
+                    full = it.get("full_name") or ""
+                    sn = it.get("short_name") or ""
+                    for gid in (it.get("id"), it.get("regular_id")):
+                        gid = str(gid or "").strip()
+                        if gid and gid not in m:
+                            m[gid] = {"name": full or "Подарок", "sn": sn}
+                except Exception:
+                    continue
             if m:
                 GIFT_NAMES["m"] = m
                 GIFT_NAMES["ts"] = now
@@ -184,7 +190,7 @@ def refresh_gift_market(force=False):
                 info = nm.get(x["id"])
                 if info:
                     x["name"] = info["name"]
-                x["img"] = _gift_img_url(x.get("tuid"), x.get("tfid")) or _gift_img_url(x.get("suid"), x.get("sfid"))
+                x["img"] = "https://cdn.jsdelivr.net/gh/ssamy2/TG_Photos@main/webp/by_id/" + x["id"] + ".webp"
             if lst:
                 GIFT_MARKET["list"] = lst
                 GIFT_MARKET["ts"] = now
