@@ -1185,6 +1185,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                 if not rec:
                     self._reply(400, b'{"ok": false, "error": "bad user"}')
                     return
+                if int(data.get("runStars", 0) or 0) > 0:
+                    qprog(uid, "run", 1)
+                if int(data.get("best", 0) or 0) > 0:
+                    qprog(uid, "runbest", int(data.get("best", 0) or 0), mode="max")
                 lvl = player_level(rec)
                 now = time.time()
                 with LOCK:
@@ -1481,6 +1485,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     me = PLAYERS.get(uid)
                     if not me:
                         MINES_GAMES.pop(uid, None)
+                qprog(uid, "mines", 1)
                         self._reply(200, b'{"ok": false, "error": "nouser"}')
                         return
                     me["stars"] = int(me.get("stars", 0) or 0) + win
@@ -1558,7 +1563,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if not r:
                         r = arena_round_new()
                         ARENA["round"] = r
-                    r["players"].append({"uid": uid, "name": display_name(user),
+                    qprog(uid, "arena", 1)
+                     r["players"].append({"uid": uid, "name": display_name(user),
                                          "avatar": me.get("avatar") or "snow", "lvl": player_level(me), "stake": stake})
                 self._reply(200, json.dumps({"ok": True, "stars": stars}).encode("utf-8"))
 
@@ -1612,12 +1618,26 @@ class ApiHandler(BaseHTTPRequestHandler):
                     me["ts"] = time.time()
                     save_players()
                     stars = me["stars"]
+                qprog(uid, "case", 1)
                 if win >= 500:
                     try:
                         notify_admin(f"📦 Кейс {tier}: {esc(display_name(user))} — джекпот {win} ⭐ (взнос {price} ⭐)")
                     except Exception:
                         pass
                 self._reply(200, json.dumps({"ok": True, "win": win, "stars": stars}).encode("utf-8"))
+            elif self.path.startswith("/api/quests"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                with LOCK:
+                    st = _quests_today(uid)
+                    me = PLAYERS.get(uid)
+                    stars = int(me.get("stars", 0) or 0) if me else None
+                    out = {"ok": True, "qs": st["qs"], "bonus": st.get("bonus", False), "stars": stars}
+                self._reply(200, json.dumps(out, ensure_ascii=False).encode("utf-8"))
+
             elif self.path.startswith("/api/topup"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
@@ -1700,6 +1720,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         return
                     me["stars"] = int(me.get("stars", 0) or 0) - amt
                     rd[uid] = {"name": display_name(user), "amt": amt, "auto": auto, "cash": None}
+                    qprog(uid, "crash", 1)
                     save_players()
                     stars = me["stars"]
                 self._reply(200, json.dumps({"ok": True, "stars": stars}).encode("utf-8"))
@@ -1733,6 +1754,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                     me["ts"] = time.time()
                     b["cash"] = mx
                     save_players()
+                    if mx >= 2:
+                        qprog(uid, "crashx2", 1)
                     stars = me["stars"]
                 self._reply(200, json.dumps({"ok": True, "win": win, "mult": mx,
                                              "stars": stars}).encode("utf-8"))
@@ -1847,6 +1870,81 @@ def _case_roll(tier):
             return v
     return 0
 # ===== /MISHKA UPGRADES · КЕЙСЫ =====
+# ===== MISHKA UPGRADES · ВОЛНА 2 (ЕЖЕДНЕВНЫЕ ЗАДАНИЯ) =====
+QUESTS_FILE = "/data/quests.json"
+QUEST_POOL = [
+    ("run3",    "Сделай 3 забега в раннере",       "run",     3,   3),
+    ("run400",  "Набери 400 очков за один забег",  "runbest", 400, 4),
+    ("crash3",  "Сделай 3 ставки в краше",         "crash",   3,   3),
+    ("crashx2", "Забери x2.00 или выше в краше",   "crashx2", 1,   4),
+    ("mines2",  "Забери выигрыш в минах 2 раза",   "mines",   2,   4),
+    ("case1",   "Вскрой 1 кейс",                   "case",    1,   3),
+    ("arena1",  "Сыграй раунд в арене",            "arena",   1,   3),
+]
+QUEST_BONUS = 3
+QUESTS_MEM = {}
+
+
+def _quests_today(uid):
+    day = time.strftime("%Y-%m-%d")
+    st = QUESTS_MEM.get(uid)
+    if st and st.get("day") == day:
+        return st
+    saved = load_json(QUESTS_FILE, {})
+    st = saved.get(uid)
+    if st and st.get("day") == day:
+        QUESTS_MEM[uid] = st
+        return st
+    seed = int(hashlib.md5((day + "|" + uid).encode("utf-8")).hexdigest()[:8], 16)
+    rnd = random.Random(seed)
+    picks = rnd.sample(QUEST_POOL, 3)
+    st = {"day": day,
+          "qs": [{"id": q[0], "txt": q[1], "kind": q[2], "goal": q[3],
+                  "rew": q[4], "prog": 0, "done": False} for q in picks],
+          "bonus": False}
+    QUESTS_MEM[uid] = st
+    return st
+
+
+def _quests_save(uid, st):
+    try:
+        saved = load_json(QUESTS_FILE, {})
+        saved[uid] = st
+        save_json(QUESTS_FILE, saved)
+    except Exception:
+        pass
+
+
+def qprog(uid, kind, val=1, mode="inc"):
+    try:
+        uid = str(uid)
+        st = _quests_today(uid)
+        changed = False
+        for q in st["qs"]:
+            if q["done"] or q["kind"] != kind:
+                continue
+            newv = q["prog"] + val if mode == "inc" else max(q["prog"], int(val))
+            if newv > q["prog"]:
+                q["prog"] = newv
+                changed = True
+            if q["prog"] >= q["goal"]:
+                q["done"] = True
+                changed = True
+                p = PLAYERS.get(uid)
+                if p:
+                    p["stars"] = int(p.get("stars", 0) or 0) + q["rew"]
+                    p["ts"] = time.time()
+        if changed:
+            if all(q["done"] for q in st["qs"]) and not st.get("bonus"):
+                st["bonus"] = True
+                p = PLAYERS.get(uid)
+                if p:
+                    p["stars"] = int(p.get("stars", 0) or 0) + QUEST_BONUS
+            _quests_save(uid, st)
+            save_players()
+    except Exception as e:
+        print("quest error:", e)
+# ===== /MISHKA UPGRADES · ВОЛНА 2 =====
 def run_bot():
     bot.infinity_polling(timeout=25, long_polling_timeout=25)
 
