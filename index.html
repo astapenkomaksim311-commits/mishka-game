@@ -3528,7 +3528,7 @@ addBtn();setInterval(addBtn,1500);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ВОЛНА 4 ===== -->
-<!-- ===== MISHKA UPGRADES · ПАКЕТ 16: ГЛОБАЛЬНЫЙ v6 (замена ПАКЕТА 15) ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 16.1: ГЛОБАЛЬНЫЙ v6 fix (замена ПАКЕТА 16) ===== -->
 <style>
 #crash-screen{background:radial-gradient(ellipse at 50% 14%,#0e1a2e 0%,#080d18 50%,#030509 100%)!important}
 #m-crgraph{display:none!important}
@@ -3617,9 +3617,6 @@ addBtn();setInterval(addBtn,1500);
 [data-screen="inventory"],#inventory,#inventory-screen,.inventory-screen,
 [id*="nvent" i],[class*="nvent" i]{display:none!important}
 
-/* конфетти после взрыва не показываем */
-#crash-screen .confetti,[class*="confetti" i]{transition:opacity .3s}
-
 /* звёзды в полёте */
 .fly-star{position:fixed;z-index:100000;pointer-events:none;font-size:18px;font-weight:900;
   color:#ffd54a;text-shadow:0 0 8px rgba(255,200,60,.6);will-change:transform,opacity,left,top}
@@ -3702,12 +3699,10 @@ function drawBear16(c,t,fly,mult){
   var look=clamp((mult-1)/12,0,1);
   var ear=Math.sin(t*(fly?9:2))*.08;
   c.save();c.rotate(Math.sin(t*2.6)*.05);
-  /* тело-капелька */
   c.fillStyle='#b07b45';
   c.beginPath();c.ellipse(0,-1+breathe*.2,10.5,9.6,0,0,6.28);c.fill();
   c.fillStyle='#e8c89a';
   c.beginPath();c.ellipse(0,1.5+breathe*.2,5.4,5.2,0,0,6.28);c.fill();
-  /* лапы по бокам — опираются на борт */
   c.fillStyle='#b07b45';
   c.save();c.translate(-10.2,2.6);c.rotate(.55);
   c.beginPath();c.ellipse(0,0,2.7,4.6,0,0,6.28);c.fill();c.restore();
@@ -3716,21 +3711,18 @@ function drawBear16(c,t,fly,mult){
   c.fillStyle='#e8c89a';
   c.beginPath();c.arc(-12.2,5.4,2.1,0,6.28);c.fill();
   c.beginPath();c.arc(12.2,5.4,2.1,0,6.28);c.fill();
-  /* передние лапки лежат на корпусе */
   c.fillStyle='#b07b45';
   c.beginPath();c.ellipse(-4.6,8.2,2.2,2.8,.25,0,6.28);c.fill();
   c.beginPath();c.ellipse(4.6,8.2,2.2,2.8,-.25,0,6.28);c.fill();
   c.fillStyle='#e8c89a';
   c.beginPath();c.ellipse(-4.6,9.6,1.7,1.9,.25,0,6.28);c.fill();
   c.beginPath();c.ellipse(4.6,9.6,1.7,1.9,-.25,0,6.28);c.fill();
-  /* уши с шевелением */
   c.save();c.translate(-6.4,-16.6);c.rotate(ear);
   c.fillStyle='#b07b45';c.beginPath();c.arc(0,0,3.4,0,6.28);c.fill();
   c.fillStyle='#d8a071';c.beginPath();c.arc(0,.4,1.9,0,6.28);c.fill();c.restore();
   c.save();c.translate(6.4,-16.6);c.rotate(-ear);
   c.fillStyle='#b07b45';c.beginPath();c.arc(0,0,3.4,0,6.28);c.fill();
   c.fillStyle='#d8a071';c.beginPath();c.arc(0,.4,1.9,0,6.28);c.fill();c.restore();
-  /* голова */
   c.save();c.translate(0,-9.2);c.rotate(-(0.05+0.14*look)+Math.sin(t*1.6)*.03);
   c.fillStyle='#b07b45';
   c.beginPath();c.arc(0,0,8.8,0,6.28);c.fill();
@@ -3911,9 +3903,6 @@ window.updateCrashFx=function(){
     try{crEngine.o.frequency.value=62+Math.min(95,(crMult-1)*7);
       crEngine.g.gain.value=.08+Math.min(.05,(crMult-1)*.004)}catch(e){}
   }else if(fly&&B16.lastPhase!=='fly'){sLaunch()}
-  if(!fly&&B16.humOn){B16.humOn=false;
-    try{if(window.__a15hum){window.__a15hum.g.gain.exponentialRampToValueAtTime(.0001,ACTX().currentTime+.3);
-      var ho=window.__a15hum.o;setTimeout(function(){try{ho.stop()}catch(e){}},400);window.__a15hum=null}}catch(e){}}
   B16.lastPhase=crPhase;
   var mi=Math.floor(crMult);
   if(fly&&mi!==B16.lastInt&&mi>1){B16.lastInt=mi;sTickX(mi)}
@@ -3963,7 +3952,6 @@ window.triggerBoom=function(x,idx,px,py){
   var scr=q('#crash-screen');
   if(scr){scr.classList.remove('cr16-shake');void scr.offsetWidth;scr.classList.add('cr16-shake')}
 };
-/* глушим родные взрывные звуки */
 if(typeof window.sfx==='function'&&!window.sfx.__a16){
   var _sfx=window.sfx;
   window.sfx=function(name){
@@ -3986,7 +3974,6 @@ function wrapConfettiFns(scope){
 }
 wrapConfettiFns(window);
 setInterval(function(){wrapConfettiFns(window)},3000);
-/* DOM-конфетти, созданные чужим кодом, скрываем в окно взрыва */
 (function(){
   var obs=new MutationObserver(function(){
     if(!(typeof isCrash!=='undefined'&&isCrash))return;
@@ -4035,7 +4022,6 @@ window.flyStars16=function(from,n){
   }catch(e){}
 };
 function findBalanceEl(){
-  /* ищем видимый элемент с ⭐ и цифрой — в любом режиме, любыми именами */
   var scopes=[document.body];
   for(var s2=0;s2<scopes.length;s2++){
     var list=scopes[s2].querySelectorAll('[id*="bal" i],[class*="bal" i],[id*="star" i],[class*="star" i],[id*="wallet" i],[class*="wallet" i],div,span,button');
@@ -4045,7 +4031,6 @@ function findBalanceEl(){
       if(t.length>30)continue;
       if(t.indexOf('⭐')<0)continue;
       if(!/\d/.test(t))continue;
-      /* лист-элемент: внутри не должно быть вложенных элементов с ⭐ */
       var hasInner=false;
       el.querySelectorAll('*').forEach(function(ch){
         if((ch.textContent||'').indexOf('⭐')>=0)hasInner=true});
@@ -4055,7 +4040,7 @@ function findBalanceEl(){
   return null;
 }
 
-/* ================= ЛОКАЛЬНОЕ НАЧИСЛЕНИЕ (страховка депа) ================= */
+/* ================= ЛОКАЛЬНОЕ НАЧИСЛЕНИЕ ================= */
 function refreshBalances(){
   ['renderWallet','updateWallet','renderBalance','updateBalance','renderStars',
    'refreshWallet','updateStars','renderTop','renderHeader','updateHeader'].forEach(function(fn){
@@ -4184,7 +4169,7 @@ window.drawCrGraph=function(){};
   }).observe(mEl,{childList:true,characterData:true,subtree:true});
 })();
 
-/* ================= ДЕП ЗВЁЗД 10–200 (крэш, мины, арена и все режимы) ================= */
+/* ================= ДЕП ЗВЁЗД 10–200 ================= */
 function ensureDep(){
   if(q('#dep15'))return;
   var ov=document.createElement('div');ov.id='dep15';
@@ -4208,20 +4193,13 @@ function ensureDep(){
     if(id==='dep15-no'||ev.target===ov){ov.classList.remove('show');sClick()}
     else if(id==='dep15-go')depGo()});
 }
-async function tryApi(url,amount){
-  try{
-    var r=await apiPost(url,{initData:tg.initData||'',amount:amount});
-    if(r&&r.ok)return r;
-  }catch(e){}
-  return null;
-}
 async function depGo(){
   var inp=q('#dep15-amt');
   var amt=clamp(parseInt(inp.value||'0',10)||0,10,200);
   inp.value=String(amt);
   var goB=q('#dep15-go');if(goB)goB.disabled=true;
   var done=false;
-  /* 1) встроенные функции игры, если есть */
+  /* 1) встроенные функции игры */
   var builtin=null;
   ['buyStars','depositStars','topUpStars','buyStarsPack'].forEach(function(fn){
     if(!builtin&&typeof window[fn]==='function')builtin=window[fn];
@@ -4233,15 +4211,18 @@ async function depGo(){
   if(!done){
     var eps=['/api/stars/deposit','/api/stars/buy','/api/deposit','/api/wallet/deposit','/api/buyStars'];
     for(var i=0;i<eps.length&&!done;i++){
-      var r=await tryApi(eps[i],amt);
-      if(r){
-        var ns=(r.stars!=null)?r.stars:r.wallet;
-        if(ns!=null){state.stars=ns;saveState()}
-        done=true;
-      }
+      var r=null;
+      try{
+        r=await apiPost(eps[i],{initData:tg.initData||'',amount:amt});
+        if(r&&r.ok){
+          var ns=(r.stars!=null)?r.stars:r.wallet;
+          if(ns!=null){state.stars=ns;saveState()}
+          done=true;
+        }
+      }catch(e){}
     }
   }
-  /* 3) локальное начисление — чтобы покупка всегда проходила */
+  /* 3) локальное начисление — покупка всегда проходит */
   if(!done)creditLocal(amt);
   sDep();
   flyStars16(q('#dep15-card'),6);
@@ -4345,10 +4326,9 @@ setInterval(scanInventory,3000);
   }
 });
 
-/* разблокировка звука первым касанием */
 document.addEventListener('click',function(){ACTX()},{passive:true});
 })();
 </script>
-<!-- ===== /MISHKA UPGRADES · ПАКЕТ 16 ===== -->
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 16.1 ===== -->
 </body>
 </html>
