@@ -226,7 +226,7 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
   <div class="rec-line" id="rec-line">Рекорд забега: 0</div>
   <button class="btn btn-runner" onclick="startRunner()">🏂 Раннер — 3D зимние трассы</button>
   <button class="btn btn-crash" onclick="openCrash()">🚀 Краш</button>
-  <button class="btn btn-mines" onclick="openMines()">💣 Мины — 5×5</button>
+  <button class="btn btn-mines" onclick="openMines()">💣 Мины</button>
   <button class="btn btn-arena" onclick="openArena()">🏟 Арена</button>
   <div class="btn-row">
     <button class="btn btn-dark2" onclick="renderAvatars()">✨ Аватарки</button>
@@ -1671,13 +1671,16 @@ let isMines=false;
 let mnMines=3;
 let mnGame=null;
 let mnLock=false;
-const MN_CELL=25;
+let mnCells=25;
+let mnGrid=5;
 const MN_MIN_BET=1,MN_MAX_BET=500;
+const MN_GRIDS={3:{cells:9,max:6,counts:[1,2,3,4,5,6]},5:{cells:25,max:24,counts:[1,3,5,10,15,20,24]},7:{cells:49,max:20,counts:[1,3,5,8,12,16,20]}};
 
-function mnMult(mines,picks){
+function mnMult(mines,picks,cells){
+cells=cells||25;
 if(picks<=0)return 1;
 let m=.99;
-for(let j=0;j<picks;j++)m*=(MN_CELL-j)/(MN_CELL-mines-j);
+for(let j=0;j<picks;j++)m*=(cells-j)/(cells-mines-j);
 m=Math.min(m,mines*10);
 return Math.floor(m*100)/100}
 
@@ -1686,7 +1689,8 @@ const h=await crypto.subtle.digest('SHA-256',b);
 return[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 
 function mnRestore(g){if(!g)return;
-mnGame={id:g.id,mines:g.mines,bet:g.bet,picked:g.picked||[],mult:mnMult(g.mines,(g.picked||[]).length),hash:g.hash,seed:null};
+mnCells=g.cells||25;mnGrid=mnCells===9?3:(mnCells===49?7:5);
+mnGame={id:g.id,mines:g.mines,bet:g.bet,cells:mnCells,picked:g.picked||[],mult:mnMult(g.mines,(g.picked||[]).length,mnCells),hash:g.hash,seed:null};
 renderMinesActive()}
 
 function openMines(){sfx('click');
@@ -1703,21 +1707,28 @@ $('mines-screen').style.display='none';$('menu').style.display='flex';
 setMusic('menu');updateHUD();syncToServer()}
 
 function renderMinesSetup(){const c=$('mn-setup');if(!c)return;
-const counts=[1,3,5,10,15,20,24];
-const safe=MN_CELL-mnMines;
+const gdef=MN_GRIDS[mnGrid]||MN_GRIDS[5];
+const counts=gdef.counts;
+const safe=gdef.cells-mnMines;
 const shown=Math.min(3,safe);
 const ladder=[];
-for(let i=1;i<=shown;i++)ladder.push(`${i}-я клетка x${mnMult(mnMines,i).toFixed(2)}`);
-ladder.push(`максимум x${mnMult(mnMines,safe).toFixed(2)}`);
-c.innerHTML=counts.map(n=>`<button class="mn-mchip${n===mnMines?' on':''}" onclick="mnSetMines(${n})">${n} 💣</button>`).join('')+
+for(let i=1;i<=shown;i++)ladder.push(`${i}-я клетка x${mnMult(mnMines,i,gdef.cells).toFixed(2)}`);
+ladder.push(`максимум x${mnMult(mnMines,safe,gdef.cells).toFixed(2)}`);
+const gbtns=[3,5,7].map(s=>`<button class="mn-mchip${s===mnGrid?' on':''}" onclick="mnSetGrid(${s})">${s}×${s}</button>`).join('');
+c.innerHTML=gbtns+'<div style="width:100%;height:6px"></div>'+
+counts.map(n=>`<button class="mn-mchip${n===mnMines?' on':''}" onclick="mnSetMines(${n})">${n} 💣</button>`).join('')+
 `<div style="width:100%;text-align:center;color:#9fd4ff;font-size:11px;margin-top:4px">
 При ${mnMines} мин: ${ladder.join(' · ')}</div>`}
+function mnSetGrid(s){if(mnGame||mnLock){return}
+mnGrid=s;mnCells=MN_GRIDS[s].cells;
+if(mnMines>MN_GRIDS[s].max)mnMines=MN_GRIDS[s].max;
+sfx('click');haptic('light');renderMinesSetup();renderMinesIdle()}
 function mnSetMines(n){if(mnGame||mnLock){return}
 mnMines=n;sfx('click');haptic('light');renderMinesSetup()}
 
 function renderMinesIdle(){const g=$('mn-grid');if(!g)return;
-g.innerHTML='';
-for(let i=0;i<MN_CELL;i++){const d=document.createElement('div');
+g.innerHTML='';g.style.gridTemplateColumns='repeat('+Math.round(Math.sqrt(mnCells))+',1fr)';
+for(let i=0;i<mnCells;i++){const d=document.createElement('div');
 d.className='mn-cell';d.style.opacity='.3';d.textContent='❄️';g.appendChild(d)}
 $('mn-info').innerText='Выбери мины и сумму';
 $('mn-cash').style.display='none';
@@ -1725,17 +1736,17 @@ const bi=$('mn-bet');if(bi)bi.disabled=false;
 const st=$('mn-start');if(st){st.disabled=false;st.innerText='Играть 🎄'}}
 
 function renderMinesActive(){const g=$('mn-grid');if(!g)return;
-g.innerHTML='';
-for(let i=0;i<MN_CELL;i++){const d=document.createElement('div');
+g.innerHTML='';g.style.gridTemplateColumns='repeat('+Math.round(Math.sqrt(mnCells))+',1fr)';
+for(let i=0;i<mnCells;i++){const d=document.createElement('div');
 const idx=mnGame.picked.indexOf(i);
 if(idx>=0){d.className='mn-cell safe';d.textContent='🐻';
 if(idx===mnGame.picked.length-1)d.style.animation='cellPop .3s ease'}
 else{d.className='mn-cell';d.textContent='❄️';d.setAttribute('onclick',`mnPick(${i})`)}
 g.appendChild(d)}
 const k=mnGame.picked.length;
-const safe=MN_CELL-mnGame.mines;
-const m=k>0?mnGame.mult:mnMult(mnGame.mines,1);
-const nx=mnMult(mnGame.mines,Math.min(k+1,safe));
+const safe=(mnGame.cells||25)-mnGame.mines;
+const m=k>0?mnGame.mult:mnMult(mnGame.mines,1,mnGame.cells||25);
+const nx=mnMult(mnGame.mines,Math.min(k+1,safe),mnGame.cells||25);
 if(k===0)$('mn-info').innerText=`1-я клетка: x${nx.toFixed(2)} → забрать ${Math.floor(mnGame.bet*nx)} ⭐ · осталось ${safe} клеток`;
 else $('mn-info').innerText=`Сейчас x${m.toFixed(2)} (${Math.floor(mnGame.bet*m)} ⭐) · след. клетка x${nx.toFixed(2)} · осталось ${safe-k}`;
 const cb=$('mn-cash');
@@ -1761,13 +1772,13 @@ let bet=parseInt($('mn-bet').value,10);
 if(isNaN(bet)||bet<MN_MIN_BET||bet>MN_MAX_BET){toast(`Ставка от ${MN_MIN_BET} до ${MN_MAX_BET} звёзд`,true);haptic('heavy');return}
 if(bet>state.stars){toast('Не хватает звёзд',true);haptic('heavy');return}
 $('mn-info').innerText='Открываю раунд…';
-let r=await apiPost('/api/mines/start',{initData:tg.initData||'',mines:mnMines,bet:bet});
+let r=await apiPost('/api/mines/start',{initData:tg.initData||'',mines:mnMines,bet:bet,grid:mnGrid});
 if(r&&r.error==='busy'){
 const s=await apiPost('/api/mines/state',{initData:tg.initData||''});
 if(s&&s.ok&&s.game){mnRestore(s.game);return}
-r=await apiPost('/api/mines/start',{initData:tg.initData||'',mines:mnMines,bet:bet})}
+r=await apiPost('/api/mines/start',{initData:tg.initData||'',mines:mnMines,bet:bet,grid:mnGrid})}
 if(r&&r.ok&&r.game){const ns=(r.stars!=null)?r.stars:r.wallet;if(ns!=null)state.stars=ns;saveState();
-mnGame={id:r.game.id,mines:r.game.mines,bet:bet,picked:[],mult:1,hash:r.game.hash,seed:null};
+mnGame={id:r.game.id,mines:r.game.mines,bet:bet,cells:r.game.cells||mnCells,picked:[],mult:1,hash:r.game.hash,seed:null};
 renderMinesActive();sfx('go');haptic('light')}
 else{const er=r&&r.error;
 if(er==='stars'){$('mn-info').innerText='Не хватает звёзд (сервер)';toast('Не хватает звёзд',true)}
@@ -1784,7 +1795,7 @@ apiPost('/api/mines/pick',{initData:tg.initData||'',gameId:mnGame.id,cell:i}).th
 if(!mnGame)return;
 if(r&&r.ok&&!r.boom){
 mnGame.picked.push(i);
-mnGame.mult=(r.mult!=null)?r.mult:mnMult(mnGame.mines,mnGame.picked.length);
+mnGame.mult=(r.mult!=null)?r.mult:mnMult(mnGame.mines,mnGame.picked.length,mnGame.cells||25);
 sfx('cellok');
 renderMinesActive()}
 else if(r&&r.ok&&r.boom){
@@ -3448,5 +3459,74 @@ addBtn();setInterval(addBtn,1500);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ВОЛНА 3 ===== -->
+<!-- ===== MISHKA UPGRADES · ВОЛНА 4 · ТЕМЫ ===== -->
+<style>
+body.theme-winter{background:#081526}
+body.theme-winter #menu{background:rgba(5,16,30,.5)}
+body.theme-winter h1{color:#a5e3ff;animation:winterGlow 3s ease-in-out infinite}
+@keyframes winterGlow{0%,100%{text-shadow:0 0 15px rgba(120,200,255,.5)}50%{text-shadow:0 0 34px rgba(160,225,255,.95)}}
+body.theme-winter .btn{background:linear-gradient(135deg,#2a6fb8,#14406e);box-shadow:0 4px 15px rgba(40,120,200,.4)}
+body.theme-winter .hud-box{border-color:#2b4a6a}
+body.theme-retro{background:#1a0e06}
+body.theme-retro #menu{background:rgba(26,12,4,.5)}
+body.theme-retro h1{color:#ffb347;animation:retroGlow 2s ease-in-out infinite}
+@keyframes retroGlow{0%,100%{text-shadow:0 0 12px rgba(255,140,40,.5)}50%{text-shadow:0 0 30px rgba(255,180,70,.9)}}
+body.theme-retro .btn{background:linear-gradient(135deg,#d47a2a,#8e4a10);box-shadow:0 4px 15px rgba(200,110,30,.4)}
+body.theme-retro .hud-box{border-color:#6a4a2b}
+.snowflake{position:fixed;top:-30px;z-index:5;pointer-events:none;color:#cfe9ff;opacity:.8;animation:snowfall linear infinite}
+@keyframes snowfall{to{transform:translateY(110vh) rotate(360deg)}}
+</style>
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+var THEMES=[{id:'neon',name:'💜 Неон'},{id:'winter',name:'❄️ Зимняя'},{id:'retro',name:'🍊 Ретро'}];
+function apply(id){
+ document.body.classList.remove('theme-winter','theme-retro');
+ if(id==='winter')document.body.classList.add('theme-winter');
+ if(id==='retro')document.body.classList.add('theme-retro');
+ snow(id==='winter');
+ try{localStorage.setItem('mishka_theme',id)}catch(e){}}
+function snow(on){
+ var old=document.querySelectorAll('.snowflake');
+ for(var i=0;i<old.length;i++)old[i].remove();
+ if(!on)return;
+ for(var j=0;j<18;j++){
+  var s=document.createElement('div');s.className='snowflake';s.textContent='❄';
+  s.style.left=(Math.random()*100)+'vw';
+  s.style.animationDuration=(5+Math.random()*8)+'s';
+  s.style.animationDelay=(-Math.random()*10)+'s';
+  s.style.fontSize=(10+Math.random()*14)+'px';
+  document.body.appendChild(s)}}
+function openThemes(){
+ sfx('click');
+ if(!q('#m-themes')){
+  var d=document.createElement('div');d.className='modal';d.id='m-themes';
+  var cur='neon';try{cur=localStorage.getItem('mishka_theme')||'neon'}catch(e){}
+  d.innerHTML='<button class="close-modal" onclick="this.parentNode.style.display=\'none\'">✕</button>'+
+   '<div class="modal-header">🎨 Темы</div>'+
+   '<div class="modal-sub">Выбери оформление — сохранится на этом устройстве</div>'+
+   '<div style="display:flex;flex-direction:column;gap:8px;width:90%;max-width:300px">'+
+   THEMES.map(function(t){return '<button class="btn'+(cur===t.id?' btn-green':'')+'" data-t="'+t.id+'">'+t.name+'</button>'}).join('')+
+   '</div>';
+  document.body.appendChild(d);
+  d.addEventListener('click',function(e){
+   var b=e.target.closest('button[data-t]');if(!b)return;
+   apply(b.dataset.t);sfx('click');haptic('light');toast('Тема обновлена')});
+ }
+ q('#m-themes').style.display='flex';
+}
+function addBtn(){
+ var menu=q('#menu');if(!menu||menu.querySelector('#m-theme-btn'))return;
+ var b=document.createElement('button');b.className='btn btn-teal';b.id='m-theme-btn';b.textContent='🎨 Темы';
+ b.addEventListener('click',openThemes);
+ menu.appendChild(b);
+}
+var saved='neon';try{saved=localStorage.getItem('mishka_theme')||'neon'}catch(e){}
+apply(saved);
+addBtn();setInterval(addBtn,1500);
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ВОЛНА 4 ===== -->
 </body>
 </html>
