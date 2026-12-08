@@ -3875,5 +3875,324 @@ scanInventory();setInterval(scanInventory,3000);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 25 · ВОЗВРАТ К РОДНОМУ ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 27 · ДИЗАЙН 24 БЕЗ МЕХАНИКИ ===== -->
+<style>
+/* --- краш: тёмно-синий космос --- */
+#crash-screen{background:radial-gradient(ellipse at 50% 14%,#13264a 0%,#0b1330 50%,#050816 100%)!important}
+#m-crgraph{display:none!important}
+#cr-cvwrap{background:transparent!important}
+#cr-mult{font-size:56px!important;transition:color .2s,text-shadow .2s}
+
+#cr-chips{gap:8px;padding:8px 2px 4px}
+.cr-chip{min-width:76px;text-align:center;padding:11px 14px;border-radius:16px;font-size:16px;
+  font-weight:900;background:#22243a;border:1px solid #3d4a7a;color:#aeb8d8;flex-shrink:0;
+  box-shadow:0 3px 14px rgba(0,0,0,.5);transition:transform .22s}
+.cr-chip:active{transform:scale(.93)}
+.cr-chip.hot{background:#fff;border-color:#fff;color:#14161d;transform:scale(1.07)}
+.cr-chip.c-mid{color:#4db2ff!important}
+.cr-chip.c-high{color:#ff5252!important}
+.cr-chip.hot.c-high{color:#c62828!important}
+
+#cr-bets{background:rgba(16,20,42,.92)!important;border:1px solid #33427a!important;border-radius:16px!important}
+.cb-row.mine{background:rgba(77,178,255,.14)!important}
+#cr-timerfill{background:linear-gradient(90deg,#ffd54a,#ff5252)!important}
+
+@keyframes cr27Shake{0%,100%{transform:translate(0,0)}25%{transform:translate(-2px,-2px)}
+  50%{transform:translate(2px,1px)}75%{transform:translate(-1px,2px)}}
+#crash-screen.cr27-shake{animation:cr27Shake .4s ease}
+#m-v27{color:#5a6a8a;font-size:10px;text-align:center;margin:2px 0 4px}
+</style>
+
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+function clamp(n,a,b){return Math.max(a,Math.min(b,n))}
+
+/* Этот пакет НЕ переопределяет crashTick, updateCrashFx, triggerBoom, sfx-глушение.
+   Счёт икса, фазы и взрыв — родные. Ниже только картинка, звук-украшение и стили. */
+
+/* ================= МАРКЕР ================= */
+setInterval(function(){
+  var menu=q("#menu");
+  if(menu&&!q("#m-v27")){
+    var d=document.createElement("div");d.id="m-v27";
+    d.textContent="🚀 Пакет v27 активен · дизайн краша из 24";
+    menu.appendChild(d);
+  }
+},1500);
+
+/* ================= ЗВУК-УКРАШЕНИЕ (свой контекст) ================= */
+function ACTX27(){
+  if(!window.__a27ctx){
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(AC){try{window.__a27ctx=new AC()}catch(e){}}
+  }
+  if(window.__a27ctx&&window.__a27ctx.state==="suspended"){
+    try{window.__a27ctx.resume()}catch(e){}
+  }
+  return window.__a27ctx;
+}
+["pointerdown","touchstart","click","keydown"].forEach(function(ev){
+  document.addEventListener(ev,function(){ACTX27()},{passive:true});
+});
+function tone27(f1,f2,dur,type,vol,delay){
+  try{var a=ACTX27();if(!a)return;var t0=a.currentTime+(delay||0);
+    var o=a.createOscillator(),g=a.createGain();
+    o.type=type||"sine";o.frequency.setValueAtTime(Math.max(30,f1),t0);
+    if(f2&&f2!==f1)o.frequency.exponentialRampToValueAtTime(Math.max(30,f2),t0+dur);
+    g.gain.setValueAtTime(.0001,t0);
+    g.gain.exponentialRampToValueAtTime(vol||.15,t0+.02);
+    g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+    o.connect(g);g.connect(a.destination);o.start(t0);o.stop(t0+dur+.08);}catch(e){}
+}
+function sTickX(n){var f=560*Math.pow(1.045,Math.min(24,n));tone27(f,f,.09,"triangle",.07)}
+function bellsCash(){[1046,1318,1568].forEach(function(f,i){tone27(f,f,.35,"sine",.12,i*.09)})}
+function fanfare27(){[784,988,1175,1568].forEach(function(f,i){tone27(f,f,.3,"triangle",.11,i*.11)})}
+function bellsGo(){[659,784,1046].forEach(function(f,i){tone27(f,f,.15,"triangle",.12,i*.07)})}
+
+/* колокольчики ПОВЕРХ родных звуков: cash/win/gift/go */
+if(typeof window.sfx==="function"&&!window.sfx.__a27){
+  var _s27=window.sfx;
+  window.sfx=function(k){
+    var r=_s27.apply(this,arguments);
+    try{
+      if(k==="cash")bellsCash();
+      else if(k==="win")fanfare27();
+      else if(k==="gift")bellsCash();
+      else if(k==="go")bellsGo();
+    }catch(e){}
+    return r;
+  };
+  window.sfx.__a27=1;
+}
+
+/* ================= МИШКА (рисование) ================= */
+function drawBear27(c,t,fly,mult){
+  var blink=(t%3.8)>3.62;
+  var breathe=Math.sin(t*2.1)*.5;
+  var look=clamp((mult-1)/12,0,1);
+  var ear=Math.sin(t*(fly?9:2))*.08;
+  c.save();c.rotate(Math.sin(t*2.6)*.05);
+  c.fillStyle="#b07b45";
+  c.beginPath();c.ellipse(0,-1+breathe*.2,10.5,9.6,0,0,6.28);c.fill();
+  c.fillStyle="#e8c89a";
+  c.beginPath();c.ellipse(0,1.5+breathe*.2,5.4,5.2,0,0,6.28);c.fill();
+  c.fillStyle="#b07b45";
+  c.save();c.translate(-10.2,2.6);c.rotate(.55);
+  c.beginPath();c.ellipse(0,0,2.7,4.6,0,0,6.28);c.fill();c.restore();
+  c.save();c.translate(10.2,2.6);c.rotate(-.55);
+  c.beginPath();c.ellipse(0,0,2.7,4.6,0,0,6.28);c.fill();c.restore();
+  c.fillStyle="#e8c89a";
+  c.beginPath();c.arc(-12.2,5.4,2.1,0,6.28);c.fill();
+  c.beginPath();c.arc(12.2,5.4,2.1,0,6.28);c.fill();
+  c.fillStyle="#b07b45";
+  c.beginPath();c.ellipse(-4.6,8.2,2.2,2.8,.25,0,6.28);c.fill();
+  c.beginPath();c.ellipse(4.6,8.2,2.2,2.8,-.25,0,6.28);c.fill();
+  c.fillStyle="#e8c89a";
+  c.beginPath();c.ellipse(-4.6,9.6,1.7,1.9,.25,0,6.28);c.fill();
+  c.beginPath();c.ellipse(4.6,9.6,1.7,1.9,-.25,0,6.28);c.fill();
+  c.save();c.translate(-6.4,-16.6);c.rotate(ear);
+  c.fillStyle="#b07b45";c.beginPath();c.arc(0,0,3.4,0,6.28);c.fill();
+  c.fillStyle="#d8a071";c.beginPath();c.arc(0,.4,1.9,0,6.28);c.fill();c.restore();
+  c.save();c.translate(6.4,-16.6);c.rotate(-ear);
+  c.fillStyle="#b07b45";c.beginPath();c.arc(0,0,3.4,0,6.28);c.fill();
+  c.fillStyle="#d8a071";c.beginPath();c.arc(0,.4,1.9,0,6.28);c.fill();c.restore();
+  c.save();c.translate(0,-9.2);c.rotate(-(0.05+0.14*look)+Math.sin(t*1.6)*.03);
+  c.fillStyle="#b07b45";
+  c.beginPath();c.arc(0,0,8.8,0,6.28);c.fill();
+  c.fillStyle="#e8c89a";
+  c.beginPath();c.ellipse(0,2.6,4.9,3.8,0,0,6.28);c.fill();
+  if(fly){c.strokeStyle="#6b4726";c.lineWidth=1.2;c.lineCap="round";
+    c.beginPath();c.arc(-3.2,-4.4,1.7,Math.PI*1.12,Math.PI*1.88);c.stroke();
+    c.beginPath();c.arc(3.2,-4.4,1.7,Math.PI*1.12,Math.PI*1.88);c.stroke();}
+  if(blink){
+    c.strokeStyle="#4a2c14";c.lineWidth=1.6;c.lineCap="round";
+    c.beginPath();c.moveTo(-4.5,-.8);c.lineTo(-1.9,-.8);c.stroke();
+    c.beginPath();c.moveTo(1.9,-.8);c.lineTo(4.5,-.8);c.stroke();
+  }else{
+    c.fillStyle="#fff";
+    c.beginPath();c.arc(-3.2,-.8,2.5,0,6.28);c.fill();
+    c.beginPath();c.arc(3.2,-.8,2.5,0,6.28);c.fill();
+    c.fillStyle="#2b1a0c";
+    c.beginPath();c.arc(-3.2,-.6,1.55,0,6.28);c.fill();
+    c.beginPath();c.arc(3.2,-.6,1.55,0,6.28);c.fill();
+    c.fillStyle="#fff";
+    c.beginPath();c.arc(-2.6,-1.3,.65,0,6.28);c.fill();
+    c.beginPath();c.arc(3.8,-1.3,.65,0,6.28);c.fill();
+  }
+  c.fillStyle="rgba(226,110,110,.28)";
+  c.beginPath();c.ellipse(-5.6,1.6,1.9,1.25,0,0,6.28);c.fill();
+  c.beginPath();c.ellipse(5.6,1.6,1.9,1.25,0,0,6.28);c.fill();
+  c.fillStyle="#4a2c14";
+  c.beginPath();c.ellipse(0,.7,1.6,1.15,0,0,6.28);c.fill();
+  c.strokeStyle="#4a2c14";c.lineWidth=1.1;c.lineCap="round";
+  if(fly){
+    c.fillStyle="#4a2c14";
+    c.beginPath();c.ellipse(0,3.7,1.9,2.1,0,0,6.28);c.fill();
+    c.fillStyle="#d97777";
+    c.beginPath();c.ellipse(0,4.6,1,1,0,0,6.28);c.fill();
+  }else{
+    c.beginPath();c.moveTo(-1.9,3.1);c.quadraticCurveTo(0,4.5,1.9,3.1);c.stroke();
+  }
+  c.restore();
+  c.restore();
+}
+
+/* ================= РАКЕТА (рисование) ================= */
+function drawRocket27(c,x,y,tilt,sc,t,fly,mult){
+  c.save();c.translate(x,y);c.rotate(tilt);c.scale(sc,sc);
+  var fl=(fly?1:.4)*(1+Math.sin(t*26)*.15);
+  var fg=c.createLinearGradient(-40,0,-40-54*fl,0);
+  fg.addColorStop(0,"rgba(255,245,180,.95)");
+  fg.addColorStop(.4,"rgba(255,150,60,.85)");
+  fg.addColorStop(1,"rgba(255,70,40,0)");
+  c.fillStyle=fg;
+  c.beginPath();c.ellipse(-44-16*fl,0,17*fl+5,8*fl+2.5,0,0,6.28);c.fill();
+  c.fillStyle="rgba(255,255,240,.9)";
+  c.beginPath();c.ellipse(-42,0,7*fl,3,0,0,6.28);c.fill();
+  c.fillStyle="#ff6b5e";
+  c.beginPath();c.moveTo(-18,-12);c.quadraticCurveTo(-34,-30,-24,-32);
+  c.quadraticCurveTo(-26,-16,-12,-14);c.closePath();c.fill();
+  c.beginPath();c.moveTo(-18,12);c.quadraticCurveTo(-34,30,-24,32);
+  c.quadraticCurveTo(-26,16,-12,14);c.closePath();c.fill();
+  var bg=c.createLinearGradient(0,-17,0,17);
+  bg.addColorStop(0,"#5fe8d2");bg.addColorStop(.5,"#2fd0b8");bg.addColorStop(1,"#17a08c");
+  c.fillStyle=bg;
+  c.beginPath();c.ellipse(2,0,42,16.5,0,0,6.28);c.fill();
+  c.fillStyle="#fff8ec";
+  c.beginPath();c.ellipse(14,0,4.4,13.2,0,0,6.28);c.fill();
+  c.beginPath();c.ellipse(24,0,3.6,11.2,0,0,6.28);c.fill();
+  c.strokeStyle="#0e5a4e";c.lineWidth=2.2;c.lineCap="round";
+  c.beginPath();c.moveTo(-36,-8);c.quadraticCurveTo(-38,0,-36,8);c.stroke();
+  c.fillStyle="#16454d";
+  c.beginPath();c.moveTo(-42,-6);c.lineTo(-50,-8);c.lineTo(-50,8);c.lineTo(-42,6);c.closePath();c.fill();
+  c.fillStyle="#10504a";c.beginPath();c.arc(6,0,5.5,0,6.28);c.fill();
+  c.strokeStyle="#e0fff6";c.lineWidth=1.8;c.stroke();
+  c.save();c.translate(0,-21);drawBear27(c,t,fly,mult);c.restore();
+  c.fillStyle="#ff6b5e";
+  c.beginPath();c.moveTo(40,-8);c.quadraticCurveTo(56,0,40,8);
+  c.quadraticCurveTo(46,0,40,-8);c.closePath();c.fill();
+  c.restore();
+}
+
+/* ================= ОТРИСОВКА: только картинка =================
+   Икс, фазы, точка взрыва и частицы приходят из родного кода. */
+window.drawCrash=function(){
+  var c=cctx;if(!c)return;
+  c.clearRect(0,0,cW,cH);
+  var bg=c.createRadialGradient(cW*.5,cH*.3,0,cW*.5,cH*.3,Math.max(cW,cH)*1.15);
+  bg.addColorStop(0,"#13264a");bg.addColorStop(.5,"#0b1330");bg.addColorStop(1,"#050816");
+  c.fillStyle=bg;c.fillRect(0,0,cW,cH);
+  var n=c.createRadialGradient(cW*.8,cH*.2,0,cW*.8,cH*.2,cW*.55);
+  n.addColorStop(0,"rgba(120,80,255,.18)");n.addColorStop(1,"rgba(120,80,255,0)");
+  c.fillStyle=n;c.fillRect(0,0,cW,cH);
+  n=c.createRadialGradient(cW*.1,cH*.8,0,cW*.1,cH*.8,cW*.5);
+  n.addColorStop(0,"rgba(40,140,255,.14)");n.addColorStop(1,"rgba(40,140,255,0)");
+  c.fillStyle=n;c.fillRect(0,0,cW,cH);
+  c.save();
+  if(crShake>.4)c.translate((Math.random()-.5)*crShake,(Math.random()-.5)*crShake);
+  var flySpd=crPhase==="fly"?1+Math.min(3,crMult):1;
+  crStars.forEach(function(s){
+    s.x-=s.z*flySpd*.55;if(s.x<-4)s.x=cW+4;
+    c.globalAlpha=.3+.7*Math.abs(Math.sin(s.p));
+    c.fillStyle="#f2f7ff";
+    c.beginPath();c.arc(s.x,s.y,s.r,0,6.28);c.fill()});
+  c.globalAlpha=1;
+  var t=Date.now()/1000;
+  var flying=crPhase==="fly"&&!crBoomAnim;
+  var rx=cW*.27,ry=cH*.86,tilt=-.12;
+  var sc=clamp(cH/165,1.6,2.3);
+  if(flying){
+    var p=Math.min(1,(crMult-1)/24);
+    var e=1-Math.pow(1-p,2.2);
+    var arc=Math.sin(Math.min(1,p*1.25+.08)*1.15);
+    rx=cW*.27+(cW*.59)*e;
+    ry=cH*.86-(cH*.60)*Math.pow(Math.max(0,arc),1.1)+Math.sin(t*3.2)*3;
+    ry=Math.max(cH*.20,Math.min(cH*.88,ry));
+    tilt=-.14-.5*e+Math.sin(t*2.6)*.03;
+    crTrail.forEach(function(tr){c.globalAlpha=tr.l/50;
+      c.fillStyle=tr.l%3===0?"#ffd54a":"rgba(160,210,255,.9)";
+      c.beginPath();c.arc(tr.x,tr.y,3.2*(tr.l/36)+.6,0,6.28);c.fill()});
+    c.globalAlpha=1;
+  }else{
+    ry=cH*.86+Math.sin(t*2)*3;
+    tilt=-.12+Math.sin(t*1.7)*.02;
+  }
+  crRocketX=rx;crRocketY=ry;
+  if(crBoomAnim>0){
+    var grow=Math.min(1,crBoomT/30);
+    var fade=crBoomT>40?Math.max(0,1-(crBoomT-40)/70):1;
+    var rr=20+grow*100;
+    c.strokeStyle="rgba(255,245,225,"+(fade*.45)+")";
+    c.lineWidth=Math.max(.5,3.5*(1-grow*.8));
+    c.beginPath();c.arc(crBoomPX,crBoomPY,rr,0,6.28);c.stroke();
+    var gg=c.createRadialGradient(crBoomPX,crBoomPY,0,crBoomPX,crBoomPY,50+grow*70);
+    gg.addColorStop(0,"rgba(255,240,210,"+(fade*.5)+")");
+    gg.addColorStop(.45,"rgba(255,160,60,"+(fade*.35)+")");
+    gg.addColorStop(1,"rgba(255,70,40,0)");
+    c.fillStyle=gg;c.beginPath();c.arc(crBoomPX,crBoomPY,50+grow*70,0,6.28);c.fill();
+    crShards.forEach(function(s){c.globalAlpha=Math.min(1,s.l/60);
+      c.fillStyle=s.c;c.fillRect(s.x-2.2,s.y-2.2,4.4,4.4)});
+    crSmoke.forEach(function(s){c.globalAlpha=Math.min(.35,s.l/140);
+      c.fillStyle="#666";c.beginPath();c.arc(s.x,s.y-s.r*.4,s.r,0,6.28);c.fill()});
+    c.globalAlpha=1;
+  }else if(crPhase==="fly"||crPhase==="bet"){
+    drawRocket27(c,rx,ry,tilt,sc,t,flying,crMult);
+  }
+  crSparks.forEach(function(s){c.globalAlpha=Math.max(0,Math.min(1,s.l/40));
+    c.fillStyle=s.c;c.beginPath();c.arc(s.x,s.y,2.4,0,6.28);c.fill()});
+  c.globalAlpha=1;
+  if(crFloat&&crFloat.l>0){c.globalAlpha=Math.min(1,crFloat.l/30);
+    c.fillStyle="#ffd54a";c.font="900 20px Segoe UI";c.textAlign="center";
+    c.fillText(crFloat.txt,crFloat.x,crFloat.y);c.globalAlpha=1}
+  if(crFlash>.02){c.fillStyle="rgba(255,245,220,"+crFlash+")";c.fillRect(0,0,cW,cH)}
+  c.restore();
+};
+
+/* ================= ЛЕНТА ИСТОРИИ: всегда 2 знака + цвет ================= */
+window.renderChips=function(arr){var el=q("#cr-chips");if(!el)return;
+  el.innerHTML=(arr||[]).map(function(m,i){
+    var v=Number(m)||1.01;
+    var cls=(i===0?" hot ":"")+(v<2?"":(v>=10?" c-high":" c-mid"));
+    return '<span class="cr-chip'+cls+'">x'+v.toFixed(2)+'</span>'}).join("")};
+
+/* ================= ДВИЖОК, ТИКИ, ТРЯСКА (только чтение состояния) ================= */
+var lastPhase27="",lastInt27=1,lastBoom27=0;
+setInterval(function(){
+  try{
+    if(typeof isCrash==="undefined"||!isCrash){lastPhase27="";return}
+    var fly=crPhase==="fly";
+    /* двигатель: частота растёт вместе с иксом (родной звук остаётся) */
+    if(fly&&crEngine&&crEngine.o){
+      try{crEngine.o.frequency.value=62+Math.min(95,(crMult-1)*7);
+        crEngine.g.gain.value=.08+Math.min(.05,(crMult-1)*.004)}catch(e){}
+    }
+    /* тик на каждом целом иксе */
+    var mi=Math.floor(crMult);
+    if(fly&&mi!==lastInt27&&mi>1){lastInt27=mi;sTickX(mi)}
+    if(!fly)lastInt27=1;
+    /* тряска экрана в момент взрыва (родной triggerBoom ставит crBoomAnim) */
+    var b=crBoomAnim>0?1:0;
+    if(b&&!lastBoom27){
+      var scr=q("#crash-screen");
+      if(scr){scr.classList.remove("cr27-shake");void scr.offsetWidth;scr.classList.add("cr27-shake")}
+    }
+    lastBoom27=b;
+    lastPhase27=crPhase;
+  }catch(e){}
+},110);
+
+/* ================= УБИРАЕМ 💥 ПЕРЕД ИКСОМ ================= */
+(function(){
+  var mEl=q("#cr-mult");if(!mEl)return;
+  new MutationObserver(function(){
+    var txt=mEl.textContent||"";
+    if(txt.indexOf("💥")===0)mEl.textContent=txt.replace(/^💥\s*/,"");
+  }).observe(mEl,{childList:true,characterData:true,subtree:true});
+})();
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 27 · ДИЗАЙН 24 БЕЗ МЕХАНИКИ ===== -->
 </body>
 </html>
