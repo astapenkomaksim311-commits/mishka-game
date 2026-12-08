@@ -3459,7 +3459,7 @@ addBtn();setInterval(addBtn,1500);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ВОЛНА 3 ===== -->
-<!-- ===== MISHKA UPGRADES · ПАКЕТ 23: ЧЁТКИЙ ВЗРЫВ ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 24: КАК РАНЬШЕ, НО ЧЁТКО ===== -->
 <style>
 /* --- краш --- */
 #crash-screen{background:radial-gradient(ellipse at 50% 14%,#13264a 0%,#0b1330 50%,#050816 100%)!important}
@@ -3578,7 +3578,7 @@ addBtn();setInterval(addBtn,1500);
 function q(s){return document.querySelector(s)}
 function clamp(n,a,b){return Math.max(a,Math.min(b,n))}
 
-/* ================= ЗВУК: разблокировка ================= */
+/* ================= ЗВУК ================= */
 function ACTX(){
   if(!window.__a17ctx){
     var AC=window.AudioContext||window.webkitAudioContext;
@@ -3651,11 +3651,11 @@ function fanfare18(){[784,988,1175,1568].forEach(function(f,i){tone(f,f,.3,"tria
   [1046,1318,1568].forEach(function(f,i){tone(f,f,.4,"sine",.09,.5+i*.1)})}
 function bellsGo(){[659,784,1046].forEach(function(f,i){tone(f,f,.15,"triangle",.12,i*.07)})}
 
-if(typeof window.sfx==="function"&&!window.sfx.__a23){
-  var _s23=window.sfx;
+if(typeof window.sfx==="function"&&!window.sfx.__a24){
+  var _s24=window.sfx;
   window.sfx=function(k){
-    if(B23.suppress&&/boom|expl|crash|blast|bang/i.test(String(k)))return;
-    var r=_s23.apply(this,arguments);
+    if(B24.suppress&&/boom|expl|crash|blast|bang/i.test(String(k)))return;
+    var r=_s24.apply(this,arguments);
     try{
       if(k==="cash")bellsCash();
       else if(k==="win")fanfare18();
@@ -3664,7 +3664,7 @@ if(typeof window.sfx==="function"&&!window.sfx.__a23){
     }catch(e){}
     return r;
   };
-  window.sfx.__a23=1;
+  window.sfx.__a24=1;
 }
 
 /* ================= НОВОГОДНЯЯ МУЗЫКА ================= */
@@ -3685,10 +3685,10 @@ try{
   MUSIC_CFG.arena.chords=[[440,523,659],[523,659,784],[587,698,880],[659,784,988]];
   MUSIC_CFG.arena.lead="triangle";MUSIC_CFG.arena.lv=.05;MUSIC_CFG.arena.ld=.24;MUSIC_CFG.arena.kick=true;
 }catch(e){}
-if(typeof window.musicTick==="function"&&!window.musicTick.__a23){
-  var _mt23=window.musicTick;
+if(typeof window.musicTick==="function"&&!window.musicTick.__a24){
+  var _mt24=window.musicTick;
   window.musicTick=function(){
-    var r=_mt23.apply(this,arguments);
+    var r=_mt24.apply(this,arguments);
     try{
       if(typeof music!=="undefined"&&music.mode){
         var st=(music.step-1+8)%8;
@@ -3697,7 +3697,7 @@ if(typeof window.musicTick==="function"&&!window.musicTick.__a23){
     }catch(e){}
     return r;
   };
-  window.musicTick.__a23=1;
+  window.musicTick.__a24=1;
 }
 
 /* ================= МИШКА ================= */
@@ -3810,7 +3810,7 @@ function drawRocket17(c,x,y,tilt,sc,t,fly,mult){
 }
 
 /* ================= СОСТОЯНИЕ ================= */
-var B23={burst:[],lastPhase:"",lastInt:1,finalMult:1,suppress:false};
+var B24={burst:[],lastPhase:"",lastInt:1,finalMult:1,suppress:false};
 var PRE={amt:10,on:false,busy:false,frame:0};
 
 /* ================= ОТРИСОВКА КРАША (быстрый взрыв) ================= */
@@ -3865,7 +3865,7 @@ window.drawCrash=function(){
     gg.addColorStop(0,"rgba(255,240,210,"+(fade*.45)+")");
     gg.addColorStop(1,"rgba(255,200,120,0)");
     c.fillStyle=gg;c.beginPath();c.arc(crBoomPX,crBoomPY,50+grow*65,0,6.28);c.fill();
-    B23.burst.forEach(function(pt){
+    B24.burst.forEach(function(pt){
       var al=Math.pow(Math.max(0,pt.l/pt.max),1.4)*.95;
       c.globalAlpha=al;c.fillStyle=pt.c;
       c.beginPath();c.arc(pt.x,pt.y,pt.r,0,6.28);c.fill()});
@@ -3886,7 +3886,7 @@ window.drawCrash=function(){
 /* ================= ЦВЕТ ИКСА ================= */
 function applyMultColor(){
   var mEl=q("#cr-mult");if(!mEl)return;
-  var v=(crBoomAnim>0)?(B23.finalMult||crMult||1):(crMult||1);
+  var v=(crBoomAnim>0)?(B24.finalMult||crMult||1):(crMult||1);
   var col,sh;
   if(v>=10){col="#ff5252";sh="0 0 24px rgba(255,70,70,.55)"}
   else if(v>=2){col="#4db2ff";sh="0 0 22px rgba(80,180,255,.5)"}
@@ -3902,18 +3902,18 @@ window.updateCrashFx=function(){
   crFlash=Math.min(crFlash||0,.08);
   crStars.forEach(function(s){s.p+=.02+s.z*.03;
     s.x-=(fly?1.7:.45)*s.z;if(s.x<-4)s.x=cW+4});
-  for(var i=B23.burst.length-1;i>=0;i--){var p=B23.burst[i];
+  for(var i=B24.burst.length-1;i>=0;i--){var p=B24.burst[i];
     p.vx*=.985;p.vy=p.vy*.985+(p.g||.015);
     p.x+=p.vx;p.y+=p.vy;p.l--;
-    if(p.l<=0)B23.burst.splice(i,1)}
+    if(p.l<=0)B24.burst.splice(i,1)}
   if(crEngine&&fly&&crEngine.o){
     try{crEngine.o.frequency.value=62+Math.min(95,(crMult-1)*7);
       crEngine.g.gain.value=.08+Math.min(.05,(crMult-1)*.004)}catch(e){}
-  }else if(fly&&B23.lastPhase!=="fly"){sLaunch()}
-  B23.lastPhase=crPhase;
+  }else if(fly&&B24.lastPhase!=="fly"){sLaunch()}
+  B24.lastPhase=crPhase;
   var mi=Math.floor(crMult);
-  if(fly&&mi!==B23.lastInt&&mi>1){B23.lastInt=mi;sTickX(mi)}
-  if(!fly)B23.lastInt=1;
+  if(fly&&mi!==B24.lastInt&&mi>1){B24.lastInt=mi;sTickX(mi)}
+  if(!fly)B24.lastInt=1;
   applyMultColor();
   if(crPhase==="bet"&&PRE.on&&!PRE.busy)firePre();
   PRE.frame++;
@@ -3939,29 +3939,29 @@ function spawnBoom(px,py,bearX,bearY){
   var i;
   for(i=0;i<30;i++){
     var a=Math.random()*6.28,sp=.5+Math.random()*2;
-    B23.burst.push({x:px+(Math.random()-.5)*22,y:py+(Math.random()-.5)*14,
+    B24.burst.push({x:px+(Math.random()-.5)*22,y:py+(Math.random()-.5)*14,
       vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-.3,l:55+Math.random()*40,max:95,
       r:1.6+Math.random()*2.6,c:cols[Math.floor(Math.random()*cols.length)]});
   }
   for(i=0;i<18;i++){
     var a2=Math.random()*6.28,sp2=.4+Math.random()*1.4;
-    B23.burst.push({x:bearX+(Math.random()-.5)*16,y:bearY+(Math.random()-.5)*12,
+    B24.burst.push({x:bearX+(Math.random()-.5)*16,y:bearY+(Math.random()-.5)*12,
       vx:Math.cos(a2)*sp2,vy:Math.sin(a2)*sp2-.25,l:60+Math.random()*40,max:100,
       r:1.4+Math.random()*2.2,c:bearCols[Math.floor(Math.random()*bearCols.length)]});
   }
   for(i=0;i<8;i++){
     var a3=Math.random()*6.28,sp3=1+Math.random()*1.5;
-    B23.burst.push({x:px,y:py,vx:Math.cos(a3)*sp3,vy:Math.sin(a3)*sp3-.6,
+    B24.burst.push({x:px,y:py,vx:Math.cos(a3)*sp3,vy:Math.sin(a3)*sp3-.6,
       l:65+Math.random()*35,max:100,r:1+Math.random(),c:"#ffffff"});
   }
 }
 var _tb=window.triggerBoom;
 window.triggerBoom=function(x,idx,px,py){
   if(crBoomAnim>0)return;
-  B23.finalMult=Number(x)||crMult||B23.finalMult;
-  B23.suppress=true;
+  B24.finalMult=Number(x)||crMult||B24.finalMult;
+  B24.suppress=true;
   if(_tb)try{_tb.apply(this,arguments)}catch(e){}
-  B23.suppress=false;
+  B24.suppress=false;
   var sc=clamp(cH/165,1.6,2.3);
   var bx=crRocketX+16*sc*Math.sin(-.64),by=crRocketY-16*sc*Math.cos(-.64);
   spawnBoom(px!=null?px:crRocketX,py!=null?py:crRocketY,bx,by);
@@ -3981,19 +3981,22 @@ setInterval(function(){
   if(b)b.style.display=hide?"none":"block";
 },500);
 
-/* ================= crashTick: ТОЧНАЯ КРИВАЯ СЕРВЕРА =================
-   Икс растёт экспоненциально: mult = e^(k*t), k = ln(cap)/fly.
-   Гарантия: в момент конца полёта икс ровно равен cap сервера —
-   значит взрыв бьёт в ту же долю секунды, замерять нечему. */
+/* ================= crashTick: РОДНАЯ ЛОГИКА + ЭКСПОНЕТА СЕРВЕРА =================
+   1) Икс считается по точной экспоненте сервера: mult = e^(ln(cap)/fly * t).
+      В момент конца полёта икс РОВНО равен пределу — совпадение по построению.
+   2) Взрыв ТОЛЬКО по времени раунда (off-BET_MS >= fly) — ни раньше, ни позже.
+      Условие «взрыв при достижении предела» убрано: из-за округления оно
+      срабатывало мгновенно в начале раунда. Теперь ракета летит весь раунд
+      и взрывается ровно в последнюю долю секунды — как в оригинале. */
 window.crashTick=function(){if(!isCrash)return;
   const now=Date.now();
   if(!crPollBusy&&now-crSyncLocal>500)crashPoll();
   const ms0=serverMs();
-  /* взрыв прошлой дули — до всех ранних выходов */
+  /* взрыв прошлой дули — до всех ранних выходов, окно 6 с */
   if(crLastFly&&crBoomedIdx!==crLastFly.idx){
     const late=ms0-crLastFly.endMs;
-    if(late>=0)triggerBoom(crLastFly.mult,crLastFly.idx,crLastFly.x,crLastFly.y)}
-  if(crLastFly&&ms0-crLastFly.endMs>=8000)crLastFly=null;
+    if(late>=0&&late<6000)triggerBoom(crLastFly.mult,crLastFly.idx,crLastFly.x,crLastFly.y)}
+  if(crLastFly&&ms0-crLastFly.endMs>=6000)crLastFly=null;
   if(!crSched){$('cr-timer').innerText='Подключаюсь…';renderFeedLive();return}
   const ms=serverMs();
   let cur=null;
@@ -4018,17 +4021,20 @@ window.crashTick=function(){if(!isCrash)return;
     else{btn.className='';btn.innerText='Сделать ставку ⭐'}
     const sec=Math.ceil(left/1000);
     if(sec!==crLastSec&&sec<=5&&sec>0){crLastSec=sec;sfx('tick')}
-    if(crBoomAnim>0){mEl.textContent='x'+B23.finalMult.toFixed(2);wEl.textContent=''}
+    if(crBoomAnim>0){mEl.textContent='x'+B24.finalMult.toFixed(2);wEl.textContent=''}
     else{mEl.className='pulse';mEl.textContent='x1.01';mEl.style.color=crColor(1);wEl.textContent=''}
   }
   else{
     const t=Math.min(off-BET_MS,cur.fly);
     crPhase='fly';crFlyT=t/1000;
     const cap=cur.mult;
-    /* точная экспонента сервера: доходим до cap ровно в конце fly */
-    const k=(cap>1.0001&&cur.fly>0)?Math.log(cap)/(cur.fly/1000):0;
-    const raw=k>0?Math.exp(k*(off-BET_MS)):1.01;
-    crMult=Math.min(cap,Math.max(1.01,Math.floor(raw*100)/100));
+    /* точная экспонента сервера: тот же rate, что задаёт сервер */
+    let val=cap;
+    if(cur.fly>0){
+      const k=Math.log(Math.max(1.0001,cap))/(cur.fly/1000);
+      val=Math.exp(k*(off-BET_MS));
+    }
+    crMult=Math.min(cap,Math.max(1.01,Math.floor(val*100)/100));
     if(!crSawFly){crSawFly=true;
       if(t<400){sfx('launch');haptic('light');crIgnite=1}
       engineStart()}
@@ -4043,8 +4049,9 @@ window.crashTick=function(){if(!isCrash)return;
     if(crTrail.length>36)crTrail.shift();
     crTrail.push({x:crRocketX-30,y:crRocketY+16,l:36});
     crLastFly={idx:cur.idx,mult:cap,endMs:cur.start+BET_MS+cur.fly,x:crRocketX,y:crRocketY}
-    /* мгновенный взрыв: конец времени или предел — что наступит раньше */
-    if(crBoomedIdx!==cur.idx&&(off-BET_MS>=cur.fly||crMult>=cap-0.0001)){
+    /* взрыв в кадре, когда время раунда вышло (страховка, если окно
+       раунда вот-вот закроется и cur перестанет находиться) */
+    if(crBoomedIdx!==cur.idx&&off-BET_MS>=cur.fly){
       triggerBoom(cap,cur.idx,crRocketX,crRocketY)}
   }
   crShake*=.9;crFlash=Math.max(0,crFlash-.02);crIgnite=Math.max(0,crIgnite-.03);
@@ -4083,15 +4090,13 @@ window.crashTick=function(){if(!isCrash)return;
       f.y+=f.sp;f.x+=f.dr+Math.sin(t+f.ph)*.3;
       if(f.y>innerHeight+6){f.y=-6;f.x=Math.random()*innerWidth}
       g.globalAlpha=.5+.45*Math.abs(Math.sin(t*2+f.ph));
-      g.fillStyle="#eef6ff";g.beginPath();g.arc(f.x,f.y,f.r,0,6.28);c_fill(g,f)}
+      g.fillStyle="#eef6ff";g.beginPath();g.arc(f.x,f.y,f.r,0,6.28);g.fill()}
     g.globalAlpha=1;
     requestAnimationFrame(step);
   })();
-  function c_fill(g,f){g.fillStyle="#eef6ff";g.beginPath();g.arc(f.x,f.y,f.r,0,6.28);g.fill()}
 })();
 
-/* ================= ПОЛЁТ ЗВЁЗД К БАЛАНСУ ИГРЫ ================= */
-/* цель: баланс открытого режима, в меню — верхняя плашка */
+/* ================= ПОЛЁТ ЗВЁЗД К БАЛАНСУ ТЕКУЩЕГО РЕЖИМА ================= */
 function findBalanceEl(){
   try{
     if(typeof isCrash!=="undefined"&&isCrash){var a=q("#cb-wallet");if(a)return a}
@@ -4136,8 +4141,8 @@ window.flyStars17=function(from,n){
 };
 
 /* ================= ЗВОН НА КЭШАУТЕ ================= */
-if(window.doCashout&&!window.__a23Cash){
-  window.__a23Cash=true;
+if(window.doCashout&&!window.__a24Cash){
+  window.__a24Cash=true;
   var _dc=window.doCashout;
   window.doCashout=function(){
     var res=_dc.apply(this,arguments);
@@ -4268,7 +4273,7 @@ function realName(str,uid){
   if(uid&&UIDNAME[String(uid)])return UIDNAME[String(uid)];
   return key;
 }
-if(typeof window.apiGet==="function"&&!window.apiGet.__a23){
+if(typeof window.apiGet==="function"&&!window.apiGet.__a24){
   var _ag=window.apiGet;
   window.apiGet=function(ep){
     var pr=_ag.apply(this,arguments);
@@ -4284,16 +4289,16 @@ if(typeof window.apiGet==="function"&&!window.apiGet.__a23){
     try{Promise.resolve(pr).then(function(r){deepScan(r)}).catch(function(){})}catch(e){}
     return pr;
   };
-  window.apiGet.__a23=1;
+  window.apiGet.__a24=1;
 }
-if(typeof window.apiPost==="function"&&!window.apiPost.__a23){
+if(typeof window.apiPost==="function"&&!window.apiPost.__a24){
   var _ap=window.apiPost;
   window.apiPost=function(url,data){
     var pr=_ap.apply(this,arguments);
     try{Promise.resolve(pr).then(function(r){deepScan(r)}).catch(function(){})}catch(e){}
     return pr;
   };
-  window.apiPost.__a23=1;
+  window.apiPost.__a24=1;
 }
 try{
   var tu=window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initDataUnsafe;
@@ -4336,6 +4341,6 @@ scanInventory();setInterval(scanInventory,3000);
 document.addEventListener("click",function(){ACTX()},{passive:true});
 })();
 </script>
-<!-- ===== /MISHKA UPGRADES · ПАКЕТ 23: ЧЁТКИЙ ВЗРЫВ ===== -->
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 24 ===== -->
 </body>
 </html>
