@@ -4342,5 +4342,421 @@ document.addEventListener("click",function(){ACTX()},{passive:true});
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 24 ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 25 · ВОЗВРАТ К РОДНОМУ ===== -->
+<style>
+/* --- ЯРКИЕ ЦВЕТА --- */
+#menu h1{color:#8fe0ff!important;text-shadow:0 0 22px rgba(110,210,255,.85),0 0 44px rgba(80,160,255,.4)}
+.btn{filter:saturate(1.4) brightness(1.1);box-shadow:0 4px 20px rgba(40,130,220,.55)!important}
+.btn:active{filter:saturate(1.5) brightness(1.3)}
+.btn-red{box-shadow:0 4px 20px rgba(220,60,60,.55)!important}
+.btn-stars{box-shadow:0 4px 20px rgba(245,160,30,.55)!important}
+.btn-purple{box-shadow:0 4px 20px rgba(160,70,220,.55)!important}
+.btn-green{box-shadow:0 4px 20px rgba(45,190,110,.55)!important}
+.btn-teal{box-shadow:0 4px 20px rgba(25,190,150,.55)!important}
+.btn-arena{box-shadow:0 4px 20px rgba(230,80,90,.55)!important}
+.btn-dark2{box-shadow:0 4px 18px rgba(60,75,120,.5)!important}
+.card{background:#1d1f2e!important;border-color:#3d4668!important}
+.card.me{border-color:#ffd54a!important;background:#2c2610!important}
+.rec-line{color:#ffd54a!important}
+.stat-row b{color:#ffd54a!important}
+.mn-cell{background:linear-gradient(145deg,#32419c,#1e2760)!important;border-color:#5468c8!important;
+  box-shadow:0 3px 0 #141a44,0 0 16px rgba(90,120,255,.35)!important}
+.mn-cell.safe{background:linear-gradient(145deg,#1f9a54,#0f5c30)!important;border-color:#2ecc71!important;
+  box-shadow:0 3px 0 #0a3d1e,0 0 16px rgba(60,220,120,.4)!important}
+.mn-cell.bomb{background:linear-gradient(145deg,#b0293f,#5a1224)!important;border-color:#ff5b6b!important}
+.mn-hchip{color:#3ddc84!important}
+.mn-hchip.lost{color:#ff7a8a!important}
+.ar-seg{filter:saturate(1.4) brightness(1.1)}
+.ar-chip.sel{background:#ffd54a!important;box-shadow:0 0 18px rgba(255,210,70,.7)}
+#mn-cash{box-shadow:0 5px 0 #a87406,0 0 18px rgba(255,200,60,.5)!important}
+#mn-start{box-shadow:0 5px 0 #0b5d2c,0 0 16px rgba(50,210,110,.45)!important}
+#ar-total{border-color:rgba(255,220,110,.45)!important;box-shadow:0 0 18px rgba(255,210,90,.25)}
+#ar-ball{box-shadow:0 4px 18px rgba(0,0,0,.6),0 0 26px rgba(255,210,80,.75)!important}
+#cr-action.cash{background:#ffd54a!important;box-shadow:0 6px 26px rgba(255,210,70,.55)!important}
+.av-snow{--grad:conic-gradient(#4dc9ff,#bfeaff,#4dc9ff)}
+.av-star{--grad:conic-gradient(#ffd54a,#fff6c0,#ffd54a)}
+.av-bear{--grad:conic-gradient(#e09a55,#ffd9a0,#e09a55)}
+.av-gift{--grad:conic-gradient(#ff6b8f,#c23560,#ff6b8f)}
+.av-rocket{--grad:conic-gradient(#8fe0ff,#3f82d8,#8fe0ff)}
+.av-crown{--grad:conic-gradient(#ffec9e,#ffc93c,#ffec9e)}
+.av-fire{--grad:conic-gradient(#ffa050,#ff6b3c,#ffa050)}
+.av-gem{--grad:conic-gradient(#3ddc84,#1f9a54,#3ddc84)}
+.av-santa{--grad:conic-gradient(#ff6b6b,#ffffff,#ff6b6b)}
+.av-tree{--grad:conic-gradient(#2ecc71,#1f9a54,#2ecc71)}
+
+/* --- РОВНОЕ МЕНЮ: чистый CSS, DOM не трогаем --- */
+#menu .btn-row,#menu .m-menu-row{display:block!important;width:90%;max-width:300px;margin:0}
+#menu .btn-row .btn,#menu .m-menu-row .btn{
+  display:block;width:100%;max-width:300px;margin:2px 0;
+  font-size:14px;font-weight:900;padding:11px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
+#menu>.btn{width:90%;max-width:300px}
+
+/* --- ГИРЛЯНДА И СНЕГ --- */
+#m-gar18{position:fixed;top:0;left:0;right:0;height:4px;z-index:99949;pointer-events:none;
+  background:repeating-linear-gradient(90deg,#ff5252 0 12px,#ffd54a 12px 24px,#2ecc71 24px 36px,#4db2ff 36px 48px);
+  opacity:.85;animation:mGarPulse 2.2s ease-in-out infinite}
+@keyframes mGarPulse{0%,100%{opacity:.6}50%{opacity:1}}
+#m-snow18{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:99950}
+
+/* --- ПРЕДСТАВКА --- */
+#cr-pre{display:flex;gap:6px;align-items:center;padding:6px 2px 2px;animation:fadeIn .25s ease}
+#pre-edit{display:flex;gap:6px;align-items:center;flex:1}
+#pre-dec,#pre-inc{background:#2c3560;border:1px solid #4a5aa8;color:#fff;border-radius:12px;
+  width:42px;height:44px;font-size:22px;font-weight:900;flex-shrink:0;pointer-events:auto;
+  transition:transform .12s,filter .12s}
+#pre-dec:active,#pre-inc:active{transform:scale(.88);filter:brightness(1.35)}
+#pre-amt{width:76px;background:#1c2344;border:2px solid #4a5aa8;border-radius:12px;
+  color:#ffd54a;font-weight:900;font-size:16px;text-align:center;padding:9px 2px;
+  outline:none;pointer-events:auto;transition:border-color .2s;flex-shrink:0;appearance:textfield}
+#pre-amt:focus{border-color:#ffd54a}
+#pre-go{flex:1;background:linear-gradient(135deg,#ffc93c,#ff8b1a);border:none;color:#fff;
+  border-radius:14px;padding:11px 10px;font-weight:900;font-size:14px;pointer-events:auto;
+  box-shadow:0 4px 18px rgba(255,150,40,.45);transition:transform .12s;min-height:44px}
+#pre-go:active{transform:scale(.96)}
+#cr-pre.queued #pre-edit{display:none!important}
+#cr-pre:not(.queued) #pre-queued{display:none!important}
+#pre-queued{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  background:#1c2344;border:1px solid #4a5aa8;border-radius:14px;padding:10px 12px;
+  color:#d6e4ff;font-weight:800;font-size:13px;animation:fadeIn .25s ease}
+#pre-cancel{background:#4a1f33;border:1px solid #9a3a5f;color:#ffb3cf;border:none;
+  border-radius:10px;padding:6px 12px;font-weight:900;font-size:13px;pointer-events:auto}
+#pre-cancel:active{transform:scale(.9)}
+
+.fly-star{position:fixed;z-index:100000;pointer-events:none;font-size:18px;font-weight:900;
+  color:#ffd54a;text-shadow:0 0 10px rgba(255,210,80,.8);will-change:transform,opacity,left,top}
+
+#m-v25{color:#5a6a8a;font-size:10px;text-align:center;margin:10px 0 4px}
+
+[data-screen="inventory"],#inventory,#inventory-screen,.inventory-screen,
+[id*="nvent" i],[class*="nvent" i]{display:none!important}
+</style>
+
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+function clamp(n,a,b){return Math.max(a,Math.min(b,n))}
+
+/* ВАЖНО: этот пакет НЕ переопределяет crashTick, drawCrash, updateCrashFx,
+   triggerBoom и sfx. Ракета, икс и взрыв работают по родной логике игры —
+   как раньше. Ниже только косметика и вспомогательные фичи. */
+
+/* ================= НОВОГОДНЯЯ МУЗЫКА (нативные константы) ================= */
+try{
+  MUSIC_CFG.menu.step=300;
+  MUSIC_CFG.menu.chords=[[523,659,784],[659,784,988],[784,988,1175],[659,784,988]];
+  MUSIC_CFG.menu.lead="triangle";MUSIC_CFG.menu.lv=.05;MUSIC_CFG.menu.ld=.5;MUSIC_CFG.menu.kick=false;
+  MUSIC_CFG.runner.step=150;
+  MUSIC_CFG.runner.chords=[[659,784,988],[659,784,988],[784,988,1175],[587,698,880]];
+  MUSIC_CFG.runner.lead="triangle";MUSIC_CFG.runner.lv=.05;MUSIC_CFG.runner.ld=.26;MUSIC_CFG.runner.kick=true;
+  MUSIC_CFG.crash.step=170;
+  MUSIC_CFG.crash.chords=[[523,659,784],[587,698,880],[659,784,988],[494,587,740]];
+  MUSIC_CFG.crash.lead="triangle";MUSIC_CFG.crash.lv=.05;MUSIC_CFG.crash.ld=.22;MUSIC_CFG.crash.kick=true;
+  MUSIC_CFG.mines.step=280;
+  MUSIC_CFG.mines.chords=[[523,659,784],[494,587,740],[523,659,784],[587,698,880]];
+  MUSIC_CFG.mines.lead="sine";MUSIC_CFG.mines.lv=.04;MUSIC_CFG.mines.ld=.4;MUSIC_CFG.mines.kick=false;
+  MUSIC_CFG.arena.step=160;
+  MUSIC_CFG.arena.chords=[[440,523,659],[523,659,784],[587,698,880],[659,784,988]];
+  MUSIC_CFG.arena.lead="triangle";MUSIC_CFG.arena.lv=.05;MUSIC_CFG.arena.ld=.24;MUSIC_CFG.arena.kick=true;
+}catch(e){}
+/* бубенцы поверх музыки */
+if(typeof window.musicTick==="function"&&!window.musicTick.__a25){
+  var _mt25=window.musicTick;
+  window.musicTick=function(){
+    var r=_mt25.apply(this,arguments);
+    try{
+      if(typeof music!=="undefined"&&music.mode){
+        var st=(music.step-1+8)%8;
+        if(st===4||st===7){
+          try{var c=getAudio();if(c){
+            var t=c.currentTime,o=c.createOscillator(),g=c.createGain();
+            o.type="triangle";o.frequency.value=1760;
+            g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.03,t+.01);
+            g.gain.exponentialRampToValueAtTime(.0001,t+.06);
+            o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.08)}}catch(e){}
+        }
+      }
+    }catch(e){}
+    return r;
+  };
+  window.musicTick.__a25=1;
+}
+
+/* ================= СНЕГ + ГИРЛЯНДА ================= */
+(function(){
+  if(!document.getElementById("m-gar18")){
+    var gar=document.createElement("div");gar.id="m-gar18";document.body.appendChild(gar);
+  }
+})();
+(function(){
+  if(document.getElementById("m-snow18"))return;
+  var cv=document.createElement("canvas");cv.id="m-snow18";document.body.appendChild(cv);
+  var g=cv.getContext("2d"),fl=[];
+  function fit(){var d=Math.min(2,window.devicePixelRatio||1);
+    cv.width=innerWidth*d;cv.height=innerHeight*d;g.setTransform(d,0,0,d,0,0)}
+  fit();addEventListener("resize",fit);
+  for(var i=0;i<64;i++)fl.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,
+    r:1+Math.random()*2.4,sp:.35+Math.random()*1.05,dr:(Math.random()-.5)*.6,ph:Math.random()*6.28});
+  (function step(){
+    g.clearRect(0,0,innerWidth,innerHeight);
+    var t=Date.now()/1000;
+    for(var i=0;i<fl.length;i++){var f=fl[i];
+      f.y+=f.sp;f.x+=f.dr+Math.sin(t+f.ph)*.3;
+      if(f.y>innerHeight+6){f.y=-6;f.x=Math.random()*innerWidth}
+      g.globalAlpha=.5+.45*Math.abs(Math.sin(t*2+f.ph));
+      g.fillStyle="#eef6ff";g.beginPath();g.arc(f.x,f.y,f.r,0,6.28);g.fill()}
+    g.globalAlpha=1;
+    requestAnimationFrame(step);
+  })();
+})();
+
+/* ================= МАРКЕР ВЕРСИИ ================= */
+setInterval(function(){
+  var menu=q("#menu");
+  if(menu&&!q("#m-v25")){
+    var d=document.createElement("div");d.id="m-v25";
+    d.textContent="🎄 Пакет v25 активен";
+    menu.appendChild(d);
+  }
+},1500);
+
+/* ================= ПОЛЁТ ЗВЁЗД К БАЛАНСУ ТЕКУЩЕГО РЕЖИМА ================= */
+function findBalanceEl(){
+  try{
+    if(typeof isCrash!=="undefined"&&isCrash){var a=q("#cb-wallet");if(a)return a}
+    if(typeof isMines!=="undefined"&&isMines){var b=q("#mn-stars");if(b)return b}
+    if(typeof isArena!=="undefined"&&isArena){var c=q("#ar-stars");if(c)return c}
+  }catch(e){}
+  return q("#stars");
+}
+function flyStars(from,n){
+  try{
+    var toEl=findBalanceEl();if(!toEl)return;
+    n=n||6;
+    var fr=from&&from.getBoundingClientRect?from.getBoundingClientRect():null;
+    var sx=fr?fr.left+fr.width/2:window.innerWidth/2;
+    var sy=fr?fr.top+fr.height/2:window.innerHeight/2;
+    var tr=toEl.getBoundingClientRect();
+    var tx=tr.left+tr.width/2,ty=tr.top+tr.height/2;
+    for(var i=0;i<n;i++)(function(i){
+      var sp=document.createElement("div");sp.className="fly-star";sp.textContent="⭐";
+      var jx=(Math.random()-.5)*70,jy=(Math.random()-.5)*50;
+      sp.style.left=(sx+jx-9)+"px";sp.style.top=(sy+jy-9)+"px";
+      document.body.appendChild(sp);
+      var cx=(sx+tx)/2+(Math.random()-.5)*140,cy=Math.min(sy,ty)-60-Math.random()*90;
+      var d=650+i*70,st=performance.now()+i*55;
+      function step(now){
+        if(now<st){requestAnimationFrame(step);return}
+        var p=Math.min(1,(now-st)/d),u=p;
+        var x=(1-u)*(1-u)*(sx+jx)+2*(1-u)*u*cx+u*u*tx;
+        var y=(1-u)*(1-u)*(sy+jy)+2*(1-u)*u*cy+u*u*ty;
+        sp.style.left=x+"px";sp.style.top=y+"px";
+        sp.style.transform="scale("+(1-.35*p)+")";
+        sp.style.opacity=String(p>.85?(1-(p-.85)/.15):1);
+        if(p<1)requestAnimationFrame(step);
+        else{sp.remove();
+          if(i===n-1){toEl.style.transition="transform .18s";
+            toEl.style.transform="scale(1.12)";
+            setTimeout(function(){toEl.style.transform=""},190)}}
+      }
+      requestAnimationFrame(step);
+    })(i);
+  }catch(e){}
+}
+window.flyStars25=flyStars;
+
+/* ================= ЗВОН + ПОЛЁТ ЗВЁЗД НА КЭШАУТЕ ================= */
+/* обёртка лёгкая: родной doCashout выполняется как есть */
+if(typeof window.doCashout==="function"&&!window.doCashout.__a25){
+  var _dc25=window.doCashout;
+  window.doCashout=function(){
+    var res=_dc25.apply(this,arguments);
+    try{flyStars(q("#cr-cvwrap")||null,8)}catch(e){}
+    return res};
+  window.doCashout.__a25=1;
+}
+
+/* ================= ПАНЕЛЬ ПРЕДСТАВКИ ================= */
+var PRE={amt:10,on:false,busy:false};
+function ensurePre(){
+  var bar=q("#cr-pre");if(bar)return bar;
+  var chips=q("#cr-chips");if(!chips)return null;
+  bar=document.createElement("div");bar.id="cr-pre";
+  bar.innerHTML='<div id="pre-edit">'+
+    '<button id="pre-dec">−</button>'+
+    '<input id="pre-amt" type="number" inputmode="numeric" min="1" max="500" step="1" value="10">'+
+    '<button id="pre-inc">+</button>'+
+    '<button id="pre-go">🚀 Ставка на след. раунд</button></div>'+
+    '<div id="pre-queued">⏳ Ждём взрыва… ставка <b id="pre-qamt"></b> на след. раунд'+
+    '<button id="pre-cancel">✕ Отменить</button></div>';
+  chips.parentNode.insertBefore(bar,chips);
+  var inp=q("#pre-amt");
+  inp.addEventListener("input",function(){
+    var v=inp.value.replace(/[^0-9]/g,"");
+    if(v!==inp.value)inp.value=v;
+    PRE.amt=clamp(parseInt(v||"0",10)||0,0,500);
+    if(PRE.amt>0)inp.value=String(PRE.amt);
+  });
+  inp.addEventListener("blur",function(){
+    PRE.amt=clamp(parseInt(inp.value||"0",10)||10,1,500);
+    inp.value=String(PRE.amt);
+  });
+  inp.addEventListener("focus",function(){if(inp.select)inp.select()});
+  bar.addEventListener("click",function(ev){
+    var id=ev.target&&ev.target.id;
+    if(id==="pre-dec"){PRE.amt=clamp(PRE.amt-10,1,500);inp.value=String(PRE.amt);
+      if(typeof haptic==="function")haptic("light")}
+    else if(id==="pre-inc"){PRE.amt=clamp(PRE.amt+10,1,500);inp.value=String(PRE.amt);
+      if(typeof haptic==="function")haptic("light")}
+    else if(id==="pre-go"){
+      PRE.amt=clamp(parseInt(inp.value||"0",10)||10,1,500);
+      PRE.on=true;
+      if(typeof haptic==="function")haptic("light");
+      toast("⏳ Ставка "+PRE.amt+" ⭐ на след. раунд — вступит после взрыва")}
+    else if(id==="pre-cancel"){PRE.on=false;toast("Представка отменена")}
+    updatePreUI()});
+  return bar;
+}
+function updatePreUI(){
+  try{
+    if(typeof isCrash==="undefined"||!isCrash)return;
+    var bar=ensurePre();if(!bar)return;
+    var canShow=(typeof crPhase!=="undefined"&&crPhase==="fly"&&(!crPlaced||crCashed))||PRE.on;
+    bar.style.display=canShow?"flex":"none";
+    if(!canShow)return;
+    var qa=q("#pre-qamt");if(qa)qa.textContent=PRE.amt+" ⭐";
+    bar.classList.toggle("queued",PRE.on);
+    if(!PRE.on){var inp=q("#pre-amt");if(inp)inp.value=String(PRE.amt)}
+  }catch(e){}
+}
+setInterval(function(){
+  try{
+    ensurePre();
+    if(typeof crPhase!=="undefined"&&crPhase==="bet"&&PRE.on&&!PRE.busy)firePre();
+    updatePreUI();
+  }catch(e){}
+},1000);
+async function firePre(){
+  if(!PRE.on||PRE.busy)return;
+  PRE.busy=true;
+  var amt=clamp(PRE.amt|0,1,500);
+  try{
+    var r=await apiPost("/api/crash/bet",{initData:tg.initData||"",amount:amt,auto:crAutoOn?crAutoX:null});
+    if(r&&r.ok){
+      var ns=(r.stars!=null)?r.stars:r.wallet;
+      if(ns!=null)state.stars=ns;
+      saveState();
+      crPlaced=true;crBet=amt;crCashed=false;
+      toast("🚀 Ставка "+amt+" ⭐ принята на новый раунд"+(crAutoOn?" · авто x"+crAutoX.toFixed(2):""));
+      PRE.on=false;
+    }else{
+      var er=r&&r.error;
+      var msg="Не получилось — попробуй ещё раз";
+      if(er==="closed")msg="Окно ставок закрыто";
+      else if(er==="already")msg="Ставка уже принята";
+      else if(er==="stars")msg="Не хватает звёзд";
+      else if(er==="range")msg="Ставка вне диапазона";
+      toast(msg,true);
+      PRE.on=false;
+    }
+  }catch(e){PRE.on=false}
+  PRE.busy=false;
+  updatePreUI();
+}
+
+/* ================= ИМЕНА ВМЕСТО ЮЗОВ =================
+   Юзы остаются только в «Заявках» и в сообщениях бота. */
+var NAMES={};
+var UIDNAME={};
+function deepScan(o){
+  if(!o||typeof o!=="object")return;
+  if(Array.isArray(o)){o.forEach(deepScan);return}
+  var un=null,nm=null,uid=null;
+  ["username","userName","user_name"].forEach(function(k){if(typeof o[k]==="string"&&o[k])un=o[k]});
+  ["first_name","firstName","name","display_name"].forEach(function(k){
+    if(typeof o[k]==="string"&&o[k]&&!/^@/.test(o[k]))nm=o[k]});
+  ["uid","id","user_id","userId"].forEach(function(k){
+    if((typeof o[k]==="string"||typeof o[k]==="number")&&o[k])uid=String(o[k])});
+  if(un&&nm){var key=un.replace(/^@/,"");NAMES[key]=nm;NAMES["@"+key]=nm}
+  if(uid&&nm&&!/^@/.test(nm))UIDNAME[uid]=nm;
+  Object.keys(o).forEach(function(k){deepScan(o[k])});
+}
+function realName(str,uid){
+  if(!str)return str;
+  var s=String(str);
+  if(s.indexOf("@")!==0)return s;
+  var key=s.slice(1);
+  if(NAMES[key])return NAMES[key];
+  if(uid&&UIDNAME[String(uid)])return UIDNAME[String(uid)];
+  return key;
+}
+if(typeof window.apiGet==="function"&&!window.apiGet.__a25){
+  var _ag=window.apiGet;
+  window.apiGet=function(ep){
+    var pr=_ag.apply(this,arguments);
+    if(String(ep||"").indexOf("leaderboard")>=0){
+      return Promise.resolve(pr).then(function(r){
+        try{
+          if(r&&r.ok&&r.top)r.top.forEach(function(p){p.name=realName(p.name,p.id)});
+          deepScan(r);
+        }catch(e){}
+        return r;
+      });
+    }
+    try{Promise.resolve(pr).then(function(r){deepScan(r)}).catch(function(){})}catch(e){}
+    return pr;
+  };
+  window.apiGet.__a25=1;
+}
+if(typeof window.apiPost==="function"&&!window.apiPost.__a25){
+  var _ap=window.apiPost;
+  window.apiPost=function(url,data){
+    var pr=_ap.apply(this,arguments);
+    try{Promise.resolve(pr).then(function(r){deepScan(r)}).catch(function(){})}catch(e){}
+    return pr;
+  };
+  window.apiPost.__a25=1;
+}
+try{
+  var tu=window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.initDataUnsafe;
+  if(tu&&tu.user){
+    var un2=tu.user.username,fn2=tu.user.first_name;
+    if(un2&&fn2){NAMES[un2.replace(/^@/,"")]=fn2;NAMES["@"+un2.replace(/^@/,"")]=fn2}
+  }
+}catch(e){}
+var fixTimer=0;
+var fixObs=new MutationObserver(function(){
+  var now=Date.now();if(now-fixTimer<250)return;fixTimer=now;
+  var scopes=document.querySelectorAll('#leaderboard,#lb-container,#cb-list,#ap-list,#ar-res-name,#cr-online');
+  scopes.forEach(function(sc){
+    if(sc.closest&&sc.closest("#admin"))return;
+    var w=document.createTreeWalker(sc,NodeFilter.SHOW_TEXT,null),tn;
+    while(tn=w.nextNode()){
+      if(tn.data.indexOf("@")<0)continue;
+      var out=tn.data.replace(/@[A-Za-z0-9_]{3,}/g,function(m){
+        var key=m.slice(1);
+        return NAMES[key]||key});
+      if(out!==tn.data)tn.data=out;
+    }
+  });
+});
+try{fixObs.observe(document.body,{childList:true,subtree:true,characterData:true})}catch(e){}
+
+/* ================= УДАЛЯЕМ ИНВЕНТАРЬ ================= */
+function scanInventory(){
+  document.querySelectorAll("button,a,[onclick],[role=button]").forEach(function(el){
+    if(el.__a17inv)return;
+    var t=(el.textContent||"").trim();
+    if(!t||t.length>25)return;
+    if(/^(🎒\s*)?(Инвентарь|Inventory)$/i.test(t)){
+      el.style.display="none";el.__a17inv=true;
+    }
+  });
+}
+scanInventory();setInterval(scanInventory,3000);
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 25 · ВОЗВРАТ К РОДНОМУ ===== -->
 </body>
 </html>
