@@ -66,6 +66,7 @@ MINES_MIN = 1
 MINES_MAX = 24
 MINES_BET_MIN = 1
 MINES_BET_MAX = 500
+MINES_GRIDS = {"3": (9, 6), "5": (25, 24), "7": (49, 20)}
 MINES_GAMES = {}
 
 GIFT_CATALOG = {
@@ -472,8 +473,8 @@ def cr_state_response(user, ms):
             "start": start, "schedule": sched}
 
 
-def mn_positions(seed, n_mines):
-    arr = list(range(MINES_CELL))
+def mn_positions(seed, n_mines, cells=MINES_CELL):
+    arr = list(range(cells))
     pos = []
     k = 0
     while len(pos) < n_mines and arr:
@@ -484,12 +485,12 @@ def mn_positions(seed, n_mines):
     return pos
 
 
-def mn_mult_of(mines, picks):
+def mn_mult_of(mines, picks, cells=MINES_CELL):
     if picks <= 0:
         return 1.0
     m = 0.99
     for j in range(picks):
-        m *= (MINES_CELL - j) / (MINES_CELL - mines - j)
+        m *= (cells - j) / (cells - mines - j)
     m = min(m, float(mines) * 10.0)
     return math.floor(m * 100) / 100.0
 
@@ -1389,11 +1390,13 @@ class ApiHandler(BaseHTTPRequestHandler):
                     return
                 uid = str(user.get("id", ""))
                 try:
-                    mines = int(data.get("mines") or 0)
+                                        mines = int(data.get("mines") or 0)
                     bet = int(data.get("bet") or 0)
+                    grid = str(data.get("grid") or "5")
                 except Exception:
-                    mines, bet = 0, 0
-                if not (MINES_MIN <= mines <= MINES_MAX):
+                    mines, bet, grid = 0, 0, "5"
+                cells, gmax = MINES_GRIDS.get(grid, MINES_GRIDS["5"])
+                if not (1 <= mines <= gmax):
                     self._reply(200, b'{"ok": false, "error": "range"}')
                     return
                 if bet < MINES_BET_MIN or bet > MINES_BET_MAX:
@@ -1421,10 +1424,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                     stars = me["stars"]
                 seed = f"{uid}:{int(time.time() * 1000)}:{os.urandom(8).hex()}"
                 ghash = hashlib.sha256(seed.encode()).hexdigest()
-                MINES_GAMES[uid] = {"mines": mines, "bet": bet, "seed": seed,
+                MINES_GAMES[uid] = {"mines": mines, "bet": bet, "seed": seed, "cells": cells,
                                     "hash": ghash, "picked": [], "created": time.time()}
                 self._reply(200, json.dumps({"ok": True, "stars": stars,
-                                             "game": {"id": uid, "mines": mines, "bet": bet,
+                                             "game": {"id": uid, "mines": mines, "bet": bet, "cells": cells,
                                                       "hash": ghash}}).encode("utf-8"))
 
             elif self.path.startswith("/api/mines/pick"):
@@ -1442,10 +1445,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if not g:
                         self._reply(200, b'{"ok": false, "error": "nogame"}')
                         return
-                    if cell < 0 or cell >= MINES_CELL or cell in g["picked"]:
+                    if cell < 0 or cell >= g.get("cells", MINES_CELL) or cell in g["picked"]:
                         self._reply(200, b'{"ok": false, "error": "bad"}')
                         return
-                    mines = mn_positions(g["seed"], g["mines"])
+                    mines = mn_positions(g["seed"], g["mines"], g.get("cells", MINES_CELL))
                     me = PLAYERS.get(uid)
                     if me:
                         me["ts"] = time.time()
@@ -1460,7 +1463,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                                                      "minesN": mmines, "bet": mbet}).encode("utf-8"))
                         return
                     g["picked"].append(cell)
-                    mult = mn_mult_of(g["mines"], len(g["picked"]))
+                    mult = mn_mult_of(g["mines"], len(g["picked"]), g.get("cells", MINES_CELL))
                     self._reply(200, json.dumps({"ok": True, "mult": mult}).encode("utf-8"))
                     return
 
@@ -1478,9 +1481,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if not g["picked"]:
                         self._reply(200, b'{"ok": false, "error": "nopick"}')
                         return
-                    mult = mn_mult_of(g["mines"], len(g["picked"]))
+                    mult = mn_mult_of(g["mines"], len(g["picked"]), g.get("cells", MINES_CELL))
                     win = int(g["bet"] * mult)
-                    pos = mn_positions(g["seed"], g["mines"])
+                    pos = mn_positions(g["seed"], g["mines"], g.get("cells", MINES_CELL))
                     seed, ghash = g["seed"], g["hash"]
                     me = PLAYERS.get(uid)
                     if not me:
@@ -1509,6 +1512,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         self._reply(200, b'{"ok": false, "game": false}')
                         return
                     out = {"ok": True, "game": {"id": uid, "mines": g["mines"], "bet": g["bet"],
+                                                "cells": g.get("cells", MINES_CELL),
                                                 "picked": g["picked"], "hash": g["hash"]}}
                 self._reply(200, json.dumps(out).encode("utf-8"))
 
