@@ -3875,5 +3875,97 @@ scanInventory();setInterval(scanInventory,3000);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 25 · ВОЗВРАТ К РОДНОМУ ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 33 · КРАШ-ДИЗАЙН + ГОЛОС МИШКИ ===== -->
+<style>
+.cr33{background:radial-gradient(ellipse at 50% 22%,#152250 0%,#0a1230 52%,#05070f 100%)!important}
+.cr33-mult{color:#7ecbff!important;text-shadow:0 0 16px rgba(110,190,255,.95),0 0 44px rgba(90,170,255,.55)!important}
+.cr33-rocket{position:relative;display:inline-block;transform-origin:50% 60%;animation:cr33t 2.6s ease-in-out infinite}
+.cr33-fly .cr33-rocket{animation:cr33s .5s linear infinite}
+@keyframes cr33t{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+@keyframes cr33s{0%{transform:translate(-2px,1px) rotate(-8deg)}50%{transform:translate(2px,-3px) rotate(5deg)}100%{transform:translate(-2px,1px) rotate(-8deg)}}
+.cr33-rsvg{display:block}
+.cr33-bear{position:absolute;left:44px;top:-19px;font-size:30px;pointer-events:none}
+</style>
+<script>
+(function(){
+"use strict";
+var ROCKET='<span class="cr33-rocket">'+
+'<svg class="cr33-rsvg" width="118" height="88" viewBox="0 0 120 90">'+
+'<path d="M96 58 L118 48 L106 68 Z" fill="#ff8a5c"/>'+
+'<path d="M32 50 L10 38 L16 66 Z" fill="#e05656"/>'+
+'<path d="M36 74 L20 86 L40 80 Z" fill="#e05656"/>'+
+'<ellipse cx="62" cy="58" rx="34" ry="23" fill="#2ec4a0"/>'+
+'<ellipse cx="38" cy="63" rx="9" ry="6" fill="#b9e6da"/>'+
+'<ellipse cx="72" cy="52" rx="11" ry="8.5" fill="#ffffff"/>'+
+'<ellipse cx="72" cy="52" rx="6.5" ry="4.6" fill="#0a1230"/>'+
+'<path d="M40 46 Q56 40 74 44" stroke="#1f8f76" stroke-width="3" fill="none" opacity=".6"/>'+
+'</svg><span class="cr33-bear">🧸</span></span>';
+var PH=["Полетели, мишка! Держись!","Забирай, пока летим!","Ещё капельку... и забираю!","Не жадничай, мишка!","Ооо, как высоко мы залетели!","Терпение, икс уже близко!","Ракета поёт, звёздочки ждут!"];
+function speak(t){try{var u=new SpeechSynthesisUtterance(t);u.lang="ru-RU";u.rate=1.05;u.pitch=1.25;var v=window.speechSynthesis.getVoices().filter(function(x){return /ru/i.test(x.lang)});if(v[0])u.voice=v[0];window.speechSynthesis.cancel();window.speechSynthesis.speak(u)}catch(e){}}
+document.addEventListener("touchstart",function(){try{window.speechSynthesis.resume()}catch(e){}},{passive:true});
+
+var tg=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:{};
+var ID=tg.initData||"";
+var lastIdx=null,lastSp=0;
+setInterval(function(){
+  if(document.hidden)return;
+  fetch("/api/crash/state",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({initData:ID})})
+    .then(function(r){return r.json()}).then(function(r){
+      if(!r||!r.ok)return;
+      if(r.phase==="fly"&&r.idx!==lastIdx&&Date.now()-lastSp>4000){speak(PH[Math.floor(Math.random()*PH.length)]);lastSp=Date.now()}
+      lastIdx=r.idx;
+    }).catch(function(){});
+},1500);
+
+function findCrash(){
+  var ms=[].slice.call(document.querySelectorAll(".modal,#hud ~ div,div[id]"));
+  for(var i=0;i<ms.length;i++){
+    var m=ms[i];
+    var st=(m.textContent||"");
+    if(st.indexOf("Ставка на след")>=0&&st.indexOf("Ракета")>=0)return m;
+    if(st.indexOf("Ставка на след")>=0&&st.indexOf("забирай")>=0)return m;
+  }
+  return null;
+}
+function bigMult(mod){
+  var best=null,fs=0;
+  qa("*",mod).forEach(function(el){
+    if(el.children.length)return;
+    var t=(el.textContent||"").trim();
+    if(/^x\d+(\.\d+)?$/.test(t)){
+      var f=parseFloat(getComputedStyle(el).fontSize)||0;
+      if(f>fs){fs=f;best=el}
+    }
+  });
+  return best;
+}
+function rocketEl(mod){
+  var res=null;
+  qa("*",mod).forEach(function(el){
+    if(res||el.children.length)return;
+    var t=(el.textContent||"").trim();
+    if(t==="🚀")res=el;
+  });
+  return res;
+}
+var cr33done=false;
+setInterval(function(){
+  var mod=findCrash();if(!mod)return;
+  if(!mod.classList.contains("cr33"))mod.classList.add("cr33");
+  var m=bigMult(mod);
+  if(m&&!m.classList.contains("cr33-mult"))m.classList.add("cr33-mult");
+  var flying=mod.classList.contains("cr33-fly");
+  var st=(mod.textContent||"");
+  var nowFly=st.indexOf("летит")>=0||st.indexOf("Полёт")>=0||st.indexOf("Полет")>=0;
+  if(nowFly!==flying)mod.classList.toggle("cr33-fly",nowFly);
+  var r=rocketEl(mod);
+  if(r&&!r.querySelector(".cr33-rocket")){
+    r.innerHTML=ROCKET;
+    r.style.fontSize="";
+  }
+},700);
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 33 · КРАШ-ДИЗАЙН + ГОЛОС МИШКИ ===== -->
 </body>
 </html>
