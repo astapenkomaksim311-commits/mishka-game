@@ -3875,7 +3875,7 @@ scanInventory();setInterval(scanInventory,3000);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 25 · ВОЗВРАТ К РОДНОМУ ===== -->
-<!-- ===== MISHKA UPGRADES · ПАКЕТ 35 (v2) · КРАШ ФИНАЛ: РАКЕТА+ЖИВОЙ МИШКА+ГОЛОС ПО ИКСАМ ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 35 (v3) · КРАШ ФИНАЛ + ГОЛОС НА ВСЕХ УСТРОЙСТВАХ ===== -->
 <style>
 #crash-screen{background:radial-gradient(ellipse at 50% 22%,#152250 0%,#0a1230 52%,#05070f 100%)!important}
 #cr-mult:not(.boom){color:#7ecbff!important;text-shadow:0 0 16px rgba(110,190,255,.95),0 0 44px rgba(90,170,255,.55)!important}
@@ -3919,7 +3919,7 @@ try{
   Object.defineProperty(CanvasRenderingContext2D.prototype,"fillStyle",{get:dFS.get,set:function(v){dFS.set.call(this,remap(v))}});
 }catch(e){}
 
-/* 2. Ракета точь-в-точь: размер, цвет, мишка сверху; моргание, брови, рот */
+/* 2. Ракета: размер, цвет, мишка сверху; моргание, брови, рот */
 window.drawRocket=function(c,x,y,tilt,scale){
   c.save();c.translate(x,y);c.rotate(tilt);c.scale(scale,scale);
   var t=performance.now();
@@ -3944,7 +3944,7 @@ window.drawRocket=function(c,x,y,tilt,scale){
   c.fillStyle="#ffffff";c.beginPath();c.ellipse(-2,2,10,10,0,0,6.28);c.fill();
   c.fillStyle="#0e2a4a";c.beginPath();c.ellipse(-2,2,6.5,6.5,0,0,6.28);c.fill();
   c.fillStyle="rgba(255,255,255,.55)";c.beginPath();c.ellipse(-4,-.5,2.2,2.2,0,0,6.28);c.fill();
-  /* МИШКА: сидит на корпусе */
+  /* МИШКА */
   var bl=(t%3400)<130;
   var surp=window._mSurprise?1:0;
   var talk=window._mSpeaking?1:0;
@@ -3979,7 +3979,7 @@ window.drawRocket=function(c,x,y,tilt,scale){
   c.restore();
 };
 
-/* 3. Убираем график с точками и его дорожку */
+/* 3. Убираем график с точками */
 function killChart(){
   try{
     var cs=document.getElementById("crash-screen");
@@ -3998,7 +3998,7 @@ function killChart(){
 }
 setInterval(killChart,900);
 
-/* 4. Голос мишки: фразы только на иксах 2..25, тон растёт */
+/* 4. ГОЛОС МИШКИ — кроссплатформенно (iOS/Android/ПК) */
 var PH=[null,null,
 "Два икс... спокойно, мишка. Это только начало.",
 "Три икс. Так-так. Не суетись.",
@@ -4024,19 +4024,29 @@ var PH=[null,null,
 "Двадцать три! Ракета ревёт!",
 "Двадцать четыре! На пределе!!!",
 "Двадцать пять! МАКСИМУМ! Ты бог краша!!!"];
-var VOICES=[],V=null;
+var HAS_TTS=!!(window.speechSynthesis&&window.SpeechSynthesisUtterance);
+var VOICES=[],V=null,voiceTries=0;
 function pickVoices(){
+  if(!HAS_TTS)return;
   try{
     var all=window.speechSynthesis.getVoices()||[];
-    VOICES=all.filter(function(v){return /ru/i.test(v.lang)});
-    V=VOICES.find(function(v){return /yuri|male|pavel|dmitri/i.test(v.name)})||VOICES[0]||null;
+    if(!all.length&&voiceTries<20){voiceTries++;setTimeout(pickVoices,300);return}
+    VOICES=all.filter(function(v){return /ru/i.test(v.lang||"")||/ru/i.test(v.name||"")});
+    V=VOICES.find(function(v){return /yuri|maksim|pavel|dmitri|male/i.test(v.name||"")})||VOICES[0]||null;
   }catch(e){}
 }
 pickVoices();
-try{window.speechSynthesis.onvoiceschanged=pickVoices}catch(e){}
-["touchstart","click"].forEach(function(ev){
-  document.addEventListener(ev,function(){try{window.speechSynthesis.resume()}catch(e){}},{passive:true});
+try{if(HAS_TTS)window.speechSynthesis.onvoiceschanged=pickVoices}catch(e){}
+/* разблокировка звука: тап на телефоне, клик мышью на ПК */
+["pointerdown","touchstart","click"].forEach(function(ev){
+  document.addEventListener(ev,function(){
+    if(!HAS_TTS)return;
+    try{window.speechSynthesis.resume()}catch(e){}
+  },{passive:true});
 });
+try{document.addEventListener("visibilitychange",function(){
+  if(!document.hidden&&HAS_TTS){try{window.speechSynthesis.resume()}catch(e){}}
+})}catch(e){}
 
 /* медвежонок-«видео» */
 var BEAR=document.createElement("div");
@@ -4056,36 +4066,32 @@ BEAR.innerHTML='<div class="mb-card"><svg id="m-bear" width="70" height="64" vie
 '</svg><div class="mb-txt" id="m-txt"></div></div>';
 document.body.appendChild(BEAR);
 var MTX=document.getElementById("m-txt"),MSVG=document.getElementById("m-bear");
-var mouthTimer=null;
-function showBear(txt){
-  MTX.textContent=txt;BEAR.classList.add("show");MSVG.classList.add("talk");
-  if(mouthTimer)clearInterval(mouthTimer);
-}
-function hideBear(){
-  BEAR.classList.remove("show");MSVG.classList.remove("talk");
-  if(mouthTimer){clearInterval(mouthTimer);mouthTimer=null}
-}
+function showBear(txt){MTX.textContent=txt;BEAR.classList.add("show");MSVG.classList.add("talk")}
+function hideBear(){BEAR.classList.remove("show");MSVG.classList.remove("talk")}
 function speak(n){
   var txt=PH[n];if(!txt)return;
-  try{
-    window.speechSynthesis.cancel();
-    var u=new SpeechSynthesisUtterance(txt);
-    u.lang="ru-RU";
-    var p=(n-2)/23;
-    u.volume=Math.round((0.3+p*0.55)*100)/100;
-    u.rate=0.92+p*0.3;
-    u.pitch=0.7-p*0.25;
-    if(V)u.voice=V;
-    window._mSpeaking=true;window._mSurprise=1;
-    showBear(txt);
-    u.onend=function(){window._mSpeaking=false;hideBear()};
-    u.onerror=function(){window._mSpeaking=false;hideBear()};
-    window.speechSynthesis.speak(u);
-    setTimeout(function(){if(window._mSpeaking){window._mSpeaking=false;hideBear()}},Math.max(2500,txt.length*90));
-  }catch(e){}
+  window._mSpeaking=true;window._mSurprise=1;
+  showBear(txt);
+  var done=false;
+  function fin(){if(done)return;done=true;window._mSpeaking=false;hideBear()}
+  if(HAS_TTS){
+    try{
+      window.speechSynthesis.cancel();
+      var u=new SpeechSynthesisUtterance(txt);
+      u.lang="ru-RU";
+      var p=(n-2)/23;
+      u.volume=Math.round((0.3+p*0.55)*100)/100;
+      u.rate=0.92+p*0.3;
+      u.pitch=0.7-p*0.25;
+      if(V)u.voice=V;
+      u.onend=fin;u.onerror=fin;
+      window.speechSynthesis.speak(u);
+    }catch(e){fin()}
+  }
+  setTimeout(fin,Math.max(2600,txt.length*95));
 }
 
-/* 5. Триггер: следим за иксом на экране краша */
+/* 5. Триггер по иксам */
 var spoken={},lastFloor=1,prevVal=1;
 function parseMult(){
   var el=document.getElementById("cr-mult");if(!el)return 0;
@@ -4108,6 +4114,6 @@ setInterval(function(){
 },150);
 })();
 </script>
-<!-- ===== /MISHKA UPGRADES · ПАКЕТ 35 (v2) · КРАШ ФИНАЛ ===== -->
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 35 (v3) · КРАШ ФИНАЛ ===== -->
 </body>
 </html>
