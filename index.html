@@ -3875,7 +3875,7 @@ scanInventory();setInterval(scanInventory,3000);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 25 · ВОЗВРАТ К РОДНОМУ ===== -->
-<!-- ===== MISHKA UPGRADES · ПАКЕТ 35 · КРАШ ФИНАЛ: РАКЕТА+ЖИВОЙ МИШКА+ГОЛОС ПО ИКСАМ ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 35 (v2) · КРАШ ФИНАЛ: РАКЕТА+ЖИВОЙ МИШКА+ГОЛОС ПО ИКСАМ ===== -->
 <style>
 #crash-screen{background:radial-gradient(ellipse at 50% 22%,#152250 0%,#0a1230 52%,#05070f 100%)!important}
 #cr-mult:not(.boom){color:#7ecbff!important;text-shadow:0 0 16px rgba(110,190,255,.95),0 0 44px rgba(90,170,255,.55)!important}
@@ -3945,22 +3945,21 @@ window.drawRocket=function(c,x,y,tilt,scale){
   c.fillStyle="#0e2a4a";c.beginPath();c.ellipse(-2,2,6.5,6.5,0,0,6.28);c.fill();
   c.fillStyle="rgba(255,255,255,.55)";c.beginPath();c.ellipse(-4,-.5,2.2,2.2,0,0,6.28);c.fill();
   /* МИШКА: сидит на корпусе */
-  var bl=(t%3400)<130;                       /* моргание раз в 3.4 с */
-  var surp=window._mSurprise?1:0;            /* удивление в полёте */
-  var talk=window._mSpeaking?1:0;            /* говорит */
-  var mo=talk?(.3+.7*Math.abs(Math.sin(t/95))):0; /* открытость рта */
+  var bl=(t%3400)<130;
+  var surp=window._mSurprise?1:0;
+  var talk=window._mSpeaking?1:0;
+  var mo=talk?(.3+.7*Math.abs(Math.sin(t/95))):0;
   c.fillStyle="#a9743f";
   c.beginPath();c.ellipse(2,-20,12,9,0,0,6.28);c.fill();
-  c.fillStyle="#a9743f";
   c.beginPath();c.arc(2,-30,10,0,6.28);c.fill();
   c.beginPath();c.arc(-6,-38,4,0,6.28);c.fill();
   c.beginPath();c.arc(10,-38,4,0,6.28);c.fill();
-  c.fillStyle="#c68d52";c.beginPath();c.ellipse(-6,-38,2,2,0,0,6.28);c.fill();c.beginPath();c.ellipse(10,-38,2,2,0,0,6.28);c.fill();
-  c.fillStyle="#c68d52";c.beginPath();c.ellipse(2,-27,5.5,4,0,0,6.28);c.fill();
+  c.fillStyle="#c68d52";
+  c.beginPath();c.ellipse(-6,-38,2,2,0,0,6.28);c.fill();c.beginPath();c.ellipse(10,-38,2,2,0,0,6.28);c.fill();
+  c.beginPath();c.ellipse(2,-27,5.5,4,0,0,6.28);c.fill();
   c.fillStyle="#2b1a0d";
   c.beginPath();c.ellipse(2,-29,1.5,1.1,0,0,6.28);c.fill();
   var eh=bl?.15:1;
-  c.fillStyle="#2b1a0d";
   c.save();c.translate(-2,-32.5);c.scale(1,eh);c.beginPath();c.arc(0,0,1.7,0,6.28);c.fill();c.restore();
   c.save();c.translate(6,-32.5);c.scale(1,eh);c.beginPath();c.arc(0,0,1.7,0,6.28);c.fill();c.restore();
   c.fillStyle="#fff";
@@ -4025,7 +4024,7 @@ var PH=[null,null,
 "Двадцать три! Ракета ревёт!",
 "Двадцать четыре! На пределе!!!",
 "Двадцать пять! МАКСИМУМ! Ты бог краша!!!"];
-var VOICES=[],V=NULL_=null;
+var VOICES=[],V=null;
 function pickVoices(){
   try{
     var all=window.speechSynthesis.getVoices()||[];
@@ -4098,7 +4097,7 @@ setInterval(function(){
     var cs=document.getElementById("crash-screen");
     if(!cs||getComputedStyle(cs).display==="none"){spoken={};lastFloor=1;prevVal=1;return}
     var v=parseMult();if(!v)return;
-    if(v<=1.08&&prevVal>1.2){spoken={};lastFloor=1}   /* новый раунд */
+    if(v<=1.08&&prevVal>1.2){spoken={};lastFloor=1}
     prevVal=v;
     window._mSurprise=v>1.3?1:0;
     var f=Math.floor(v);
@@ -4109,6 +4108,6 @@ setInterval(function(){
 },150);
 })();
 </script>
-<!-- ===== /MISHKA UPGRADES · ПАКЕТ 35 · КРАШ ФИНАЛ ===== -->
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 35 (v2) · КРАШ ФИНАЛ ===== -->
 </body>
 </html>
