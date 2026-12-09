@@ -3909,8 +3909,8 @@ scanInventory();setInterval(scanInventory,3000);
 function q(s){return document.querySelector(s)}
 function clamp(n,a,b){return Math.max(a,Math.min(b,n))}
 
-/* Этот пакет НЕ переопределяет crashTick, updateCrashFx, triggerBoom, sfx-глушение.
-   Счёт икса, фазы и взрыв — родные. Ниже только картинка, звук-украшение и стили. */
+/* Этот пакет НЕ переопределяет crashTick, updateCrashFx, triggerBoom, sfx.
+   Счёт икса, фазы и взрыв — родные. Ниже только картинка и украшения. */
 
 /* ================= МАРКЕР ================= */
 setInterval(function(){
@@ -3922,7 +3922,7 @@ setInterval(function(){
   }
 },1500);
 
-/* ================= ЗВУК-УКРАШЕНИЕ (свой контекст) ================= */
+/* ================= ТИК ИКСА (свой тихий звук) ================= */
 function ACTX27(){
   if(!window.__a27ctx){
     var AC=window.AudioContext||window.webkitAudioContext;
@@ -3947,25 +3947,6 @@ function tone27(f1,f2,dur,type,vol,delay){
     o.connect(g);g.connect(a.destination);o.start(t0);o.stop(t0+dur+.08);}catch(e){}
 }
 function sTickX(n){var f=560*Math.pow(1.045,Math.min(24,n));tone27(f,f,.09,"triangle",.07)}
-function bellsCash(){[1046,1318,1568].forEach(function(f,i){tone27(f,f,.35,"sine",.12,i*.09)})}
-function fanfare27(){[784,988,1175,1568].forEach(function(f,i){tone27(f,f,.3,"triangle",.11,i*.11)})}
-function bellsGo(){[659,784,1046].forEach(function(f,i){tone27(f,f,.15,"triangle",.12,i*.07)})}
-
-/* колокольчики ПОВЕРХ родных звуков: cash/win/gift/go */
-if(typeof window.sfx==="function"&&!window.sfx.__a27){
-  var _s27=window.sfx;
-  window.sfx=function(k){
-    var r=_s27.apply(this,arguments);
-    try{
-      if(k==="cash")bellsCash();
-      else if(k==="win")fanfare27();
-      else if(k==="gift")bellsCash();
-      else if(k==="go")bellsGo();
-    }catch(e){}
-    return r;
-  };
-  window.sfx.__a27=1;
-}
 
 /* ================= МИШКА (рисование) ================= */
 function drawBear27(c,t,fly,mult){
@@ -4163,7 +4144,7 @@ setInterval(function(){
   try{
     if(typeof isCrash==="undefined"||!isCrash){lastPhase27="";return}
     var fly=crPhase==="fly";
-    /* двигатель: частота растёт вместе с иксом (родной звук остаётся) */
+    /* двигатель: частота растёт вместе с иксом */
     if(fly&&crEngine&&crEngine.o){
       try{crEngine.o.frequency.value=62+Math.min(95,(crMult-1)*7);
         crEngine.g.gain.value=.08+Math.min(.05,(crMult-1)*.004)}catch(e){}
@@ -4172,7 +4153,7 @@ setInterval(function(){
     var mi=Math.floor(crMult);
     if(fly&&mi!==lastInt27&&mi>1){lastInt27=mi;sTickX(mi)}
     if(!fly)lastInt27=1;
-    /* тряска экрана в момент взрыва (родной triggerBoom ставит crBoomAnim) */
+    /* тряска экрана в момент взрыва */
     var b=crBoomAnim>0?1:0;
     if(b&&!lastBoom27){
       var scr=q("#crash-screen");
