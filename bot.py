@@ -55,8 +55,8 @@ CRASH_K = 0.0099
 CRASH_EDGE = 0.10
 CRASH_A = 0.05
 CRASH_B = 0.0049
-CRASH_MAXX = 14.0
-CRASH_AUTO_MAX = 13.99
+CRASH_MAXX = 25.0
+CRASH_AUTO_MAX = 24.99
 CRASH_MIN_AMT = 1
 CRASH_MAX_AMT = 500
 CRASH_BETS = {}
@@ -295,11 +295,12 @@ def cr_hash(n):
 
 
 CRASH_BANDS = [
-    (0.78, 1.01, 1.99),
-    (0.95, 2.00, 4.99),
-    (0.99, 5.00, 7.99),
-    (0.998, 8.00, 10.99),
-    (1.00, 11.00, 14.00),
+    (0.60, 1.01, 1.99),
+    (0.80, 2.00, 5.99),
+    (0.90, 6.00, 10.99),
+    (0.96, 11.00, 15.99),
+    (0.998, 16.00, 20.99),
+    (1.00, 21.00, 25.00),
 ]
 
 
@@ -313,7 +314,7 @@ def cr_mult_of(idx):
             i = min(int(f * cnt), cnt - 1)
             return round(lo + i * 0.01, 2)
         prev = top
-    return 14.0
+    return 25.0
 
 
 def cr_fly_ms(m):
@@ -470,6 +471,8 @@ def cr_state_response(user, ms):
             "nextMs": left, "bets": bets, "me": my, "wallet": my_stars,
             "hist": hist, "online": online,
             "start": start, "schedule": sched}
+
+
 def mn_positions(seed, n_mines, cells=MINES_CELL):
     arr = list(range(cells))
     pos = []
@@ -942,7 +945,6 @@ def arena_draw(r):
     win = int(total * (1 - ARENA_FEE))
     mx = round(win / max(1, winner["stake"]), 2)
     grant_to(winner["uid"], "stars", win)
-    lp_event(winner["uid"], "arenaWin", None)
     r["phase"] = "finished"
     r["finished"] = time.time()
     r["result"] = {"uid": winner["uid"], "name": winner["name"],
@@ -1010,6 +1012,8 @@ def arena_state(user):
         p = PLAYERS.get(uid)
         return {"ok": True, "round": rnd, "last": last,
                 "stars": int(p.get("stars", 0) or 0) if p else None}
+
+
 # ================= API =================
 
 class ApiHandler(BaseHTTPRequestHandler):
@@ -1066,7 +1070,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                                     dirnames[:] = []
                                     continue
                                 for fn in filenames:
-                                    if fn.lower() in ("index.html", "index.html.txt"):
+                                       if fn.lower() in ("index.html", "index.html.txt"):
                                         idx_path = os.path.join(dirpath, fn)
                                         break
                                 if idx_path:
@@ -1312,9 +1316,11 @@ class ApiHandler(BaseHTTPRequestHandler):
                     stars = me["stars"]
                 self._reply(200, json.dumps({"ok": True, "stars": stars}).encode("utf-8"))
 
+            
             elif self.path.startswith("/api/gifts"):
                 lst = refresh_gift_market()
                 self._reply(200, json.dumps({"ok": True, "gifts": lst}, ensure_ascii=False).encode("utf-8"))
+
 
             elif self.path.startswith("/api/giftimg"):
                 try:
@@ -1384,7 +1390,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     return
                 uid = str(user.get("id", ""))
                 try:
-                    mines = int(data.get("mines") or 0)
+                                        mines = int(data.get("mines") or 0)
                     bet = int(data.get("bet") or 0)
                     grid = str(data.get("grid") or "5")
                 except Exception:
@@ -1489,7 +1495,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                     save_players()
                     stars = me["stars"]
                     qprog(uid, "mines", 1)
-                    lp_event(uid, "minesWin", g["mines"])
                     MINES_GAMES.pop(uid, None)
                 self._reply(200, json.dumps({"ok": True, "win": win, "mult": mult,
                                              "mines": pos, "seed": seed, "hash": ghash,
@@ -1618,7 +1623,6 @@ class ApiHandler(BaseHTTPRequestHandler):
                     save_players()
                     stars = me["stars"]
                 qprog(uid, "case", 1)
-                lp_event(uid, "caseWin", win)
                 if win >= 500:
                     try:
                         notify_admin(f"📦 Кейс {tier}: {esc(display_name(user))} — джекпот {win} ⭐ (взнос {price} ⭐)")
@@ -1795,15 +1799,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                     b["cash"] = mx
                     save_players()
                     if mx >= 2:
-                        lp_event(uid, "crashCash", mx)
                         qprog(uid, "crashx2", 1)
                     stars = me["stars"]
                 self._reply(200, json.dumps({"ok": True, "win": win, "mult": mx,
                                              "stars": stars}).encode("utf-8"))
-
-            elif self.path.startswith("/api/lolpop"):
-                user = validate_init_data(data.get("initData", ""))
-                self._reply(200, json.dumps(lp_state_payload(user), ensure_ascii=False).encode("utf-8"))
 
             else:
                 self._reply(404, b'{"ok": false}')
@@ -1861,13 +1860,15 @@ def cmd_start(message):
     try:
         parts = message.text.split(maxsplit=1)
         if len(parts) > 1:
-            ref = str(parts[1]).strip()
+           ref = str(parts[1]).strip()
+
     except Exception:
         ref = ""
 
     if ref and ref.isdigit() and ref != uid:
         with LOCK:
             _inv = PLAYERS.get(ref)
+        
         if _inv:
             grant_to(ref, "stars", 10)
             try:
@@ -1892,14 +1893,15 @@ def cmd_start(message):
     )
 
 
+
 # ===== MISHKA UPGRADES · КЕЙСЫ =====
 import random
 
 CASE_PRICES = {"basic": 25, "rare": 100, "legend": 500}
 CASE_PRIZE_TABLE = {
-    "basic": [(0.72, 0), (0.16, 5), (0.07, 10), (0.03, 25), (0.012, 50), (0.004, 100), (0.0025, 250), (0.0015, 500)],
-    "rare": [(0.74, 0), (0.14, 25), (0.06, 50), (0.025, 100), (0.012, 250), (0.005, 500), (0.0025, 1000), (0.0005, 2500)],
-    "legend": [(0.76, 0), (0.13, 100), (0.055, 250), (0.025, 500), (0.012, 1000), (0.005, 2000), (0.002, 5000), (0.0005, 15000)],
+    "basic": [(0.48, 0), (0.28, 5), (0.12, 10), (0.06, 20), (0.03, 40), (0.02, 100), (0.007, 300), (0.003, 1000)],
+    "rare": [(0.52, 0), (0.25, 25), (0.10, 50), (0.06, 100), (0.04, 200), (0.02, 400), (0.008, 1000), (0.002, 2500)],
+    "legend": [(0.55, 0), (0.22, 100), (0.10, 250), (0.06, 500), (0.04, 1000), (0.02, 2000), (0.008, 5000), (0.002, 15000)],
 }
 
 
@@ -1912,7 +1914,6 @@ def _case_roll(tier):
             return v
     return 0
 # ===== /MISHKA UPGRADES · КЕЙСЫ =====
-
 # ===== MISHKA UPGRADES · ВОЛНА 2 (ЕЖЕДНЕВНЫЕ ЗАДАНИЯ) =====
 QUESTS_FILE = "/data/quests.json"
 QUEST_POOL = [
@@ -1923,7 +1924,7 @@ QUEST_POOL = [
     ("mines2",  "Забери выигрыш в минах 2 раза",   "mines",   2,   4),
     ("case1",   "Вскрой 1 кейс",                   "case",    1,   3),
     ("arena1",  "Сыграй раунд в арене",            "arena",   1,   3),
-    ("dice1",   "Выиграй дуэль в костях",          "dice",    1,   4),
+    ("dice1",   "Выиграй дуэль в костях",       "dice",    1,   4),
 ]
 QUEST_BONUS = 3
 QUESTS_MEM = {}
@@ -1961,10 +1962,6 @@ def _quests_save(uid, st):
 
 def qprog(uid, kind, val=1, mode="inc"):
     try:
-        lp_qprog(uid, kind, val)
-    except Exception:
-        pass
-    try:
         uid = str(uid)
         st = _quests_today(uid)
         changed = False
@@ -1993,292 +1990,9 @@ def qprog(uid, kind, val=1, mode="inc"):
     except Exception as e:
         print("quest error:", e)
 # ===== /MISHKA UPGRADES · ВОЛНА 2 =====
-
 DICE_MIN = 1
 DICE_MAX = 100
-DICE_PAYOUT = 1.75
-
-# ===== MISHKA UPGRADES · РОЗЫГРЫШ NFT LOLPOP =====
-LP_QUAL_START = 1796773200   # 09.12 00:00 МСК — окно квалификации
-LP_START_TS = 1797205200     # 14.12 00:00 МСК — старт охоты
-LP_END_TS = 1797810000       # 21.12 00:00 МСК — розыгрыш
-LP_QUAL_NEED = 50
-LP_FILE = "/data/lolpop.json"
-LP_LOCK = threading.RLock()
-LP = {"d": {}, "winner": None, "loaded": False}
-
-# цепочки дней: [вид, цель, описание]
-LP_CHAIN = [
-    [("runScore", 600, "Забег 600+ очков"), ("crashCash", 3, "Кэшаут в краше x3.00+"), ("minesWin", 8, "Победа в минах (8+ мин)"), ("caseOpen", 2, "Вскрыть 2 кейса")],
-    [("runScore", 700, "Забег 700+ очков"), ("crashBet", 3, "Сделать 3 ставки в краше"), ("minesWin", 1, "Победа в минах"), ("diceWin", 1, "Победа в костях")],
-    [("runScore", 700, "Забег 700+ очков"), ("arenaPlay", 2, "2 участия в арене"), ("crashCash", 4, "Кэшаут в краше x4.00+"), ("caseWin", 50, "Кейс с выигрышем 50+ ⭐")],
-    [("runScore", 800, "Забег 800+ очков"), ("arenaWin", 1, "Победа в арене"), ("minesWin", 10, "Победа в минах (10+ мин)"), ("diceWin", 2, "2 победы в костях")],
-    [("runScore", 800, "Забег 800+ очков"), ("crashCash", 5, "Кэшаут в краше x5.00+"), ("minesWin", 1, "Победа в минах"), ("caseOpen", 3, "Вскрыть 3 кейса")],
-    [("runScore", 900, "Забег 900+ очков"), ("crashCash", 4, "Кэшаут в краше x4.00+"), ("arenaWin", 1, "Победа в арене"), ("diceWin", 1, "Победа в костях")],
-    [("runScore", 900, "Забег 900+ очков"), ("minesWin", 12, "Победа в минах (12+ мин)"), ("crashCash", 3, "Кэшаут в краше x3.00+"), ("caseWin", 100, "Кейс с выигрышем 100+ ⭐")],
-]
-LP_CHAIN_TICKETS = [2, 2, 2, 3, 3, 3, 3]
-LP_MS_INFO = [("all7", "Железная воля", 3), ("arena3", "Король арены", 2),
-              ("cash5", "Снайпер", 2), ("mines15", "Сапёр-легенда", 2),
-              ("runs25", "Марафонец", 2)]
-
-
-def lp_load():
-    if LP["loaded"]:
-        return
-    j = load_json(LP_FILE, {})
-    LP["d"] = j.get("d", {}) if isinstance(j, dict) else {}
-    LP["winner"] = j.get("winner")
-    LP["loaded"] = True
-
-
-def lp_save():
-    save_json(LP_FILE, {"d": LP["d"], "winner": LP["winner"]})
-
-
-def lp_user(uid):
-    lp_load()
-    return LP["d"].setdefault(str(uid), {"qual": 0, "tickets": 0, "days": {}, "ms": {},
-                                         "dayBest": {}, "runSum": 0, "cnt": {}, "qualDay": {}})
-
-
-def lp_day():
-    now = time.time()
-    if now < LP_START_TS:
-        return -1
-    d = int((now - LP_START_TS) // 86400)
-    return d if d <= 6 else 7
-
-
-LP_QMAP = {"run": "crashBet", "crash": "crashBet", "case": "caseOpen",
-           "arena": "arenaPlay", "dice": "diceWin"}
-
-
-def lp_qprog(uid, kind, val):
-    try:
-        if kind == "runbest":
-            return
-        k = LP_QMAP.get(kind)
-        if k:
-            lp_event(uid, k, None)
-    except Exception as e:
-        print("lp qprog error:", e)
-
-
-def lp_milestones(uid, u):
-    ms = u["ms"]
-    for mid, _nm, rew in LP_MS_INFO:
-        if ms.get(mid):
-            continue
-        ok = False
-        try:
-            if mid == "all7":
-                ok = all((u["days"].get(str(i), {}).get("paid")) for i in range(7))
-            elif mid == "arena3":
-                ok = u["cnt"].get("arenaWin", 0) >= 3
-            elif mid == "cash5":
-                ok = u["cnt"].get("cash3", 0) >= 5
-            elif mid == "mines15":
-                ok = u["cnt"].get("mines15", 0) >= 1
-            elif mid == "runs25":
-                ok = u["cnt"].get("run", 0) >= 25
-        except Exception:
-            ok = False
-        if ok:
-            ms[mid] = 1
-            u["tickets"] = u.get("tickets", 0) + rew
-            try:
-                bot.send_message(int(uid), f"🎟 Мильстоун розыгрыша LolPop: +{rew} билет!")
-            except Exception:
-                pass
-
-
-def lp_event(uid, kind, val):
-    try:
-        uid = str(uid)
-        now = time.time()
-        with LP_LOCK:
-            u = lp_user(uid)
-            u["ts"] = now
-            # — квалификация (до старта события) —
-            if now < LP_START_TS:
-                qd = u["qualDay"].setdefault(time.strftime("%Y-%m-%d"), {})
-                added = False
-                if kind == "runScore" and (val or 0) >= 600 and qd.get("run", 0) < 3:
-                    qd["run"] = qd.get("run", 0) + 1
-                    u["qual"] = u.get("qual", 0) + 5
-                    added = True
-                elif kind == "crashCash" and (val or 0) >= 3.0 and qd.get("cash", 0) < 2:
-                    qd["cash"] = qd.get("cash", 0) + 1
-                    u["qual"] = u.get("qual", 0) + 5
-                    added = True
-                elif kind == "minesWin" and (val or 0) >= 8:
-                    u["qual"] = u.get("qual", 0) + 5
-                    added = True
-                elif kind == "arenaWin" and qd.get("arena", 0) < 1:
-                    qd["arena"] = 1
-                    u["qual"] = u.get("qual", 0) + 10
-                    added = True
-                if added:
-                    lp_save()
-                return
-            if now >= LP_END_TS:
-                return
-            day = lp_day()
-            c = u["cnt"]
-            c[kind] = c.get(kind, 0) + 1
-            if kind == "crashCash" and (val or 0) >= 3.0:
-                c["cash3"] = c.get("cash3", 0) + 1
-            if kind == "minesWin" and (val or 0) >= 15:
-                c["mines15"] = c.get("mines15", 0) + 1
-            if kind == "runScore" and (val or 0) > 0:
-                dkey = str(day)
-                prev = u["dayBest"].get(dkey, 0)
-                if (val or 0) > prev:
-                    u["dayBest"][dkey] = val
-                    u["runSum"] = u.get("runSum", 0) + (val - prev)
-                if (val or 0) >= 25:
-                    c["run"] = c.get("run", 0) + 1
-            # — цепочка дня —
-            if 0 <= day <= 6:
-                dd = u["days"].setdefault(str(day), {})
-                for ti, t in enumerate(LP_CHAIN[day]):
-                    tk, need = t[0], t[1]
-                    if tk != kind:
-                        continue
-                    if tk in ("runScore", "crashCash", "minesWin"):
-                        if (val or 0) >= need:
-                            dd[str(ti)] = 1
-                    else:
-                        dd["c_" + tk] = dd.get("c_" + tk, 0) + 1
-                        if dd["c_" + tk] >= need:
-                            dd[str(ti)] = 1
-                if all(dd.get(str(i)) for i in range(4)) and not dd.get("paid"):
-                    dd["paid"] = 1
-                    u["tickets"] = u.get("tickets", 0) + LP_CHAIN_TICKETS[day]
-                    try:
-                        bot.send_message(int(uid), f"🎟 Дневная цепочка (день {day + 1}) выполнена! +{LP_CHAIN_TICKETS[day]} билет в розыгрыше NFT LolPop!")
-                    except Exception:
-                        pass
-            lp_milestones(uid, u)
-            lp_save()
-    except Exception as e:
-        print("lp event error:", e)
-
-
-def lp_state_payload(user):
-    lp_load()
-    now = time.time()
-    uid = str(user.get("id", "")) if user else ""
-    u = lp_user(uid) if uid else None
-    day = lp_day()
-    chain_now = None
-    if u and 0 <= day <= 6:
-        dd = u["days"].get(str(day), {})
-        chain_now = []
-        for ti, t in enumerate(LP_CHAIN[day]):
-            if t[0] in ("runScore", "crashCash", "minesWin"):
-                done = bool(dd.get(str(ti)))
-            else:
-                done = dd.get("c_" + t[0], 0) >= t[1]
-            chain_now.append({"txt": t[2], "done": done})
-    top = []
-    for kid, ud in LP["d"].items():
-        t = int(ud.get("tickets", 0) or 0)
-        if t > 0:
-            p = PLAYERS.get(kid) or {}
-            top.append({"name": "@" + (p.get("username") or p.get("name") or "игрок"), "tickets": t})
-    top.sort(key=lambda x: -x["tickets"])
-    out = {"ok": True, "now": int(now), "start": LP_START_TS, "end": LP_END_TS,
-           "qualNeed": LP_QUAL_NEED, "day": day, "winner": LP["winner"], "top": top[:10]}
-    if u:
-        ms_done = {m[0]: bool(u["ms"].get(m[0])) for m in LP_MS_INFO}
-        out["me"] = {"qual": int(u.get("qual", 0)), "tickets": int(u.get("tickets", 0)),
-                     "chain": chain_now, "ms": ms_done, "msInfo": LP_MS_INFO}
-    return out
-
-
-def lp_draw():
-    with LP_LOCK:
-        if LP["winner"]:
-            return
-        lp_load()
-        pool = [(kid, int(ud.get("tickets", 0) or 0)) for kid, ud in LP["d"].items()
-                if int(ud.get("tickets", 0) or 0) > 0]
-        if not pool:
-            LP["winner"] = {"name": "—", "note": "не было участников"}
-            lp_save()
-            notify_admin("Розыгрыш LolPop: участников с билетами не нашлось.")
-            return
-        total = sum(t for _, t in pool)
-        idx, _s = cr_anchor(LP_END_TS * 1000)
-        h = hashlib.sha256(f"lolpop:{idx}".encode()).hexdigest()
-        point = int(h[:12], 16) % total
-        acc = 0
-        win_uid = pool[0][0]
-        for kid, t in pool:
-            acc += t
-            if point < acc:
-                win_uid = kid
-                break
-        p = PLAYERS.get(win_uid) or {}
-        LP["winner"] = {"uid": win_uid,
-                        "name": "@" + (p.get("username") or p.get("name") or "игрок"),
-                        "idx": idx, "total": total, "pool": [[k, t] for k, t in pool]}
-        lp_save()
-        srt = sorted(pool, key=lambda x: -x[1])
-        if len(srt) > 1:
-            grant_to(srt[1][0], "gift", "tg100")
-        if len(srt) > 2:
-            grant_to(srt[2][0], "gift", "tg50")
-        try:
-            bot.send_message(ADMIN_ID,
-                             f"🏆 РОЗЫГРЫШ NFT LOLPOP ЗАВЕРШЁН!\n\nПобедитель: {LP['winner']['name']} (ID {win_uid})\n"
-                             f"Билетов в розыгрыше: {total}\nРаунд краша для проверки: {idx}\n"
-                             f"👉 Передай победителю NFT LolPop вручную!\n"
-                             f"🥈 2-е место получил «Мишка XL», 🥉 3-е — «Ёлочку».")
-        except Exception:
-            pass
-        try:
-            bot.send_message(int(win_uid),
-                             "🏆🏆🏆 ПОБЕДА! Ты выиграл NFT LolPop в розыгрыше Mishka App!\nАдмин свяжется с тобой и отправит подарок. Поздравляем! 🎉")
-        except Exception:
-            pass
-
-
-@bot.message_handler(commands=['nftdraw'])
-def cmd_nftdraw(message):
-    if message.from_user.id != ADMIN_ID:
-        return
-    lp_draw()
-    w = LP.get("winner") or {}
-    bot.send_message(message.chat.id, f"Розыгрыш выполнен. Победитель: {w.get('name')} ({w.get('total', 0)} билетов, раунд {w.get('idx')})")
-
-
-@bot.message_handler(commands=['nftstat'])
-def cmd_nftstat(message):
-    if message.from_user.id != ADMIN_ID:
-        return
-    lp_load()
-    lines = []
-    for kid, ud in LP["d"].items():
-        if int(ud.get("tickets", 0) or 0) > 0:
-            p = PLAYERS.get(kid) or {}
-            lines.append(f"{'@' + p.get('username', 'игрок')}: {ud.get('tickets', 0)} 🎟 (квал. {ud.get('qual', 0)})")
-    bot.send_message(message.chat.id, "🎟 Охота за LolPop:\n" + ("\n".join(lines) if lines else "пока пусто"))
-
-
-def lp_loop():
-    while True:
-        try:
-            if time.time() >= LP_END_TS and not LP["winner"]:
-                lp_draw()
-        except Exception as e:
-            print("lp loop error:", e)
-        time.sleep(15)
-# ===== /MISHKA UPGRADES · РОЗЫГРЫШ NFT LOLPOP =====
-
-
+DICE_PAYOUT = 1.9
 def run_bot():
     bot.infinity_polling(timeout=25, long_polling_timeout=25)
 
@@ -2289,5 +2003,4 @@ if __name__ == "__main__":
     threading.Thread(target=crash_auto_loop, daemon=True).start()
     threading.Thread(target=arena_loop, daemon=True).start()
     threading.Thread(target=run_api, daemon=True).start()
-    threading.Thread(target=lp_loop, daemon=True).start()
     run_bot()
