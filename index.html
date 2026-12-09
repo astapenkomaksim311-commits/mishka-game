@@ -216,31 +216,6 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 </style>
 </head>
 <body>
-<div id="m30-boot" style="position:fixed;inset:0;z-index:299999;background:#0b0e1a"></div>
-<div id="m30-intro" style="position:fixed;inset:0;z-index:299998;background:radial-gradient(ellipse at 50% 30%,#1b2a55 0%,#0b1330 55%,#050816 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;transition:opacity .45s">
-  <div class="m30-rkt" style="position:absolute;top:22%;left:-15%;font-size:44px">🚀</div>
-  <div class="m30-br" style="font-size:92px;filter:drop-shadow(0 10px 26px rgba(0,0,0,.6))">🧸</div>
-  <div style="color:#ffd54a;font-weight:900;font-size:15px;margin-top:16px">Мишка Раннер 🧸</div>
-  <div style="font-size:34px;font-weight:900;color:#8fe0ff;text-shadow:0 0 24px rgba(110,210,255,.85);margin-top:4px">Mishka App</div>
-  <div style="color:#9fc;font-size:13px;margin-top:6px">раннер 3D · краш · мины · арена · розыгрыш</div>
-  <div style="width:220px;height:6px;background:rgba(255,255,255,.12);border-radius:4px;overflow:hidden;margin-top:22px"><div id="m30-fill" style="height:100%;width:0;background:linear-gradient(90deg,#ffd54a,#ff8b1a);border-radius:4px"></div></div>
-  <div style="position:absolute;bottom:26px;color:#6a7a9a;font-size:11px">нажми, чтобы пропустить</div>
-</div>
-<script>
-(function(){
-  var d=document.getElementById("m30-intro"),f=document.getElementById("m30-fill");
-  var st=document.createElement("style");
-  st.textContent="@keyframes m30B{0%,100%{transform:translateY(0) scale(1)}45%{transform:translateY(-22px) scale(1.05)}60%{transform:translateY(-2px) scale(.98)}}"+
-    "@keyframes m30Fly{to{left:112%}}"+
-    ".m30-br{animation:m30B 1.6s ease-in-out infinite}.m30-rkt{animation:m30Fly 3.2s linear infinite}";
-  document.head.appendChild(st);
-  requestAnimationFrame(function(){requestAnimationFrame(function(){f.style.width="100%";f.style.transition="width 5s linear"})});
-  var done=false;
-  function hide(){if(done)return;done=true;d.style.opacity="0";var b=document.getElementById("m30-boot");if(b)b.remove();setTimeout(function(){if(d.parentNode)d.remove()},480)}
-  setTimeout(hide,5000);
-  d.addEventListener("click",hide);
-})();
-</script>
 <div id="hud">
   <div class="hud-box"><span id="hud-ava"></span>⭐ <span id="stars">0</span></div>
 </div>
@@ -4200,86 +4175,138 @@ setInterval(function(){
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 27 · ДИЗАЙН 24 БЕЗ МЕХАНИКИ ===== -->
-<!-- ===== MISHKA UPGRADES · ПАКЕТ 30 · ФИНАЛ ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 31 · РАБОЧАЯ СБОРКА ===== -->
 <style>
-.btn,button,.m30-tile{transition:transform .15s ease,filter .2s ease}
-.btn:active,.m30-tile:active{transform:scale(.94)}
-.btn-row:empty{display:none!important}
-#m30-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:92%;max-width:320px;margin:8px auto}
-#m30-grid .btn{width:100%;max-width:none;margin:0;height:74px;text-align:left;padding:10px 12px;font-size:15px;border-radius:18px;animation:m30In .4s ease both}
-#m30-grid .btn::after{display:none}
-@keyframes m30In{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
-#m30-nav{position:fixed;left:0;right:0;bottom:0;z-index:150000;display:flex;background:rgba(16,20,32,.96);border-top:1px solid #2a3044;backdrop-filter:blur(8px)}
-#m30-nav .m30-nv{flex:1;text-align:center;padding:6px 0 8px;color:#8a93a8;font-size:10px;cursor:pointer;user-select:none;transition:color .2s}
-#m30-nav .m30-nv span{display:block;font-size:19px;margin-bottom:1px}
-#m30-nav .m30-nv.on{color:#4f8cff}
-#menu{padding-bottom:84px!important}
-#lp30{width:92%;max-width:320px;margin:6px auto;background:linear-gradient(135deg,#241a3f,#1a1230);border:1px solid #6a4a9a;border-radius:16px;padding:12px;position:relative;overflow:hidden;cursor:pointer;animation:m30In .4s ease both}
-#lp30 .lp-t{font-weight:900;font-size:15px;color:#e8d5ff;text-align:center}
-#lp30 .lp-s{color:#a08ac0;font-size:11px;text-align:center;margin-top:2px}
-#lp30 .lp-bar{height:7px;background:rgba(255,255,255,.12);border-radius:4px;overflow:hidden;margin-top:8px}
-#lp30 .lp-fill{height:100%;width:0;background:linear-gradient(90deg,#a55cff,#ff7ac6);border-radius:4px;transition:width .4s}
-#lp30 .lp-tk{position:absolute;top:8px;right:10px;background:#5b2d8f;color:#fff;border-radius:10px;padding:3px 9px;font-weight:900;font-size:12px}
-#lp30 .lp-cd{font-weight:900;font-size:17px;color:#ffd54a;text-align:center;margin-top:6px;font-variant-numeric:tabular-nums}
-#lp30 .lp-task{color:#c9b8e8;font-size:12px;padding:2px 0}
-#lp30 .lp-task.ok{color:#6ef58a}
-#lp30 .lp-row{display:flex;justify-content:space-between;color:#b8a8d8;font-size:12px;padding:2px 0}
-#lp30 .lp-win{color:#ffd54a;font-weight:900;text-align:center;font-size:14px;margin-top:8px;animation:lp30G 1.6s ease-in-out infinite}
-@keyframes lp30G{0%,100%{text-shadow:0 0 8px rgba(255,213,74,.4)}50%{text-shadow:0 0 22px rgba(255,213,74,.95)}}
-.m30-scr{position:fixed;inset:0;z-index:160000;background:radial-gradient(ellipse at 50% 20%,#141c33 0%,#0a0a0f 60%,#070a10 100%);display:none;flex-direction:column;overflow-y:auto;animation:m30In .25s ease}
-.m30-top{display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;background:rgba(16,20,32,.95);border-bottom:1px solid #262c44;position:sticky;top:0;z-index:2}
-.m30-back{font-size:24px;color:#9fd4ff;cursor:pointer;padding:0 4px}
-.m30-top b{flex:1;color:#fff;font-size:16px}
-.m30-wal{color:#f1c40f;font-weight:900}
-.m30-body{padding:14px;width:100%;max-width:360px;margin:0 auto;box-sizing:border-box}
-.m30-tabs{display:flex;gap:6px;margin-bottom:10px}
-.m30-tab{flex:1;padding:10px 0;text-align:center;border-radius:12px;background:#1a2a4d;color:#8a93a8;font-weight:700;cursor:pointer;border:1px solid #2f4a86;transition:background .15s,transform .1s}
-.m30-tab:active{transform:scale(.95)}
-.m30-tab.on{background:#2f7fd4;color:#fff;border-color:#2f7fd4}
-.m30-chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;max-height:150px;overflow-y:auto}
-.m30-chip{padding:7px 10px;border-radius:10px;background:#1a2a4d;color:#c9d0e8;font-size:12px;font-weight:700;cursor:pointer;border:1px solid #2f4a86}
-.m30-chip.on{background:#2f7fd4;color:#fff}
-.m30-betrow{display:flex;align-items:center;gap:8px;margin-bottom:10px}
-.m30-bbtn{width:44px;height:44px;border-radius:12px;background:#1a2a4d;color:#fff;font-size:22px;font-weight:900;border:1px solid #2f4a86;cursor:pointer}
-.m30-betval{flex:1;text-align:center;background:#16161d;border:1px solid #2f4a86;border-radius:12px;padding:11px 0;color:#f1c40f;font-weight:900;font-size:17px}
-.m30-info{color:#9fd4ff;font-size:11px;text-align:center;margin-bottom:10px;line-height:1.5}
-.m30-go{width:100%;padding:14px 0;border:none;border-radius:14px;background:linear-gradient(135deg,#27ae60,#1e8449);color:#fff;font-weight:900;font-size:16px;cursor:pointer;box-shadow:0 5px 0 #0b4d28}
-.m30-go:active{transform:translateY(3px)}
-.m30-go.take{background:linear-gradient(135deg,#f1c40f,#e8a020);color:#111;box-shadow:0 5px 0 #9c6a06}
-.m30-fld{display:grid;gap:6px;justify-content:center;margin:14px auto}
-.m30-cell{width:64px;height:64px;border-radius:12px;background:linear-gradient(145deg,#232c52,#171e3c);border:1px solid #35406e;display:flex;align-items:center;justify-content:center;font-size:24px;cursor:pointer;transition:transform .12s,background .2s;box-shadow:0 3px 0 #10152e}
-.m30-cell:active{transform:scale(.9)}
-.m30-cell.gem{background:linear-gradient(145deg,#1e5c38,#0f3a22);border-color:#27ae60;animation:cellPop .3s ease}
-.m30-cell.boom{background:linear-gradient(145deg,#7a2030,#3d0f18);border-color:#e74c3c;animation:cellShake .4s ease}
-.m30-cell.dim{opacity:.45;cursor:default}
-@keyframes cellPop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
-@keyframes cellShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
-#m30-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:260000;background:rgba(20,20,26,.95);border:2px solid rgba(46,204,113,.9);color:#fff;padding:10px 18px;border-radius:14px;font-size:13px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;max-width:86vw;text-align:center}
-#m30-toast.e{border-color:rgba(231,76,60,.95)}
+#m31-intro{position:fixed;inset:0;z-index:299998;background:radial-gradient(ellipse at 50% 30%,#1b2a55 0%,#0b1330 55%,#050816 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;transition:opacity .45s}
+#m31-intro.out{opacity:0;pointer-events:none}
+#m31-intro .m31-br{font-size:92px;filter:drop-shadow(0 10px 26px rgba(0,0,0,.6));animation:m31B 1.6s ease-in-out infinite}
+#m31-intro .m31-rkt{position:absolute;top:22%;left:-15%;font-size:44px;animation:m31Fly 3.2s linear infinite}
+#m31-intro .m31-st{position:absolute;animation:m31Tw 2.4s ease-in-out infinite}
+@keyframes m31B{0%,100%{transform:translateY(0) scale(1)}45%{transform:translateY(-22px) scale(1.05)}60%{transform:translateY(-2px) scale(.98)}}
+@keyframes m31Fly{to{left:112%}}
+@keyframes m31Tw{0%,100%{opacity:.15;transform:scale(.7)}50%{opacity:1;transform:scale(1.15)}}
+#m31-nav{position:fixed;left:0;right:0;bottom:0;z-index:150000;display:flex;background:rgba(16,20,32,.97);border-top:1px solid #2a3044}
+#m31-nav .m31-nv{flex:1;text-align:center;padding:7px 0 9px;color:#8a93a8;font-size:10px;cursor:pointer;user-select:none}
+#m31-nav .m31-nv span{display:block;font-size:20px;margin-bottom:2px}
+#m31-nav .m31-nv.on{color:#4f8cff}
+#menu{padding-bottom:90px!important}
+#m31-sec{width:90%;max-width:300px;text-align:center;color:#7fd4ff;font-weight:900;font-size:14px;margin:6px auto 2px}
+.m31-hide{display:none!important}
+#lp31{width:90%;max-width:300px;margin:6px auto 2px;background:linear-gradient(135deg,#241a3f,#1a1230);border:1px solid #6a4a9a;border-radius:14px;padding:10px;cursor:pointer}
+#lp31 .t{font-weight:900;font-size:14px;color:#e8d5ff;text-align:center}
+#lp31 .s{color:#a08ac0;font-size:11px;text-align:center;margin-top:2px}
+#lp31 .cd{font-weight:900;font-size:16px;color:#ffd54a;text-align:center;margin-top:4px}
+#lp31 .bar{height:6px;background:rgba(255,255,255,.12);border-radius:4px;overflow:hidden;margin-top:6px}
+#lp31 .fill{height:100%;width:0;background:linear-gradient(90deg,#a55cff,#ff7ac6);border-radius:4px;transition:width .4s}
+#lp31 .tk{position:absolute;margin-top:4px;right:12px;background:#5b2d8f;color:#fff;border-radius:10px;padding:2px 8px;font-weight:900;font-size:12px}
+#lp31 .tkw{position:relative}
+.m31-scr{position:fixed;inset:0;z-index:160000;background:radial-gradient(ellipse at 50% 20%,#141c33 0%,#0a0a0f 60%,#070a10 100%);display:none;flex-direction:column;overflow-y:auto}
+.m31-top{display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;background:rgba(16,20,32,.97);border-bottom:1px solid #262c44;position:sticky;top:0;z-index:2}
+.m31-top .bk{font-size:24px;color:#9fd4ff;cursor:pointer;padding:0 4px}
+.m31-top b{flex:1;color:#fff;font-size:16px}
+.m31-top .wal{color:#f1c40f;font-weight:900}
+.m31-body{padding:12px;width:100%;max-width:340px;margin:0 auto;box-sizing:border-box}
+.m31-tabs{display:flex;gap:6px;margin-bottom:8px}
+.m31-tab{flex:1;padding:10px 0;text-align:center;border-radius:12px;background:#1a2a4d;color:#8a93a8;font-weight:700;cursor:pointer;border:1px solid #2f4a86}
+.m31-tab.on{background:#2f7fd4;color:#fff}
+.m31-chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.m31-chip{padding:7px 10px;border-radius:10px;background:#1a2a4d;color:#c9d0e8;font-size:12px;font-weight:700;cursor:pointer;border:1px solid #2f4a86}
+.m31-chip.on{background:#2f7fd4;color:#fff}
+.m31-betrow{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.m31-bbtn{width:46px;height:44px;border-radius:12px;background:#1a2a4d;color:#fff;font-size:22px;font-weight:900;border:1px solid #2f4a86;cursor:pointer}
+.m31-betval{flex:1;text-align:center;background:#16161d;border:1px solid #2f4a86;border-radius:12px;padding:11px 0;color:#f1c40f;font-weight:900;font-size:17px}
+.m31-info{color:#9fd4ff;font-size:11px;text-align:center;margin-bottom:8px;line-height:1.5}
+.m31-go{width:100%;padding:14px 0;border:none;border-radius:14px;background:linear-gradient(135deg,#27ae60,#1e8449);color:#fff;font-weight:900;font-size:16px;cursor:pointer}
+.m31-go.take{background:linear-gradient(135deg,#f1c40f,#e8a020);color:#111}
+.m31-fld{display:grid;gap:5px;width:100%;max-width:300px;margin:12px auto}
+.m31-cell{width:100%;aspect-ratio:1/1;border-radius:12px;background:linear-gradient(145deg,#232c52,#171e3c);border:1px solid #35406e;display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer}
+.m31-cell:active{transform:scale(.9)}
+.m31-cell.gem{background:linear-gradient(145deg,#1e5c38,#0f3a22);border-color:#27ae60}
+.m31-cell.boom{background:linear-gradient(145deg,#7a2030,#3d0f18);border-color:#e74c3c}
+.m31-cell.dim{opacity:.45;pointer-events:none}
+#m31-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:260000;background:rgba(20,20,26,.95);border:2px solid rgba(46,204,113,.9);color:#fff;padding:10px 16px;border-radius:14px;font-size:13px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;max-width:86vw;text-align:center}
+#m31-toast.e{border-color:rgba(231,76,60,.95)}
 .fly-star{position:fixed;z-index:250000;pointer-events:none;font-size:26px;transition:transform .9s cubic-bezier(.3,.7,.3,1),opacity .9s}
 </style>
 <script>
 (function(){
 "use strict";
-var RUN_CUMULATIVE=true, VOICE=true;
-var q=function(s){return document.querySelector(s)};
-var qa=function(s){return [].slice.call(document.querySelectorAll(s))};
+var q=function(s){return document.querySelector(s)},qa=function(s){return [].slice.call(document.querySelectorAll(s))};
 var tg=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:{};
 var ID=tg.initData||"";
 function post(p,b){return fetch(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})}).then(function(r){return r.json()}).catch(function(){return null})}
 var TT=null;
-function toast(t,e){var el=q("#m30-toast");if(!el){el=document.createElement("div");el.id="m30-toast";document.body.appendChild(el)}el.textContent=t;el.className=e?"e":"";el.style.opacity="1";clearTimeout(TT);TT=setTimeout(function(){el.style.opacity="0"},2400)}
-function er(r){return {range:"Проверь ставку и число мин",stars:"Не хватает звёзд",busy:"У тебя уже есть активная игра",nogame:"Игра не найдена",nopick:"Сначала открой клетки",closed:"Окно закрыто",already:"Ставка уже есть"}[r&&r.error]||"Ошибка, попробуй ещё раз"}
+function toast(t,e){var el=q("#m31-toast");if(!el){el=document.createElement("div");el.id="m31-toast";document.body.appendChild(el)}el.textContent=t;el.className=e?"e":"";el.style.opacity="1";clearTimeout(TT);TT=setTimeout(function(){el.style.opacity="0"},2400)}
+function er(r){return{range:"Проверь ставку и число мин",stars:"Не хватает звёзд",busy:"У тебя уже есть активная игра",nogame:"Игра не найдена",nopick:"Сначала открой клетки"}[r&&r.error]||(r&&r.error==="404"?"Сервер старый — обнови bot.py":"Ошибка связи")}
 
-/* ---- fetch-хук: звёзды летят ТОЛЬКО за выигрыш; защита от повторного начисления забега ---- */
+/* ===== ИНТРО (создаётся само, до отрисовки меню) ===== */
+(function(){
+  var boot=q("#m30-boot");
+  if(!boot){boot=document.createElement("div");boot.style.cssText="position:fixed;inset:0;z-index:299999;background:#0b0e1a";document.body.insertBefore(boot,document.body.firstChild)}
+  var d=q("#m30-intro")||q("#m31-intro");
+  if(!d){
+    d=document.createElement("div");d.id="m31-intro";
+    var st="";for(var i=0;i<24;i++)st+='<span class="m31-st" style="left:'+(Math.random()*96).toFixed(1)+'%;top:'+(Math.random()*90).toFixed(1)+'%;animation-delay:-'+(Math.random()*2.4).toFixed(2)+'s;font-size:'+(8+Math.random()*10).toFixed(0)+'px">⭐</span>';
+    d.innerHTML=st+'<div class="m31-rkt">🚀</div><div class="m31-br">🧸</div>'+
+      '<div style="color:#ffd54a;font-weight:900;font-size:15px;margin-top:16px">Мишка Раннер 🧸</div>'+
+      '<div style="font-size:34px;font-weight:900;color:#8fe0ff;text-shadow:0 0 24px rgba(110,210,255,.85);margin-top:4px">Mishka App</div>'+
+      '<div style="color:#9fc;font-size:13px;margin-top:6px">раннер 3D · краш · мины · арена · розыгрыш</div>'+
+      '<div style="width:220px;height:6px;background:rgba(255,255,255,.12);border-radius:4px;overflow:hidden;margin-top:22px"><div id="m31-fill" style="height:100%;width:0;background:linear-gradient(90deg,#ffd54a,#ff8b1a);border-radius:4px"></div></div>'+
+      '<div style="position:absolute;bottom:26px;color:#6a7a9a;font-size:11px">нажми, чтобы пропустить</div>';
+    document.body.insertBefore(d,boot.nextSibling);
+  }
+  var f=q("#m31-fill")||q("#m30-fill");
+  if(f){requestAnimationFrame(function(){requestAnimationFrame(function(){f.style.width="100%";f.style.transition="width 5s linear"})})}
+  var done=false;
+  function hide(){if(done)return;done=true;d.classList.add("out");if(boot&&boot.parentNode)boot.remove();setTimeout(function(){if(d.parentNode)d.remove()},500)}
+  setTimeout(hide,5000);d.addEventListener("click",hide);
+})();
+
+/* ===== РАЗДЕЛЫ: фильтрация кнопок меню ===== */
+var SECTIONS={
+  games:{t:"🎮 Игры",k:["раннер","краш","мины","арена","кости","колесо","кейс"]},
+  contest:{t:"🎁 Конкурсы",k:["подар","розыгрыш"]},
+  tasks:{t:"📋 Задания",k:["бонус","задани","достижен","промокод"]},
+  tour:{t:"🏆 Турнир",k:["лидер","турнир"]},
+  prof:{t:"👤 Профиль",k:["статист","истори","настройк","заявк","аватар","попол","вывод","приглас"]}
+};
+function catOf(b){
+  var t=(b.textContent||"").toLowerCase();
+  for(var c in SECTIONS){var ks=SECTIONS[c].k;for(var i=0;i<ks.length;i++)if(t.indexOf(ks[i])>=0)return c}
+  return "prof";
+}
+function showSec(sec){
+  qa("#menu .btn").forEach(function(b){b.classList.toggle("m31-hide",catOf(b)!==sec)});
+  var lp=q("#lp31");if(lp)lp.classList.toggle("m31-hide",sec!=="contest");
+  var s=q("#m31-sec");if(s)s.textContent=SECTIONS[sec].t;
+  qa(".modal").forEach(function(m){m.style.display="none"});
+  if(MS)MS.style.display="none";
+}
+(function(){
+  var menu=q("#menu");if(!menu)return;
+  var h=document.createElement("div");h.id="m31-sec";h.textContent="🎮 Игры";
+  var anchor=menu.querySelector(".rec-line");
+  menu.insertBefore(h,anchor?anchor.nextSibling:menu.children[3]||menu.firstChild);
+  var nav=document.createElement("div");nav.id="m31-nav";
+  [["games","🎮","Игры"],["contest","🎁","Конкурсы"],["tasks","📋","Задания"],["tour","🏆","Турнир"],["prof","👤","Профиль"]].forEach(function(it){
+    var d=document.createElement("div");d.className="m31-nv"+(it[0]==="games"?" on":"");
+    d.innerHTML="<span>"+it[1]+"</span>"+it[2];
+    d.onclick=function(){qa("#m31-nav .m31-nv").forEach(function(x){x.classList.remove("on")});d.classList.add("on");showSec(it[0])};
+    nav.appendChild(d);
+  });
+  document.body.appendChild(nav);
+  showSec("games");
+})();
+
+/* ===== ЗВЁЗДЫ: только за выигрыш; забег без дублей ===== */
 var lastRun=0;
 (function(){
   var of=window.fetch;
   window.fetch=function(u,opt){
     var url=String(u||"");
     if(url.indexOf("/api/sync")>=0&&opt&&opt.body){
-      try{var b=JSON.parse(opt.body);var rs=Math.max(0,Math.floor(b.runStars||0));
-        if(RUN_CUMULATIVE){b.runStars=rs>lastRun?rs-lastRun:0;lastRun=rs}else{lastRun=rs}
+      try{var b=JSON.parse(opt.body),rs=Math.max(0,Math.floor(b.runStars||0));
+        b.runStars=rs>lastRun?rs-lastRun:0;lastRun=rs;
         opt=Object.assign({},opt,{body:JSON.stringify(b)});
       }catch(e){}
     }
@@ -4298,24 +4325,21 @@ var lastRun=0;
   };
 })();
 function flyStars(n){
-  var el=q("#hud .hud-box")||q("#hud");
-  if(!el)return;var tr=el.getBoundingClientRect();
-  var cnt=Math.min(8,Math.max(3,Math.ceil(Math.min(n,200)/20)));
-  for(var i=0;i<cnt;i++)(function(k){
-    setTimeout(function(){
-      var s=document.createElement("div");s.className="fly-star";s.textContent="⭐";
-      var sx=window.innerWidth/2,sy=window.innerHeight*0.86;
-      s.style.left=(sx-13)+"px";s.style.top=sy+"px";document.body.appendChild(s);
-      var dx=tr.left+tr.width/2-sx,dy=tr.top-sy;
-      requestAnimationFrame(function(){requestAnimationFrame(function(){s.style.transform="translate("+dx+"px,"+dy+"px) scale(.35)";s.style.opacity=".2"})});
-      setTimeout(function(){s.remove()},1000);
-    },k*120);
-  })(i);
+  var el=q("#hud .hud-box")||q("#hud");if(!el)return;
+  var tr=el.getBoundingClientRect(),cnt=Math.min(8,Math.max(3,Math.ceil(Math.min(n,200)/20)));
+  for(var i=0;i<cnt;i++)(function(k){setTimeout(function(){
+    var s=document.createElement("div");s.className="fly-star";s.textContent="⭐";
+    var sx=window.innerWidth/2,sy=window.innerHeight*0.86;
+    s.style.left=(sx-13)+"px";s.style.top=sy+"px";document.body.appendChild(s);
+    var dx=tr.left+tr.width/2-sx,dy=tr.top-sy;
+    requestAnimationFrame(function(){requestAnimationFrame(function(){s.style.transform="translate("+dx+"px,"+dy+"px) scale(.35)";s.style.opacity=".2"})});
+    setTimeout(function(){s.remove()},1000);
+  },k*120)})(i);
 }
 
-/* ---- Мишка говорит в краше ---- */
+/* ===== МИШКА В КРАШЕ ===== */
 var PH=["Полетели, мишка! Держись!","Забирай, пока летим!","Ещё капельку... и забираю!","Не жадничай, мишка!","Ооо, как высоко мы залетели!","Терпение, икс уже близко!","Ракета поёт, звёздочки ждут!"];
-function speak(t){if(!VOICE)return;try{var u=new SpeechSynthesisUtterance(t);u.lang="ru-RU";u.rate=1.05;u.pitch=1.25;var v=window.speechSynthesis.getVoices().filter(function(x){return /ru/i.test(x.lang)});if(v[0])u.voice=v[0];window.speechSynthesis.cancel();window.speechSynthesis.speak(u)}catch(e){}}
+function speak(t){try{var u=new SpeechSynthesisUtterance(t);u.lang="ru-RU";u.rate=1.05;u.pitch=1.25;var v=window.speechSynthesis.getVoices().filter(function(x){return /ru/i.test(x.lang)});if(v[0])u.voice=v[0];window.speechSynthesis.cancel();window.speechSynthesis.speak(u)}catch(e){}}
 var crLast={idx:null,sp:0};
 setInterval(function(){
   if(document.hidden)return;
@@ -4326,214 +4350,131 @@ setInterval(function(){
   });
 },1500);
 
-/* ---- МЕНЮ: плитки как в Gorilla Case ---- */
-(function(){
-  var menu=q("#menu");if(!menu||q("#m30-grid"))return;
-  var btns=qa("#menu .btn").filter(function(b){return b.style.display!=="none"&&!b.closest("#m30-grid")&&!b.closest(".btn-row")});
-  if(btns.length<2)return;
-  var ICON=[["раннер","🏂","linear-gradient(135deg,#4db2ff,#1f5fd0)"],["краш","🚀","linear-gradient(135deg,#3ddc84,#128a52)"],["мины","💣","linear-gradient(135deg,#ffb340,#e8720c)"],["арена","⚔️","linear-gradient(135deg,#e05656,#8e2f3f)"],
-    ["бонус","🎁","linear-gradient(135deg,#f39c12,#d35400)"],["аватар","✨","linear-gradient(135deg,#9b59b6,#7d3c98)"],["подар","🎁","linear-gradient(135deg,#8e44ad,#5b2d8f)"],["инвентар","🎒","linear-gradient(135deg,#27ae60,#1e8449)"],
-    ["попол","⭐","linear-gradient(135deg,#f39c12,#d35400)"],["вывод","💸","linear-gradient(135deg,#d43a3a,#a82f2f)"],["лидер","🏆","linear-gradient(135deg,#2f7fd4,#1f5fa8)"],["приглас","🤝","linear-gradient(135deg,#16a085,#0e6655)"],
-    ["промо","🎟","linear-gradient(135deg,#c2185b,#8e1f4f)"],["статист","📊","linear-gradient(135deg,#3a4468,#232b45)"],["заявк","🔔","linear-gradient(135deg,#e67e22,#b35c14)"]];
-  var grid=document.createElement("div");grid.id="m30-grid";
-  btns.forEach(function(b,i){
-    var t=(b.textContent||"").toLowerCase(),pick=null;
-    for(var k=0;k<ICON.length;k++)if(t.indexOf(ICON[k][0])>=0){pick=ICON[k];break}
-    if(pick){b.style.background=pick[2]}
-    b.dataset.icon=pick?pick[1]:"🎮";
-    b.style.animationDelay=(i*0.03)+"s";
-    grid.appendChild(b);
-  });
-  var anchor=menu.querySelector(".rec-line");
-  menu.insertBefore(grid,anchor?anchor.nextSibling:menu.children[3]||menu.firstChild);
-  var cd=document.createElement("div");cd.id="lp30";
-  grid.parentNode.insertBefore(cd,grid);
-  menu.style.paddingBottom="84px";
-})();
-
-/* ---- МИНЫ: свой экран 3×3 / 5×5 / 7×7 ---- */
+/* ===== МИНЫ: свой экран, базовая кнопка отключена ===== */
 var MN={grid:"5",mines:1,bet:10,game:null,picked:[],busy:false},MS=null;
-function mnCells(){return {3:9,5:25,7:49}[MN.grid]}
-function mnMax(){return {3:6,5:24,7:20}[MN.grid]}
+function mnCells(){return{3:9,5:25,7:49}[MN.grid]}
+function mnMax(){return{3:6,5:24,7:20}[MN.grid]}
 function mnMult(m,p,c){if(p<=0)return 1;var x=0.99;for(var j=0;j<p;j++)x*=(c-j)/(c-m-j);return Math.min(x,m*10)}
 function shaHex(s){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)).then(function(b){var h="";new Uint8Array(b).forEach(function(x){h+=(x<16?"0":"")+x.toString(16)});return h})}
-function mnPos(seed,n,cells){
-  var arr=[],i;for(i=0;i<cells;i++)arr.push(i);
-  var pos=[],p=Promise.resolve();
+function mnPos(seed,n,cells){var arr=[],i;for(i=0;i<cells;i++)arr.push(i);var pos=[],p=Promise.resolve();
   for(i=0;i<n;i++)(function(k){p=p.then(function(){return shaHex(seed+":"+k)}).then(function(h){var c=parseInt(h.slice(0,12),16)%arr.length;pos.push(arr.splice(c,1)[0])})})(i);
-  return p.then(function(){return pos});
-}
+  return p.then(function(){return pos})}
 function mnOpen(){
   if(!MS){
-    MS=document.createElement("div");MS.className="m30-scr";MS.id="m30-mines";
-    MS.innerHTML='<div class="m30-top"><span class="m30-back">←</span><b>💣 Мины</b><span class="m30-wal">⭐ …</span></div><div class="m30-body"></div>';
+    MS=document.createElement("div");MS.className="m31-scr";MS.id="m31-mines";
+    MS.innerHTML='<div class="m31-top"><span class="bk">←</span><b>💣 Мины</b><span class="wal">⭐ …</span></div><div class="m31-body"></div>';
     document.body.appendChild(MS);
-    MS.querySelector(".m30-back").onclick=function(){MS.style.display="none"};
-    post("/api/sync",{initData:ID}).then(function(r){if(r&&r.ok&&r.you){var w=MS.querySelector(".m30-wal");if(w)w.textContent="⭐ "+r.you.stars}});
+    MS.querySelector(".bk").onclick=function(){MS.style.display="none"};
+    post("/api/sync",{initData:ID}).then(function(r){if(r&&r.ok&&r.you){var w=MS.querySelector(".wal");if(w)w.textContent="⭐ "+r.you.stars}});
     post("/api/mines/state",{initData:ID}).then(function(r){
-      if(r&&r.ok&&r.game&&r.game.cells){
-        MN.game={mines:r.game.mines,bet:r.game.bet,cells:r.game.cells};MN.picked=(r.game.picked||[]).slice();
-        mnDrawPlay();
-      }else mnDrawSetup();
+      if(r&&r.ok&&r.game&&r.game.cells){MN.game={mines:r.game.mines,bet:r.game.bet,cells:r.game.cells};MN.picked=(r.game.picked||[]).slice();mnPlay()}
+      else if(r&&!r.ok&&r.error==="404"){toast("Сервер старый — обнови bot.py",1)}
+      else mnSetup();
     });
   }
   MS.style.display="flex";
 }
-function mnDrawSetup(){
+function mnSetup(){
   if(!MS)return;
   var max=mnMax(),chips="",i;
-  for(i=1;i<=max;i++)chips+='<span class="m30-chip'+(i===MN.mines?" on":"")+'" data-n="'+i+'">'+i+" 💣</span>";
-  MS.querySelector(".m30-body").innerHTML=
-    '<div class="m30-tabs">'+
-    '<span class="m30-tab'+(MN.grid==="3"?" on":"")+'" data-g="3">3×3</span>'+
-    '<span class="m30-tab'+(MN.grid==="5"?" on":"")+'" data-g="5">5×5</span>'+
-    '<span class="m30-tab'+(MN.grid==="7"?" on":"")+'" data-g="7">7×7</span></div>'+
-    '<div class="m30-chips">'+chips+'</div>'+
-    '<div class="m30-betrow"><span class="m30-bbtn" data-d="-10">−</span><span class="m30-betval">'+MN.bet+' ⭐</span><span class="m30-bbtn" data-d="10">+</span></div>'+
-    '<div class="m30-info" id="m30-mn-info"></div>'+
-    '<button class="m30-go" id="m30-mn-go">Играть</button>';
-  qa("#m30-mines .m30-tab").forEach(function(t){t.onclick=function(){MN.grid=t.dataset.g;MN.mines=1;mnDrawSetup()}});
-  qa("#m30-mines .m30-chip").forEach(function(c){c.onclick=function(){MN.mines=parseInt(c.dataset.n,10);mnDrawSetup()}});
-  qa("#m30-mines .m30-bbtn").forEach(function(b){b.onclick=function(){MN.bet=Math.max(1,Math.min(500,MN.bet+parseInt(b.dataset.d,10)));mnDrawSetup()}});
-  q("#m30-mn-go").onclick=mnGo;
+  for(i=1;i<=max;i++)chips+='<span class="m31-chip'+(i===MN.mines?" on":"")+'" data-n="'+i+'">'+i+" 💣</span>";
+  var BCH=[5,10,25,50,100,250,500],bch="";
+  BCH.forEach(function(v){bch+='<span class="m31-chip'+(v===MN.bet?" on":"")+'" data-b="'+v+'">'+v+" ⭐</span>"});
+  MS.querySelector(".m31-body").innerHTML=
+    '<div class="m31-tabs"><span class="m31-tab'+(MN.grid==="3"?" on":"")+'" data-g="3">3×3</span><span class="m31-tab'+(MN.grid==="5"?" on":"")+'" data-g="5">5×5</span><span class="m31-tab'+(MN.grid==="7"?" on":"")+'" data-g="7">7×7</span></div>'+
+    '<div class="m31-chips">'+chips+'</div>'+
+    '<div class="m31-chips">'+bch+'</div>'+
+    '<div class="m31-betrow"><span class="m31-bbtn" data-d="-5">−</span><span class="m31-betval" id="m31-bv">'+MN.bet+' ⭐</span><span class="m31-bbtn" data-d="5">+</span></div>'+
+    '<div class="m31-info" id="m31-mn-info"></div>'+
+    '<button class="m31-go" id="m31-mn-go">Играть</button>';
+  qa("#m31-mines .m31-tab").forEach(function(t){t.onclick=function(){MN.grid=t.dataset.g;MN.mines=1;mnSetup()}});
+  qa("#m31-mines .m31-chip").forEach(function(c){c.onclick=function(){
+    if(c.dataset.n){MN.mines=+c.dataset.n}else{MN.bet=+c.dataset.b}
+    mnSetup()}});
+  qa("#m31-mines .m31-bbtn").forEach(function(b){b.onclick=function(){MN.bet=Math.max(1,Math.min(500,MN.bet+ +b.dataset.d));mnSetup()}});
+  q("#m31-mn-go").onclick=function(){
+    post("/api/mines/start",{initData:ID,mines:MN.mines,bet:MN.bet,grid:MN.grid}).then(function(r){
+      if(!r||!r.ok){toast(er(r),1);return}
+      MN.game={mines:r.game.mines,bet:r.game.bet,cells:r.game.cells};MN.picked=[];
+      var w=MS.querySelector(".wal");if(w&&r.stars!=null)w.textContent="⭐ "+r.stars;
+      mnPlay();
+    });
+  };
   var safe=mnCells()-MN.mines,lad=[],lim=Math.min(3,safe);
   for(i=1;i<=lim;i++)lad.push(i+"-я ×"+mnMult(MN.mines,i,mnCells()).toFixed(2));
   lad.push("макс ×"+mnMult(MN.mines,safe,mnCells()).toFixed(2));
-  q("#m30-mn-info").textContent="Мин: "+MN.mines+" · "+lad.join(" · ");
+  q("#m31-mn-info").textContent="Мин: "+MN.mines+" · "+lad.join(" · ");
 }
-function mnGo(){
-  post("/api/mines/start",{initData:ID,mines:MN.mines,bet:MN.bet,grid:MN.grid}).then(function(r){
-    if(!r||!r.ok){toast(er(r),1);return}
-    MN.game={mines:r.game.mines,bet:r.game.bet,cells:r.game.cells};MN.picked=[];
-    var w=MS.querySelector(".m30-wal");if(w&&r.stars!=null)w.textContent="⭐ "+r.stars;
-    mnDrawPlay();
-  });
-}
-function mnDrawPlay(){
+function mnPlay(){
   if(!MS||!MN.game)return;
   var c=MN.game.cells,side=Math.round(Math.sqrt(c)),cells="",i;
-  for(i=0;i<c;i++)cells+='<span class="m30-cell'+(MN.picked.indexOf(i)>=0?" gem":"")+'" data-i="'+i+'">'+(MN.picked.indexOf(i)>=0?"💎":"")+"</span>";
+  for(i=0;i<c;i++)cells+='<span class="m31-cell'+(MN.picked.indexOf(i)>=0?" gem":"")+'" data-i="'+i+'">'+(MN.picked.indexOf(i)>=0?"💎":"")+"</span>";
   var m=mnMult(MN.game.mines,MN.picked.length,c);
-  MS.querySelector(".m30-body").innerHTML=
-    '<div class="m30-info">Мин: '+MN.game.mines+' · Ставка: '+MN.game.bet+' ⭐ · Текущий ×'+m.toFixed(2)+'</div>'+
-    '<div class="m30-fld" style="grid-template-columns:repeat('+side+',64px)">'+cells+'</div>'+
-    '<button class="m30-go take" id="m30-mn-take">Забрать '+Math.floor(MN.game.bet*m)+' ⭐</button>';
-  qa("#m30-mines .m30-cell").forEach(function(cell){
-    cell.onclick=function(){
-      var i=parseInt(cell.dataset.i,10);
-      if(MN.picked.indexOf(i)>=0||MN.busy)return;
-      MN.busy=true;
-      post("/api/mines/pick",{initData:ID,cell:i}).then(function(r){
-        MN.busy=false;
-        if(!r){toast("Ошибка связи",1);return}
-        if(r.boom){
-          cell.classList.add("boom");cell.textContent="💣";
-          mnPos(r.seed,r.minesN,MN.game.cells).then(function(pos){
-            qa("#m30-mines .m30-cell").forEach(function(cc){
-              var k=parseInt(cc.dataset.i,10);
-              if(pos.indexOf(k)>=0){cc.classList.add("boom");cc.textContent="💣"}else cc.classList.add("dim");
-            });
-          });
-          toast("💥 Взрыв! −"+MN.game.bet+" ⭐",1);
-          setTimeout(function(){MN.game=null;MN.picked=[];mnDrawSetup()},1800);
-        }else{
-          MN.picked.push(i);cell.classList.add("gem");cell.textContent="💎";
-          var m2=mnMult(MN.game.mines,MN.picked.length,MN.game.cells);
-          var tk=q("#m30-mn-take");if(tk)tk.textContent="Забрать "+Math.floor(MN.game.bet*m2)+" ⭐";
-          var inf=MS.querySelector(".m30-info");
-          if(inf)inf.textContent="Мин: "+MN.game.mines+" · Ставка: "+MN.game.bet+" ⭐ · Текущий ×"+m2.toFixed(2);
-        }
-      });
-    };
-  });
-  var take=q("#m30-mn-take");
-  if(take)take.onclick=function(){
+  MS.querySelector(".m31-body").innerHTML=
+    '<div class="m31-info" id="m31-mn-i">Мин: '+MN.game.mines+' · Ставка: '+MN.game.bet+' ⭐ · Текущий ×'+m.toFixed(2)+'</div>'+
+    '<div class="m31-fld" style="grid-template-columns:repeat('+side+',1fr)">'+cells+'</div>'+
+    '<button class="m31-go take" id="m31-take">Забрать '+Math.floor(MN.game.bet*m)+' ⭐</button>';
+  qa("#m31-mines .m31-cell").forEach(function(cell){cell.onclick=function(){
+    var i=+cell.dataset.i;
+    if(MN.picked.indexOf(i)>=0||MN.busy)return;MN.busy=true;
+    post("/api/mines/pick",{initData:ID,cell:i}).then(function(r){
+      MN.busy=false;
+      if(!r){toast(er(r),1);return}
+      if(r.boom){cell.classList.add("boom");cell.textContent="💣";
+        mnPos(r.seed,r.minesN,c).then(function(pos){qa("#m31-mines .m31-cell").forEach(function(cc){var k=+cc.dataset.i;if(pos.indexOf(k)>=0){cc.classList.add("boom");cc.textContent="💣"}else cc.classList.add("dim")})});
+        toast("💥 Взрыв! −"+MN.game.bet+" ⭐",1);
+        setTimeout(function(){MN.game=null;MN.picked=[];mnSetup()},1800);
+      }else{MN.picked.push(i);cell.classList.add("gem");cell.textContent="💎";
+        var m2=mnMult(MN.game.mines,MN.picked.length,c);
+        var tk=q("#m31-take");if(tk)tk.textContent="Забрать "+Math.floor(MN.game.bet*m2)+" ⭐";
+        var inf=q("#m31-mn-i");if(inf)inf.textContent="Мин: "+MN.game.mines+" · Ставка: "+MN.game.bet+" ⭐ · Текущий ×"+m2.toFixed(2);
+      }
+    });
+  }});
+  var take=q("#m31-take");
+  take.onclick=function(){
     post("/api/mines/cashout",{initData:ID}).then(function(r){
       if(!r||!r.ok){toast(er(r),1);return}
-      qa("#m30-mines .m30-cell").forEach(function(cc){
-        var k=parseInt(cc.dataset.i,10);
-        if((r.mines||[]).indexOf(k)>=0){cc.classList.add("boom");cc.textContent="💣"}
-      });
-      toast("✅ Забрал "+r.win+" ⭐ (×"+r.mult.toFixed(2)+")");
-      flyStars(r.win);
-      var w=MS.querySelector(".m30-wal");if(w&&r.stars!=null)w.textContent="⭐ "+r.stars;
-      MN.game=null;MN.picked=[];
-      setTimeout(mnDrawSetup,1800);
+      qa("#m31-mines .m31-cell").forEach(function(cc){var k=+cc.dataset.i;if((r.mines||[]).indexOf(k)>=0){cc.classList.add("boom");cc.textContent="💣"}});
+      toast("✅ Забрал "+r.win+" ⭐ (×"+r.mult.toFixed(2)+")");flyStars(r.win);
+      var w=MS.querySelector(".wal");if(w&&r.stars!=null)w.textContent="⭐ "+r.stars;
+      MN.game=null;MN.picked=[];setTimeout(mnSetup,1800);
     });
   };
 }
 
-/* ---- LolPop карточка ---- */
+/* ===== LOLPOP ===== */
 var LPST=null;
-function lpRender(){
-  var card=q("#lp30");if(!card||!LPST)return;
-  var now=Date.now(),start=LPST.start*1000,end=LPST.end*1000,me=LPST.me||{};
-  function fmt(ms){var s=Math.max(0,Math.floor(ms/1000)),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
-    return (d?d+" д ":"")+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
-  var h="";
-  if(now<start){
-    h='<div class="lp-t">🎁 Охота за NFT LolPop</div><div class="lp-cd">старт через '+fmt(start-now)+'</div>'+
-      '<div class="lp-s">Квалификация: '+Math.min(me.qual||0,LPST.qualNeed)+' / '+LPST.qualNeed+'</div>'+
-      '<div class="lp-bar"><div class="lp-fill" style="width:'+Math.min(100,(me.qual||0)/LPST.qualNeed*100)+'%"></div></div>'+
-      '<div class="lp-s">'+((me.qual||0)>=LPST.qualNeed?"✅ Ты в розыгрыше!":"Забеги 600+, краш x3+, мины 8+, арена")+'</div>';
-  }else if(now<end){
-    var body=(me.chain||[]).map(function(t){return '<div class="lp-task'+(t.done?" ok":"")+'">'+(t.done?"✓":"•")+" "+t.txt+"</div>"}).join("");
-    h='<div class="lp-t">🎁 Охота за LolPop · день '+Math.min((LPST.day||0)+1,7)+' из 7</div><div class="lp-cd">'+fmt(end-now)+'</div>'+
-      '<div class="lp-tk">🎟 '+(me.tickets||0)+'</div>'+body+
-      (LPST.top||[]).map(function(p,i){return '<div class="lp-row"><span>'+(i+1)+". "+p.name+"</span><b>🎟 "+p.tickets+"</b></div>"}).join("");
-  }else{
-    h='<div class="lp-t">🎁 Охота за LolPop</div>'+
-      (LPST.winner&&LPST.winner.name&&LPST.winner.name!=="—"?'<div class="lp-win">🏆 Победитель: '+LPST.winner.name+"</div>":'<div class="lp-s">Розыгрыш выполнен</div>')+
-      '<div class="lp-s">Твоих билетов: '+(me.tickets||0)+'</div>';
-  }
-  card.innerHTML=h;
-}
 setInterval(function(){
   post("/api/lolpop",{initData:ID}).then(function(r){
-    if(r&&r.ok){LPST=r;lpRender()}
-    else if(!LPST&&q("#lp30")){q("#lp30").innerHTML='<div class="lp-t">🎁 Охота за NFT LolPop</div><div class="lp-s">обнови bot.py и перезапусти сервер</div>'}
+    if(r&&r.ok){LPST=r;lpR()}
+    else if(!LPST&&q("#lp31")){q("#lp31").innerHTML='<div class="t">🎁 Охота за NFT LolPop</div><div class="s">сервер старый — обнови bot.py</div>'}
   });
 },15000);
-
-/* ---- нижняя навигация ---- */
-function clickBtn(words){
-  return function(){
-    var found=null;
-    qa("#menu .btn").forEach(function(b){
-      var t=(b.textContent||"").toLowerCase();
-      for(var i=0;i<words.length;i++)if(t.indexOf(words[i])>=0)found=b;
-    });
-    if(found)found.click();else toast("Раздел скоро откроется 🐻");
-  };
-}
-if(!q("#m30-nav")){
-  var nav=document.createElement("div");nav.id="m30-nav";
-  [["Игры","🎮",function(){qa(".modal").forEach(function(m){m.style.display="none"});if(MS)MS.style.display="none"}],
-   ["Конкурсы","🎁",function(){var c=q("#lp30");if(c){c.click();toast("Розыгрыш NFT LolPop 🎟")}else clickBtn(["подар"])()}],
-   ["Задания","📋",clickBtn(["задани","бонус"])],
-   ["Турнир","🏆",clickBtn(["лидер","турнир"])],
-   ["Профиль","👤",clickBtn(["статист","профиль"])]
-  ].forEach(function(it){
-    var d=document.createElement("div");d.className="m30-nv";
-    d.innerHTML="<span>"+it[1]+"</span>"+it[0];
-    d.onclick=function(){qa("#m30-nav .m30-nv").forEach(function(x){x.classList.remove("on")});d.classList.add("on");it[2]()};
-    nav.appendChild(d);
-  });
-  document.body.appendChild(nav);
+function lpR(){
+  var c=q("#lp31");if(!c||!LPST)return;
+  var now=Date.now(),s=LPST.start*1000,e=LPST.end*1000,me=LPST.me||{};
+  function f(ms){var x=Math.max(0,Math.floor(ms/1000)),d=Math.floor(x/86400),h=Math.floor(x%86400/3600),m=Math.floor(x%3600/60);return(d?d+" д ":"")+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(x%60).padStart(2,"0")}
+  var h="";
+  if(now<s){h='<div class="t">🎁 Охота за NFT LolPop</div><div class="cd">старт через '+f(s-now)+'</div><div class="s">Квалификация: '+Math.min(me.qual||0,LPST.qualNeed)+' / '+LPST.qualNeed+'</div><div class="bar"><div class="fill" style="width:'+Math.min(100,(me.qual||0)/LPST.qualNeed*100)+'%"></div></div><div class="s">'+((me.qual||0)>=LPST.qualNeed?"✅ Ты в розыгрыше!":"Забеги 600+, краш x3+, мины 8+, арена")+'</div>'}
+  else if(now<e){h='<div class="t">🎁 Охота за LolPop · день '+Math.min((LPST.day||0)+1,7)+' из 7</div><div class="cd">'+f(e-now)+'</div><div class="tkw"><span class="tk">🎟 '+(me.tickets||0)+'</span></div>'+((me.chain||[]).map(function(t){return '<div class="s" style="color:'+(t.done?"#6ef58a":"#c9b8e8")+'">'+(t.done?"✓":"•")+" "+t.txt+"</div>"}).join(""))+"</div>"}
+  else{h='<div class="t">🎁 Охота за LolPop</div>'+(LPST.winner&&LPST.winner.name&&LPST.winner.name!=="—"?'<div class="cd">🏆 Победитель: '+LPST.winner.name+"</div>":'<div class="s">Розыгрыш выполнен</div>')+'<div class="s">Твоих билетов: '+(me.tickets||0)+"</div>"}
+  c.innerHTML=h;
 }
 
-/* ---- перехват кнопки «Мины» ---- */
-setInterval(function(){
+/* ===== ПЕРЕХВАТ КНОПКИ «МИНЫ» (гасим базовый модал) ===== */
+function hookMines(){
   qa("#menu .btn").forEach(function(b){
-    if(b.__mn30)return;
+    if(b.__mn31)return;
     if((b.textContent||"").toLowerCase().indexOf("мины")>=0){
-      b.__mn30=1;
-      b.addEventListener("click",function(e){e.stopImmediatePropagation();setTimeout(mnOpen,40)},true);
+      b.__mn31=1;b.removeAttribute("onclick");
+      b.onclick=function(e){e.preventDefault();mnOpen()};
     }
   });
-},800);
+}
+hookMines();setInterval(hookMines,1000);
 })();
 </script>
-<!-- ===== /MISHKA UPGRADES · ПАКЕТ 30 · ФИНАЛ ===== -->
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 31 · РАБОЧАЯ СБОРКА ===== -->
 </body>
 </html>
