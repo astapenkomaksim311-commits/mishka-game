@@ -3875,8 +3875,15 @@ scanInventory();setInterval(scanInventory,3000);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 25 · ВОЗВРАТ К РОДНОМУ ===== -->
-<!-- ===== MISHKA UPGRADES · ПАКЕТ 35 (v3) · КРАШ ФИНАЛ + ГОЛОС НА ВСЕХ УСТРОЙСТВАХ ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 36 · КРАШ ФИНАЛ: БОЛЬШАЯ РАКЕТА+МИЛЫЙ МИШКА+КОНФЕТТИ+ФОНК ===== -->
 <style>
+/* Меню: две колонки, полные подписи */
+#menu{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;align-content:center;justify-items:stretch;padding:40px 14px 20px!important}
+#menu h1,#menu .tagline,#menu .rec-line{grid-column:1/-1;margin:0 0 6px}
+#menu .btn{width:100%;max-width:none;margin:0;font-size:12.5px;padding:11px 6px;white-space:normal;word-break:break-word;border-radius:13px}
+#menu .btn-row{display:contents}
+#menu .btn-row .btn{width:100%}
+/* Краш: синее небо + светящийся икс */
 #crash-screen{background:radial-gradient(ellipse at 50% 22%,#152250 0%,#0a1230 52%,#05070f 100%)!important}
 #cr-mult:not(.boom){color:#7ecbff!important;text-shadow:0 0 16px rgba(110,190,255,.95),0 0 44px rgba(90,170,255,.55)!important}
 #cr-online{background:#111a38!important;border-color:#2a3f7a!important;color:#7ecbff!important}
@@ -3885,23 +3892,16 @@ scanInventory();setInterval(scanInventory,3000);
 #cr-timerfill{background:linear-gradient(90deg,#7ecbff,#3a6bd8)!important}
 #cr-bets{border-color:#26355e!important}
 #cr-bets .cb-head{color:#8fa8d8!important}
-#m-bubble{position:fixed;z-index:9999;left:50%;top:24%;transform:translateX(-50%) scale(.6);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
-#m-bubble.show{opacity:1;transform:translateX(-50%) scale(1)}
-#m-bubble .mb-card{background:rgba(13,20,48,.94);border:2px solid #3a5aa8;border-radius:20px;padding:10px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 30px rgba(0,0,0,.6)}
-#m-bubble .mb-txt{color:#cfe4ff;font-weight:bold;font-size:14px;max-width:200px}
-#m-bear .mb-eye{animation:mbBlink 3.4s infinite}
-@keyframes mbBlink{0%,94%,100%{transform:scaleY(1)}96%,98%{transform:scaleY(.08)}}
-#m-bear .mb-brow{transition:transform .15s}
-#m-bear.talk .mb-brow{transform:translateY(-5px)}
-#m-bear .mb-mouth{transform-origin:35px 47px;animation:none}
-#m-bear.talk .mb-mouth{animation:mbTalk .18s infinite alternate}
-@keyframes mbTalk{from{transform:scaleY(.35)}to{transform:scaleY(1.15)}}
+/* Кнопка музыки */
+#m-music{position:fixed;left:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:80;width:44px;height:44px;border-radius:50%;background:rgba(20,28,58,.85);border:2px solid #3a5aa8;color:#cfe4ff;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.5);pointer-events:auto}
+/* Конфетти-холст */
+#m-confetti{position:absolute;inset:0;z-index:5;pointer-events:none}
 </style>
 <script>
 (function(){
 "use strict";
 
-/* 1. Синее ночное небо на холсте */
+/* ── 1. Синее ночное небо на холсте ── */
 var GRN={"#183512":"#1c2a5e","#0a1806":"#0c1436","#040a02":"#05070f","#dfffe0":"#e8efff"};
 function remap(s){
   if(typeof s!=="string")return s;
@@ -3919,75 +3919,232 @@ try{
   Object.defineProperty(CanvasRenderingContext2D.prototype,"fillStyle",{get:dFS.get,set:function(v){dFS.set.call(this,remap(v))}});
 }catch(e){}
 
-/* 2. Ракета: размер, цвет, мишка сверху; моргание, брови, рот */
+/* ── 2. БОЛЬШАЯ РАКЕТА + МИЛЫЙ МИШКА (уши, лапы, ножки, моргание) ──
+   Подъём с каждым иксом: lift растёт от множителя в #cr-mult */
 window.drawRocket=function(c,x,y,tilt,scale){
-  c.save();c.translate(x,y);c.rotate(tilt);c.scale(scale,scale);
+  if(window._mCrBoom)return; /* при буме ракету не рисуем — будет конфетти */
+  var lift=Math.min(46,Math.max(0,(window._mCrMult||1)-1)*3.6);
+  c.save();c.translate(x,y-lift);c.rotate(tilt);c.scale(scale*1.35,scale*1.35);
   var t=performance.now();
-  var fl=1+Math.random()*.4;
-  var fg=c.createLinearGradient(-26,0,-58*fl,0);
+  /* пламя двигателя */
+  var fl=1+Math.random()*.45;
+  var fg=c.createLinearGradient(-26,0,-60*fl,0);
   fg.addColorStop(0,"rgba(255,240,160,.95)");
-  fg.addColorStop(.5,"rgba(255,140,40,.75)");
+  fg.addColorStop(.5,"rgba(255,140,40,.8)");
   fg.addColorStop(1,"rgba(255,60,20,0)");
   c.fillStyle=fg;
-  c.beginPath();c.moveTo(-26,-6);c.quadraticCurveTo(-46,0,-58*fl,0);c.quadraticCurveTo(-46,4,-26,8);c.closePath();c.fill();
-  c.fillStyle="#e8925a";c.beginPath();c.ellipse(-30,0,10,14,0,0,6.28);c.fill();
-  c.fillStyle="#3d4a55";c.beginPath();c.ellipse(-36,0,4,9,0,0,6.28);c.fill();
-  var bg=c.createLinearGradient(0,-24,0,24);
+  c.beginPath();c.moveTo(-26,-7);c.quadraticCurveTo(-48,0,-60*fl,0);c.quadraticCurveTo(-48,5,-26,9);c.closePath();c.fill();
+  /* сопло */
+  c.fillStyle="#e8925a";c.beginPath();c.ellipse(-30,0,11,15,0,0,6.28);c.fill();
+  c.fillStyle="#3d4a55";c.beginPath();c.ellipse(-37,0,4.5,10,0,0,6.28);c.fill();
+  /* корпус */
+  var bg=c.createLinearGradient(0,-25,0,25);
   bg.addColorStop(0,"#5fe3c0");bg.addColorStop(.55,"#2ec4a0");bg.addColorStop(1,"#17907a");
-  c.fillStyle=bg;c.beginPath();c.ellipse(4,0,34,23,0,0,6.28);c.fill();
+  c.fillStyle=bg;c.beginPath();c.ellipse(4,0,35,24,0,0,6.28);c.fill();
+  /* красные ленты */
   c.strokeStyle="#ff6b6b";c.lineWidth=7;c.lineCap="round";
-  c.beginPath();c.moveTo(8,-20);c.quadraticCurveTo(30,-30,38,-26);c.stroke();
-  c.beginPath();c.moveTo(12,20);c.quadraticCurveTo(34,30,42,26);c.stroke();
+  c.beginPath();c.moveTo(8,-21);c.quadraticCurveTo(30,-31,39,-27);c.stroke();
+  c.beginPath();c.moveTo(12,21);c.quadraticCurveTo(34,31,43,27);c.stroke();
+  /* блики и иллюминатор */
   c.fillStyle="rgba(255,255,255,.85)";
-  c.beginPath();c.ellipse(16,-4,10,6,-.4,0,6.28);c.fill();
-  c.beginPath();c.ellipse(22,6,8,4.5,-.4,0,6.28);c.fill();
-  c.fillStyle="#ffffff";c.beginPath();c.ellipse(-2,2,10,10,0,0,6.28);c.fill();
-  c.fillStyle="#0e2a4a";c.beginPath();c.ellipse(-2,2,6.5,6.5,0,0,6.28);c.fill();
-  c.fillStyle="rgba(255,255,255,.55)";c.beginPath();c.ellipse(-4,-.5,2.2,2.2,0,0,6.28);c.fill();
-  /* МИШКА */
-  var bl=(t%3400)<130;
-  var surp=window._mSurprise?1:0;
-  var talk=window._mSpeaking?1:0;
-  var mo=talk?(.3+.7*Math.abs(Math.sin(t/95))):0;
+  c.beginPath();c.ellipse(17,-4,10,6,-.4,0,6.28);c.fill();
+  c.beginPath();c.ellipse(23,6,8,4.5,-.4,0,6.28);c.fill();
+  c.fillStyle="#ffffff";c.beginPath();c.ellipse(-2,3,10,10,0,0,6.28);c.fill();
+  c.fillStyle="#0e2a4a";c.beginPath();c.ellipse(-2,3,6.5,6.5,0,0,6.28);c.fill();
+  c.fillStyle="rgba(255,255,255,.55)";c.beginPath();c.ellipse(-4,.5,2.2,2.2,0,0,6.28);c.fill();
+  /* искры позади */
+  c.fillStyle="rgba(255,200,90,"+(.3+Math.random()*.4)+")";
+  c.beginPath();c.arc(-46-fl*6,(Math.random()*16-8),2.2,0,6.28);c.fill();
+  c.beginPath();c.arc(-56-fl*10,(Math.random()*20-10),1.6,0,6.28);c.fill();
+  /* ── МИШКА на корпусе ── */
+  var blink=(t%3200)<130;
+  var earW=Math.sin(t/420)*.14;
+  var legS=Math.sin(t/500)*2.2;
+  /* тело за головой */
   c.fillStyle="#a9743f";
-  c.beginPath();c.ellipse(2,-20,12,9,0,0,6.28);c.fill();
-  c.beginPath();c.arc(2,-30,10,0,6.28);c.fill();
-  c.beginPath();c.arc(-6,-38,4,0,6.28);c.fill();
-  c.beginPath();c.arc(10,-38,4,0,6.28);c.fill();
+  c.beginPath();c.ellipse(1,-19,13,10,0,0,6.28);c.fill();
+  /* ножки свисают */
+  c.fillStyle="#8d5f31";
+  c.beginPath();c.ellipse(-3,-11+legS*.3,3.4,5.2,.3,0,6.28);c.fill();
+  c.beginPath();c.ellipse(7,-11-legS*.3,3.4,5.2,-.3,0,6.28);c.fill();
   c.fillStyle="#c68d52";
-  c.beginPath();c.ellipse(-6,-38,2,2,0,0,6.28);c.fill();c.beginPath();c.ellipse(10,-38,2,2,0,0,6.28);c.fill();
-  c.beginPath();c.ellipse(2,-27,5.5,4,0,0,6.28);c.fill();
+  c.beginPath();c.ellipse(-3,-8+legS*.3,2,2.4,.3,0,6.28);c.fill();
+  c.beginPath();c.ellipse(7,-8-legS*.3,2,2.4,-.3,0,6.28);c.fill();
+  /* голова */
+  c.fillStyle="#a9743f";c.beginPath();c.arc(2,-31,11.5,0,6.28);c.fill();
+  /* уши с шевелением */
+  c.save();c.translate(-7,-40);c.rotate(earW);c.fillStyle="#a9743f";c.beginPath();c.arc(0,0,4.4,0,6.28);c.fill();c.fillStyle="#c68d52";c.beginPath();c.arc(0,0,2.2,0,6.28);c.fill();c.restore();
+  c.save();c.translate(11,-40);c.rotate(-earW);c.fillStyle="#a9743f";c.beginPath();c.arc(0,0,4.4,0,6.28);c.fill();c.fillStyle="#c68d52";c.beginPath();c.arc(0,0,2.2,0,6.28);c.fill();c.restore();
+  /* мордочка */
+  c.fillStyle="#c68d52";c.beginPath();c.ellipse(2,-27.5,6.2,4.6,0,0,6.28);c.fill();
+  c.fillStyle="#2b1a0d";c.beginPath();c.ellipse(2,-29.5,1.7,1.2,0,0,6.28);c.fill();
+  c.strokeStyle="#2b1a0d";c.lineWidth=1;
+  c.beginPath();c.moveTo(2,-28.4);c.lineTo(2,-27.2);c.stroke();
+  c.beginPath();c.arc(2,-27.2,2,.3,Math.PI-.3);c.stroke();
+  /* глаза с бликами и морганием */
+  var eh=blink?.15:1;
   c.fillStyle="#2b1a0d";
-  c.beginPath();c.ellipse(2,-29,1.5,1.1,0,0,6.28);c.fill();
-  var eh=bl?.15:1;
-  c.save();c.translate(-2,-32.5);c.scale(1,eh);c.beginPath();c.arc(0,0,1.7,0,6.28);c.fill();c.restore();
-  c.save();c.translate(6,-32.5);c.scale(1,eh);c.beginPath();c.arc(0,0,1.7,0,6.28);c.fill();c.restore();
+  c.save();c.translate(-2.6,-34);c.scale(1,eh);c.beginPath();c.arc(0,0,2,0,6.28);c.fill();c.restore();
+  c.save();c.translate(6.6,-34);c.scale(1,eh);c.beginPath();c.arc(0,0,2,0,6.28);c.fill();c.restore();
   c.fillStyle="#fff";
-  c.beginPath();c.arc(-1.5,-33.1,.5,0,6.28);c.fill();c.beginPath();c.arc(6.5,-33.1,.5,0,6.28);c.fill();
-  c.strokeStyle="#5a3a1c";c.lineWidth=1.3;c.lineCap="round";
-  var by=-35.6-surp*2.2;
-  c.beginPath();c.moveTo(-4.2,by+(surp?1.5:0));c.quadraticCurveTo(-2,by-1.4-surp,-0.2,by+(surp?1.5:0));c.stroke();
-  c.beginPath();c.moveTo(4.2,by+(surp?1.5:0));c.quadraticCurveTo(6,by-1.4-surp,8.2,by+(surp?1.5:0));c.stroke();
-  if(talk){
-    c.fillStyle="#3a1610";
-    c.beginPath();c.ellipse(2,-24.5,2.6,1+3.2*mo,0,0,6.28);c.fill();
-    c.fillStyle="#c0392b";c.beginPath();c.ellipse(2,-23.2+1.4*mo,1.4,.8+1.4*mo,0,0,6.28);c.fill();
-  }else{
-    c.strokeStyle="#3a1610";c.lineWidth=1.2;
-    c.beginPath();c.arc(2,-23.5,2.2,.25,Math.PI-.25);c.stroke();
-  }
+  c.beginPath();c.arc(-2,-34.7,.6,0,6.28);c.fill();
+  c.beginPath();c.arc(7.2,-34.7,.6,0,6.28);c.fill();
+  /* румянец */
+  c.fillStyle="rgba(255,140,120,.35)";
+  c.beginPath();c.ellipse(-6,-29,2.2,1.4,0,0,6.28);c.fill();
+  c.beginPath();c.ellipse(10,-29,2.2,1.4,0,0,6.28);c.fill();
+  /* лапки держат корпус */
+  c.fillStyle="#8d5f31";
+  c.beginPath();c.ellipse(-8,-22,3.6,3,-.5,0,6.28);c.fill();
+  c.beginPath();c.ellipse(12,-22,3.6,3,.5,0,6.28);c.fill();
   c.restore();
 };
 
-/* 3. Убираем график с точками */
+/* ── 3. Конфетти вместо взрыва ── */
+var CV=null,CX=null,PART=[],rafId=null,prevBoom=false;
+function ensureConfetti(){
+  var wrap=document.getElementById("cr-cvwrap");
+  if(!wrap)return;
+  if(!CV){
+    CV=document.createElement("canvas");CV.id="m-confetti";CX=CV.getContext("2d");
+    wrap.appendChild(CV);
+  }
+  var dpr=Math.min(2,window.devicePixelRatio||1);
+  var w=wrap.clientWidth,h=wrap.clientHeight;
+  if(CV.width!==w*dpr||CV.height!==h*dpr){CV.width=w*dpr;CV.height=h*dpr;CV.style.width=w+"px";CV.style.height=h+"px"}
+}
+function boomConfetti(){
+  ensureConfetti();if(!CV)return;
+  var W=CV.width,H=CV.height,cx=W*.45,cy=H*.62;
+  var cols=["#ffd166","#ef476f","#06d6a0","#7ecbff","#c77dff","#ff8a5c","#fff"];
+  for(var i=0;i<140;i++){
+    var a=Math.random()*6.28,v=(Math.random()*.7+.3)*(W*.004+1.6);
+    PART.push({x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1.2,
+      s:3+Math.random()*6,r:Math.random()*6.28,vr:(Math.random()-.5)*.3,
+      c:cols[(Math.random()*cols.length)|0],life:1,shape:Math.random()<.5?0:1});
+  }
+  if(!rafId)tickConfetti();
+}
+function tickConfetti(){
+  rafId=requestAnimationFrame(tickConfetti);
+  if(!CX)return;
+  CX.clearRect(0,0,CV.width,CV.height);
+  for(var i=PART.length-1;i>=0;i--){
+    var p=PART[i];
+    p.x+=p.vx;p.y+=p.vy;p.vy+=.045;p.vx*=.985;p.r+=p.vr;p.life-=.011;
+    if(p.life<=0||p.y>CV.height+20){PART.splice(i,1);continue}
+    CX.save();CX.translate(p.x,p.y);CX.rotate(p.r);CX.globalAlpha=Math.max(0,Math.min(1,p.life*1.6));
+    CX.fillStyle=p.c;
+    if(p.shape){CX.beginPath();CX.arc(0,0,p.s*.6,0,6.28);CX.fill()}
+    else{CX.fillRect(-p.s/2,-p.s/4,p.s,p.s/2)}
+    CX.restore();
+  }
+  if(!PART.length){CX.clearRect(0,0,CV.width,CV.height);cancelAnimationFrame(rafId);rafId=null}
+}
+
+/* ── 4. Звуки: «пуф» на буме + фонк-луп ── */
+var AC=null,NOISE=null;
+function ensureAC(){
+  try{
+    if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();
+      NOISE=AC.createBuffer(1,AC.sampleRate*.4,AC.sampleRate);
+      var d=NOISE.getChannelData(0);
+      for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    }
+    if(AC.state==="suspended")AC.resume();
+  }catch(e){}
+}
+function popSound(){
+  try{
+    if(!AC)return;
+    var t=AC.currentTime;
+    var src=AC.createBufferSource();src.buffer=NOISE;
+    var f=AC.createBiquadFilter();f.type="lowpass";
+    f.frequency.setValueAtTime(3200,t);f.frequency.exponentialRampToValueAtTime(280,t+.32);
+    var g=AC.createGain();g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.34);
+    src.connect(f);f.connect(g);g.connect(AC.destination);src.start(t);src.stop(t+.36);
+    [660,520].forEach(function(fr,i){
+      var o=AC.createOscillator(),og=AC.createGain();
+      o.type="triangle";o.frequency.setValueAtTime(fr,t+.05+i*.09);
+      og.gain.setValueAtTime(.16,t+.05+i*.09);og.gain.exponentialRampToValueAtTime(.001,t+.3+i*.09);
+      o.connect(og);og.connect(AC.destination);o.start(t+.05+i*.09);o.stop(t+.34+i*.09);
+    });
+  }catch(e){}
+}
+/* Фонк-луп (собственный, синтезированный): 808 + колокол + хэты, 140 BPM */
+var musOn=false,musTimer=null,step=0,nextT=0;
+var MEL=[440,0,0,523.25,0,440,0,392,0,440,0,523.25,659.25,0,587.33,0];
+var STEP=60/140/2;
+function vKick(t){
+  var o=AC.createOscillator(),g=AC.createGain();
+  o.type="sine";o.frequency.setValueAtTime(165,t);o.frequency.exponentialRampToValueAtTime(44,t+.12);
+  g.gain.setValueAtTime(.95,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);
+  o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.32);
+}
+function vSnare(t){
+  var s=AC.createBufferSource();s.buffer=NOISE;
+  var f=AC.createBiquadFilter();f.type="bandpass";f.frequency.value=1900;
+  var g=AC.createGain();g.gain.setValueAtTime(.4,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);
+  s.connect(f);f.connect(g);g.connect(AC.destination);s.start(t);s.stop(t+.18);
+}
+function vHat(t){
+  var s=AC.createBufferSource();s.buffer=NOISE;
+  var f=AC.createBiquadFilter();f.type="highpass";f.frequency.value=7000;
+  var g=AC.createGain();g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);
+  s.connect(f);f.connect(g);g.connect(AC.destination);s.start(t);s.stop(t+.06);
+}
+function vBell(fr,t){
+  var o=AC.createOscillator(),g=AC.createGain(),f=AC.createBiquadFilter();
+  o.type="square";o.frequency.value=fr;
+  f.type="bandpass";f.frequency.value=1900;f.Q.value=3;
+  g.gain.setValueAtTime(.16,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);
+  o.connect(f);f.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.22);
+}
+function scheduleStep(s,t){
+  if(s===0||s===10)vKick(t);
+  if(s===8)vSnare(t);
+  if(s%2===0||s===7||s===15)vHat(t);
+  var m=MEL[s];if(m)vBell(m,t);
+}
+function musLoop(){
+  while(nextT<AC.currentTime+.12){scheduleStep(step%16,nextT);nextT+=STEP;step++}
+}
+function startMusic(){
+  try{
+    ensureAC();if(!AC)return;
+    if(musOn)return;
+    musOn=true;step=0;nextT=AC.currentTime+.05;
+    musTimer=setInterval(musLoop,40);
+    var b=document.getElementById("m-music");if(b)b.textContent="🔊";
+  }catch(e){}
+}
+function stopMusic(){
+  musOn=false;
+  if(musTimer){clearInterval(musTimer);musTimer=null}
+  try{if(AC)AC.suspend()}catch(e){}
+  var b=document.getElementById("m-music");if(b)b.textContent="🎵";
+}
+var MB=document.createElement("div");
+MB.id="m-music";MB.textContent="🎵";
+MB.addEventListener("click",function(e){e.stopPropagation();musOn?stopMusic():startMusic()});
+document.body.appendChild(MB);
+["pointerdown","touchstart","click"].forEach(function(ev){
+  document.addEventListener(ev,function(){ensureAC();if(!musOn)startMusic()},{once:true,passive:true});
+});
+document.addEventListener("visibilitychange",function(){
+  try{
+    if(!AC)return;
+    if(document.hidden)AC.suspend();
+    else if(musOn)AC.resume();
+  }catch(e){}
+});
+
+/* ── 5. Убираем график с точками ── */
 function killChart(){
   try{
     var cs=document.getElementById("crash-screen");
     var root=cs?(cs.closest(".modal")||document):document;
-    root.querySelectorAll("canvas:not(#cr-canvas)").forEach(function(el){el.style.display="none"});
-    ["cr-chart","cr-graph","cr-history","cr-lines","cr-track"].forEach(function(id){
-      var el=document.getElementById(id);if(el)el.style.display="none";
-    });
+    root.querySelectorAll("canvas:not(#cr-canvas):not(#m-confetti)").forEach(function(el){el.style.display="none"});
     if(cs&&cs.parentElement){
       root.querySelectorAll("[id]").forEach(function(el){
         var i=(el.id||"").toLowerCase();
@@ -3998,122 +4155,23 @@ function killChart(){
 }
 setInterval(killChart,900);
 
-/* 4. ГОЛОС МИШКИ — кроссплатформенно (iOS/Android/ПК) */
-var PH=[null,null,
-"Два икс... спокойно, мишка. Это только начало.",
-"Три икс. Так-так. Не суетись.",
-"Четыре... я всё вижу. Можно забирать.",
-"Пять икс! Уже неплохо, мишка.",
-"Шесть! Интересно становится...",
-"Семь! Сердце стучит быстрее!",
-"Восемь! Хватай, не жадничай!",
-"Девять! Это уже серьёзно!",
-"Десять! Красивая цифра. Решай быстрее!",
-"Одиннадцать! Небо приближается!",
-"Двенадцать! Да ты ракета, а не мишка!",
-"Тринадцать! Не бойся числа — забирай!",
-"Четырнадцать! Всё горячее и горячее!",
-"Пятнадцать! Полпути к легенде!",
-"Шестнадцать! Держись крепче!",
-"Семнадцать! Ракета поёт!",
-"Восемнадцать! Звёзды аплодируют!",
-"Девятнадцать! Ещё чуть-чуть!",
-"Двадцать! Ты легенда трасс, мишка!",
-"Двадцать один! Такого мало кто видел!",
-"Двадцать два! Руки не дрожат?!",
-"Двадцать три! Ракета ревёт!",
-"Двадцать четыре! На пределе!!!",
-"Двадцать пять! МАКСИМУМ! Ты бог краша!!!"];
-var HAS_TTS=!!(window.speechSynthesis&&window.SpeechSynthesisUtterance);
-var VOICES=[],V=null,voiceTries=0;
-function pickVoices(){
-  if(!HAS_TTS)return;
-  try{
-    var all=window.speechSynthesis.getVoices()||[];
-    if(!all.length&&voiceTries<20){voiceTries++;setTimeout(pickVoices,300);return}
-    VOICES=all.filter(function(v){return /ru/i.test(v.lang||"")||/ru/i.test(v.name||"")});
-    V=VOICES.find(function(v){return /yuri|maksim|pavel|dmitri|male/i.test(v.name||"")})||VOICES[0]||null;
-  }catch(e){}
-}
-pickVoices();
-try{if(HAS_TTS)window.speechSynthesis.onvoiceschanged=pickVoices}catch(e){}
-/* разблокировка звука: тап на телефоне, клик мышью на ПК */
-["pointerdown","touchstart","click"].forEach(function(ev){
-  document.addEventListener(ev,function(){
-    if(!HAS_TTS)return;
-    try{window.speechSynthesis.resume()}catch(e){}
-  },{passive:true});
-});
-try{document.addEventListener("visibilitychange",function(){
-  if(!document.hidden&&HAS_TTS){try{window.speechSynthesis.resume()}catch(e){}}
-})}catch(e){}
-
-/* медвежонок-«видео» */
-var BEAR=document.createElement("div");
-BEAR.id="m-bubble";
-BEAR.innerHTML='<div class="mb-card"><svg id="m-bear" width="70" height="64" viewBox="0 0 70 64">'+
-'<circle cx="14" cy="12" r="7" fill="#a9743f"/><circle cx="56" cy="12" r="7" fill="#a9743f"/>'+
-'<circle cx="14" cy="12" r="3.4" fill="#c68d52"/><circle cx="56" cy="12" r="3.4" fill="#c68d52"/>'+
-'<ellipse cx="35" cy="30" rx="24" ry="22" fill="#a9743f"/>'+
-'<ellipse cx="35" cy="38" rx="13" ry="9" fill="#c68d52"/>'+
-'<rect class="mb-brow" x="20" y="17" width="10" height="3" rx="1.5" fill="#5a3a1c"/>'+
-'<rect class="mb-brow" x="40" y="17" width="10" height="3" rx="1.5" fill="#5a3a1c"/>'+
-'<ellipse class="mb-eye" cx="26" cy="27" rx="3.4" ry="4.2" fill="#2b1a0d"/>'+
-'<ellipse class="mb-eye" cx="44" cy="27" rx="3.4" ry="4.2" fill="#2b1a0d"/>'+
-'<ellipse cx="35" cy="35" rx="3" ry="2" fill="#3a1610"/>'+
-'<ellipse class="mb-mouth" cx="35" cy="46" rx="7" ry="4" fill="#3a1610"/>'+
-'<ellipse cx="35" cy="46" rx="4" ry="2.2" fill="#c0392b"/>'+
-'</svg><div class="mb-txt" id="m-txt"></div></div>';
-document.body.appendChild(BEAR);
-var MTX=document.getElementById("m-txt"),MSVG=document.getElementById("m-bear");
-function showBear(txt){MTX.textContent=txt;BEAR.classList.add("show");MSVG.classList.add("talk")}
-function hideBear(){BEAR.classList.remove("show");MSVG.classList.remove("talk")}
-function speak(n){
-  var txt=PH[n];if(!txt)return;
-  window._mSpeaking=true;window._mSurprise=1;
-  showBear(txt);
-  var done=false;
-  function fin(){if(done)return;done=true;window._mSpeaking=false;hideBear()}
-  if(HAS_TTS){
-    try{
-      window.speechSynthesis.cancel();
-      var u=new SpeechSynthesisUtterance(txt);
-      u.lang="ru-RU";
-      var p=(n-2)/23;
-      u.volume=Math.round((0.3+p*0.55)*100)/100;
-      u.rate=0.92+p*0.3;
-      u.pitch=0.7-p*0.25;
-      if(V)u.voice=V;
-      u.onend=fin;u.onerror=fin;
-      window.speechSynthesis.speak(u);
-    }catch(e){fin()}
-  }
-  setTimeout(fin,Math.max(2600,txt.length*95));
-}
-
-/* 5. Триггер по иксам */
-var spoken={},lastFloor=1,prevVal=1;
-function parseMult(){
-  var el=document.getElementById("cr-mult");if(!el)return 0;
-  var m=(el.textContent||"").replace(",",".").match(/x\s*([0-9.]+)/i);
-  return m?parseFloat(m[1]):0;
-}
+/* ── 6. Пульс: читаем икс, ловим бум, поднимаем ракету ── */
 setInterval(function(){
   try{
+    var el=document.getElementById("cr-mult");
     var cs=document.getElementById("crash-screen");
-    if(!cs||getComputedStyle(cs).display==="none"){spoken={};lastFloor=1;prevVal=1;return}
-    var v=parseMult();if(!v)return;
-    if(v<=1.08&&prevVal>1.2){spoken={};lastFloor=1}
-    prevVal=v;
-    window._mSurprise=v>1.3?1:0;
-    var f=Math.floor(v);
-    if(f>=2&&f<=25&&f>lastFloor&&!spoken[f]&&!document.hidden){
-      spoken[f]=1;lastFloor=f;speak(f);
-    }
+    if(!el||!cs||getComputedStyle(cs).display==="none"){window._mCrMult=1;window._mCrBoom=false;return}
+    var m=(el.textContent||"").replace(",",".").match(/x\s*([0-9.]+)/i);
+    var v=m?parseFloat(m[1]):0;
+    if(v)window._mCrMult=v;
+    var boom=el.classList.contains("boom");
+    window._mCrBoom=boom;
+    if(boom&&!prevBoom){boomConfetti();popSound()}
+    prevBoom=boom;
   }catch(e){}
-},150);
+},120);
 })();
 </script>
-<!-- ===== /MISHKA UPGRADES · ПАКЕТ 35 (v3) · КРАШ ФИНАЛ ===== -->
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 36 ===== -->
 </body>
 </html>
