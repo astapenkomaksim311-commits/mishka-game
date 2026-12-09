@@ -1390,7 +1390,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     return
                 uid = str(user.get("id", ""))
                 try:
-                                        mines = int(data.get("mines") or 0)
+                    mines = int(data.get("mines") or 0)
                     bet = int(data.get("bet") or 0)
                     grid = str(data.get("grid") or "5")
                 except Exception:
