@@ -3875,7 +3875,7 @@ scanInventory();setInterval(scanInventory,3000);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 25 · ВОЗВРАТ К РОДНОМУ ===== -->
-<!-- ===== MISHKA UPGRADES · ПАКЕТ 34 · КРАШ КАК В v24: СИНЕЕ НЕБО + РИСОВАННАЯ РАКЕТА + ГОЛОС ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 35 · КРАШ ФИНАЛ: РАКЕТА+ЖИВОЙ МИШКА+ГОЛОС ПО ИКСАМ ===== -->
 <style>
 #crash-screen{background:radial-gradient(ellipse at 50% 22%,#152250 0%,#0a1230 52%,#05070f 100%)!important}
 #cr-mult:not(.boom){color:#7ecbff!important;text-shadow:0 0 16px rgba(110,190,255,.95),0 0 44px rgba(90,170,255,.55)!important}
@@ -3885,16 +3885,27 @@ scanInventory();setInterval(scanInventory,3000);
 #cr-timerfill{background:linear-gradient(90deg,#7ecbff,#3a6bd8)!important}
 #cr-bets{border-color:#26355e!important}
 #cr-bets .cb-head{color:#8fa8d8!important}
+#m-bubble{position:fixed;z-index:9999;left:50%;top:24%;transform:translateX(-50%) scale(.6);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+#m-bubble.show{opacity:1;transform:translateX(-50%) scale(1)}
+#m-bubble .mb-card{background:rgba(13,20,48,.94);border:2px solid #3a5aa8;border-radius:20px;padding:10px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+#m-bubble .mb-txt{color:#cfe4ff;font-weight:bold;font-size:14px;max-width:200px}
+#m-bear .mb-eye{animation:mbBlink 3.4s infinite}
+@keyframes mbBlink{0%,94%,100%{transform:scaleY(1)}96%,98%{transform:scaleY(.08)}}
+#m-bear .mb-brow{transition:transform .15s}
+#m-bear.talk .mb-brow{transform:translateY(-5px)}
+#m-bear .mb-mouth{transform-origin:35px 47px;animation:none}
+#m-bear.talk .mb-mouth{animation:mbTalk .18s infinite alternate}
+@keyframes mbTalk{from{transform:scaleY(.35)}to{transform:scaleY(1.15)}}
 </style>
 <script>
 (function(){
 "use strict";
-/* 1. Перекраска зелёных цветов холста в синие (только точные совпадения) */
+
+/* 1. Синее ночное небо на холсте */
 var GRN={"#183512":"#1c2a5e","#0a1806":"#0c1436","#040a02":"#05070f","#dfffe0":"#e8efff"};
 function remap(s){
   if(typeof s!=="string")return s;
-  var k=GRN[s.toLowerCase()];
-  if(k)return k;
+  var k=GRN[s.toLowerCase()];if(k)return k;
   if(s.indexOf("90,220,120")>=0)return s.replace(/90\s*,\s*220\s*,\s*120/,"80,130,255");
   return s;
 }
@@ -3905,14 +3916,13 @@ try{
     g.addColorStop=function(o,c){oAS(o,remap(c))};return g;
   };
   var dFS=Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype,"fillStyle");
-  Object.defineProperty(CanvasRenderingContext2D.prototype,"fillStyle",{
-    get:dFS.get,set:function(v){dFS.set.call(this,remap(v))}
-  });
+  Object.defineProperty(CanvasRenderingContext2D.prototype,"fillStyle",{get:dFS.get,set:function(v){dFS.set.call(this,remap(v))}});
 }catch(e){}
 
-/* 2. Ракета в стиле v24: бирюзовый корпус, мишка сверху */
+/* 2. Ракета точь-в-точь: размер, цвет, мишка сверху; моргание, брови, рот */
 window.drawRocket=function(c,x,y,tilt,scale){
   c.save();c.translate(x,y);c.rotate(tilt);c.scale(scale,scale);
+  var t=performance.now();
   var fl=1+Math.random()*.4;
   var fg=c.createLinearGradient(-26,0,-58*fl,0);
   fg.addColorStop(0,"rgba(255,240,160,.95)");
@@ -3934,49 +3944,171 @@ window.drawRocket=function(c,x,y,tilt,scale){
   c.fillStyle="#ffffff";c.beginPath();c.ellipse(-2,2,10,10,0,0,6.28);c.fill();
   c.fillStyle="#0e2a4a";c.beginPath();c.ellipse(-2,2,6.5,6.5,0,0,6.28);c.fill();
   c.fillStyle="rgba(255,255,255,.55)";c.beginPath();c.ellipse(-4,-.5,2.2,2.2,0,0,6.28);c.fill();
+  /* МИШКА: сидит на корпусе */
+  var bl=(t%3400)<130;                       /* моргание раз в 3.4 с */
+  var surp=window._mSurprise?1:0;            /* удивление в полёте */
+  var talk=window._mSpeaking?1:0;            /* говорит */
+  var mo=talk?(.3+.7*Math.abs(Math.sin(t/95))):0; /* открытость рта */
+  c.fillStyle="#a9743f";
+  c.beginPath();c.ellipse(2,-20,12,9,0,0,6.28);c.fill();
   c.fillStyle="#a9743f";
   c.beginPath();c.arc(2,-30,10,0,6.28);c.fill();
   c.beginPath();c.arc(-6,-38,4,0,6.28);c.fill();
   c.beginPath();c.arc(10,-38,4,0,6.28);c.fill();
+  c.fillStyle="#c68d52";c.beginPath();c.ellipse(-6,-38,2,2,0,0,6.28);c.fill();c.beginPath();c.ellipse(10,-38,2,2,0,0,6.28);c.fill();
   c.fillStyle="#c68d52";c.beginPath();c.ellipse(2,-27,5.5,4,0,0,6.28);c.fill();
-  c.fillStyle="#3a2412";
-  c.beginPath();c.arc(-2,-32,1.6,0,6.28);c.fill();
-  c.beginPath();c.arc(6,-32,1.6,0,6.28);c.fill();
-  c.beginPath();c.ellipse(2,-28.5,1.6,1.1,0,0,6.28);c.fill();
+  c.fillStyle="#2b1a0d";
+  c.beginPath();c.ellipse(2,-29,1.5,1.1,0,0,6.28);c.fill();
+  var eh=bl?.15:1;
+  c.fillStyle="#2b1a0d";
+  c.save();c.translate(-2,-32.5);c.scale(1,eh);c.beginPath();c.arc(0,0,1.7,0,6.28);c.fill();c.restore();
+  c.save();c.translate(6,-32.5);c.scale(1,eh);c.beginPath();c.arc(0,0,1.7,0,6.28);c.fill();c.restore();
+  c.fillStyle="#fff";
+  c.beginPath();c.arc(-1.5,-33.1,.5,0,6.28);c.fill();c.beginPath();c.arc(6.5,-33.1,.5,0,6.28);c.fill();
+  c.strokeStyle="#5a3a1c";c.lineWidth=1.3;c.lineCap="round";
+  var by=-35.6-surp*2.2;
+  c.beginPath();c.moveTo(-4.2,by+(surp?1.5:0));c.quadraticCurveTo(-2,by-1.4-surp,-0.2,by+(surp?1.5:0));c.stroke();
+  c.beginPath();c.moveTo(4.2,by+(surp?1.5:0));c.quadraticCurveTo(6,by-1.4-surp,8.2,by+(surp?1.5:0));c.stroke();
+  if(talk){
+    c.fillStyle="#3a1610";
+    c.beginPath();c.ellipse(2,-24.5,2.6,1+3.2*mo,0,0,6.28);c.fill();
+    c.fillStyle="#c0392b";c.beginPath();c.ellipse(2,-23.2+1.4*mo,1.4,.8+1.4*mo,0,0,6.28);c.fill();
+  }else{
+    c.strokeStyle="#3a1610";c.lineWidth=1.2;
+    c.beginPath();c.arc(2,-23.5,2.2,.25,Math.PI-.25);c.stroke();
+  }
   c.restore();
 };
 
-/* 3. Голос мишки: фраза на старте каждого полёта */
-var PH=["Полетели, мишка! Держись!","Забирай, пока летим!","Ещё капельку... и забираю!","Не жадничай, мишка!","Ооо, как высоко мы залетели!","Терпение, икс уже близко!","Ракета поёт, звёздочки ждут!"];
-var RU=[];
-function pickVoices(){try{RU=window.speechSynthesis.getVoices().filter(function(v){return /ru/i.test(v.lang)})}catch(e){}}
-pickVoices();
-try{window.speechSynthesis.onvoiceschanged=pickVoices}catch(e){}
-function speak(t){
+/* 3. Убираем график с точками и его дорожку */
+function killChart(){
   try{
-    var u=new SpeechSynthesisUtterance(t);
-    u.lang="ru-RU";u.rate=1.05;u.pitch=1.25;
-    if(RU[0])u.voice=RU[0];
-    window.speechSynthesis.cancel();window.speechSynthesis.speak(u);
+    var cs=document.getElementById("crash-screen");
+    var root=cs?(cs.closest(".modal")||document):document;
+    root.querySelectorAll("canvas:not(#cr-canvas)").forEach(function(el){el.style.display="none"});
+    ["cr-chart","cr-graph","cr-history","cr-lines","cr-track"].forEach(function(id){
+      var el=document.getElementById(id);if(el)el.style.display="none";
+    });
+    if(cs&&cs.parentElement){
+      root.querySelectorAll("[id]").forEach(function(el){
+        var i=(el.id||"").toLowerCase();
+        if(/chart|graph|candle|spark/.test(i))el.style.display="none";
+      });
+    }
   }catch(e){}
 }
+setInterval(killChart,900);
+
+/* 4. Голос мишки: фразы только на иксах 2..25, тон растёт */
+var PH=[null,null,
+"Два икс... спокойно, мишка. Это только начало.",
+"Три икс. Так-так. Не суетись.",
+"Четыре... я всё вижу. Можно забирать.",
+"Пять икс! Уже неплохо, мишка.",
+"Шесть! Интересно становится...",
+"Семь! Сердце стучит быстрее!",
+"Восемь! Хватай, не жадничай!",
+"Девять! Это уже серьёзно!",
+"Десять! Красивая цифра. Решай быстрее!",
+"Одиннадцать! Небо приближается!",
+"Двенадцать! Да ты ракета, а не мишка!",
+"Тринадцать! Не бойся числа — забирай!",
+"Четырнадцать! Всё горячее и горячее!",
+"Пятнадцать! Полпути к легенде!",
+"Шестнадцать! Держись крепче!",
+"Семнадцать! Ракета поёт!",
+"Восемнадцать! Звёзды аплодируют!",
+"Девятнадцать! Ещё чуть-чуть!",
+"Двадцать! Ты легенда трасс, мишка!",
+"Двадцать один! Такого мало кто видел!",
+"Двадцать два! Руки не дрожат?!",
+"Двадцать три! Ракета ревёт!",
+"Двадцать четыре! На пределе!!!",
+"Двадцать пять! МАКСИМУМ! Ты бог краша!!!"];
+var VOICES=[],V=NULL_=null;
+function pickVoices(){
+  try{
+    var all=window.speechSynthesis.getVoices()||[];
+    VOICES=all.filter(function(v){return /ru/i.test(v.lang)});
+    V=VOICES.find(function(v){return /yuri|male|pavel|dmitri/i.test(v.name)})||VOICES[0]||null;
+  }catch(e){}
+}
+pickVoices();
+try{window.speechSynthesis.onvoiceschanged=pickVoices}catch(e){}
 ["touchstart","click"].forEach(function(ev){
   document.addEventListener(ev,function(){try{window.speechSynthesis.resume()}catch(e){}},{passive:true});
 });
-var lastIdx=null;
+
+/* медвежонок-«видео» */
+var BEAR=document.createElement("div");
+BEAR.id="m-bubble";
+BEAR.innerHTML='<div class="mb-card"><svg id="m-bear" width="70" height="64" viewBox="0 0 70 64">'+
+'<circle cx="14" cy="12" r="7" fill="#a9743f"/><circle cx="56" cy="12" r="7" fill="#a9743f"/>'+
+'<circle cx="14" cy="12" r="3.4" fill="#c68d52"/><circle cx="56" cy="12" r="3.4" fill="#c68d52"/>'+
+'<ellipse cx="35" cy="30" rx="24" ry="22" fill="#a9743f"/>'+
+'<ellipse cx="35" cy="38" rx="13" ry="9" fill="#c68d52"/>'+
+'<rect class="mb-brow" x="20" y="17" width="10" height="3" rx="1.5" fill="#5a3a1c"/>'+
+'<rect class="mb-brow" x="40" y="17" width="10" height="3" rx="1.5" fill="#5a3a1c"/>'+
+'<ellipse class="mb-eye" cx="26" cy="27" rx="3.4" ry="4.2" fill="#2b1a0d"/>'+
+'<ellipse class="mb-eye" cx="44" cy="27" rx="3.4" ry="4.2" fill="#2b1a0d"/>'+
+'<ellipse cx="35" cy="35" rx="3" ry="2" fill="#3a1610"/>'+
+'<ellipse class="mb-mouth" cx="35" cy="46" rx="7" ry="4" fill="#3a1610"/>'+
+'<ellipse cx="35" cy="46" rx="4" ry="2.2" fill="#c0392b"/>'+
+'</svg><div class="mb-txt" id="m-txt"></div></div>';
+document.body.appendChild(BEAR);
+var MTX=document.getElementById("m-txt"),MSVG=document.getElementById("m-bear");
+var mouthTimer=null;
+function showBear(txt){
+  MTX.textContent=txt;BEAR.classList.add("show");MSVG.classList.add("talk");
+  if(mouthTimer)clearInterval(mouthTimer);
+}
+function hideBear(){
+  BEAR.classList.remove("show");MSVG.classList.remove("talk");
+  if(mouthTimer){clearInterval(mouthTimer);mouthTimer=null}
+}
+function speak(n){
+  var txt=PH[n];if(!txt)return;
+  try{
+    window.speechSynthesis.cancel();
+    var u=new SpeechSynthesisUtterance(txt);
+    u.lang="ru-RU";
+    var p=(n-2)/23;
+    u.volume=Math.round((0.3+p*0.55)*100)/100;
+    u.rate=0.92+p*0.3;
+    u.pitch=0.7-p*0.25;
+    if(V)u.voice=V;
+    window._mSpeaking=true;window._mSurprise=1;
+    showBear(txt);
+    u.onend=function(){window._mSpeaking=false;hideBear()};
+    u.onerror=function(){window._mSpeaking=false;hideBear()};
+    window.speechSynthesis.speak(u);
+    setTimeout(function(){if(window._mSpeaking){window._mSpeaking=false;hideBear()}},Math.max(2500,txt.length*90));
+  }catch(e){}
+}
+
+/* 5. Триггер: следим за иксом на экране краша */
+var spoken={},lastFloor=1,prevVal=1;
+function parseMult(){
+  var el=document.getElementById("cr-mult");if(!el)return 0;
+  var m=(el.textContent||"").replace(",",".").match(/x\s*([0-9.]+)/i);
+  return m?parseFloat(m[1]):0;
+}
 setInterval(function(){
   try{
-    if(!isCrash||crPhase!=="fly")return;
-    var idx=crSeenIdx;
-    if(idx==null||idx<0||idx===lastIdx)return;
-    lastIdx=idx;
-    if(Date.now()-(window._mLastSp||0)<4000)return;
-    window._mLastSp=Date.now();
-    speak(PH[Math.floor(Math.random()*PH.length)]);
+    var cs=document.getElementById("crash-screen");
+    if(!cs||getComputedStyle(cs).display==="none"){spoken={};lastFloor=1;prevVal=1;return}
+    var v=parseMult();if(!v)return;
+    if(v<=1.08&&prevVal>1.2){spoken={};lastFloor=1}   /* новый раунд */
+    prevVal=v;
+    window._mSurprise=v>1.3?1:0;
+    var f=Math.floor(v);
+    if(f>=2&&f<=25&&f>lastFloor&&!spoken[f]&&!document.hidden){
+      spoken[f]=1;lastFloor=f;speak(f);
+    }
   }catch(e){}
-},400);
+},150);
 })();
 </script>
-<!-- ===== /MISHKA UPGRADES · ПАКЕТ 34 · КРАШ КАК В v24 ===== -->
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 35 · КРАШ ФИНАЛ ===== -->
 </body>
 </html>
