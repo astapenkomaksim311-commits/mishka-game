@@ -3875,7 +3875,7 @@ scanInventory();setInterval(scanInventory,3000);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 25 · ВОЗВРАТ К РОДНОМУ ===== -->
-<!-- ===== MISHKA UPGRADES · ПАКЕТ 33 · КРАШ-ДИЗАЙН + ГОЛОС МИШКИ ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 33 · КРАШ-ДИЗАЙН + ГОЛОС МИШКИ (v2) ===== -->
 <style>
 .cr33{background:radial-gradient(ellipse at 50% 22%,#152250 0%,#0a1230 52%,#05070f 100%)!important}
 .cr33-mult{color:#7ecbff!important;text-shadow:0 0 16px rgba(110,190,255,.95),0 0 44px rgba(90,170,255,.55)!important}
@@ -3903,7 +3903,6 @@ var ROCKET='<span class="cr33-rocket">'+
 var PH=["Полетели, мишка! Держись!","Забирай, пока летим!","Ещё капельку... и забираю!","Не жадничай, мишка!","Ооо, как высоко мы залетели!","Терпение, икс уже близко!","Ракета поёт, звёздочки ждут!"];
 function speak(t){try{var u=new SpeechSynthesisUtterance(t);u.lang="ru-RU";u.rate=1.05;u.pitch=1.25;var v=window.speechSynthesis.getVoices().filter(function(x){return /ru/i.test(x.lang)});if(v[0])u.voice=v[0];window.speechSynthesis.cancel();window.speechSynthesis.speak(u)}catch(e){}}
 document.addEventListener("touchstart",function(){try{window.speechSynthesis.resume()}catch(e){}},{passive:true});
-
 var tg=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:{};
 var ID=tg.initData||"";
 var lastIdx=null,lastSp=0;
@@ -3916,20 +3915,18 @@ setInterval(function(){
       lastIdx=r.idx;
     }).catch(function(){});
 },1500);
-
 function findCrash(){
-  var ms=[].slice.call(document.querySelectorAll(".modal,#hud ~ div,div[id]"));
+  var ms=[].slice.call(document.querySelectorAll(".modal,div[id]"));
   for(var i=0;i<ms.length;i++){
-    var m=ms[i];
-    var st=(m.textContent||"");
-    if(st.indexOf("Ставка на след")>=0&&st.indexOf("Ракета")>=0)return m;
-    if(st.indexOf("Ставка на след")>=0&&st.indexOf("забирай")>=0)return m;
+    var t=ms[i].textContent||"";
+    if(t.indexOf("Ставка на след")>=0&&t.indexOf("Ракета")>=0)return ms[i];
+    if(t.indexOf("Ставка на след")>=0&&t.indexOf("забирай")>=0)return ms[i];
   }
   return null;
 }
 function bigMult(mod){
   var best=null,fs=0;
-  qa("*",mod).forEach(function(el){
+  mod.querySelectorAll("*").forEach(function(el){
     if(el.children.length)return;
     var t=(el.textContent||"").trim();
     if(/^x\d+(\.\d+)?$/.test(t)){
@@ -3941,31 +3938,30 @@ function bigMult(mod){
 }
 function rocketEl(mod){
   var res=null;
-  qa("*",mod).forEach(function(el){
+  mod.querySelectorAll("*").forEach(function(el){
     if(res||el.children.length)return;
-    var t=(el.textContent||"").trim();
-    if(t==="🚀")res=el;
+    if((el.textContent||"").trim()==="🚀")res=el;
   });
   return res;
 }
-var cr33done=false;
 setInterval(function(){
-  var mod=findCrash();if(!mod)return;
-  if(!mod.classList.contains("cr33"))mod.classList.add("cr33");
-  var m=bigMult(mod);
-  if(m&&!m.classList.contains("cr33-mult"))m.classList.add("cr33-mult");
-  var flying=mod.classList.contains("cr33-fly");
-  var st=(mod.textContent||"");
-  var nowFly=st.indexOf("летит")>=0||st.indexOf("Полёт")>=0||st.indexOf("Полет")>=0;
-  if(nowFly!==flying)mod.classList.toggle("cr33-fly",nowFly);
-  var r=rocketEl(mod);
-  if(r&&!r.querySelector(".cr33-rocket")){
-    r.innerHTML=ROCKET;
-    r.style.fontSize="";
-  }
+  try{
+    var mod=findCrash();if(!mod)return;
+    if(!mod.classList.contains("cr33"))mod.classList.add("cr33");
+    var m=bigMult(mod);
+    if(m&&!m.classList.contains("cr33-mult"))m.classList.add("cr33-mult");
+    var t=mod.textContent||"";
+    var nowFly=t.indexOf("летит")>=0||t.indexOf("Полёт")>=0||t.indexOf("Полет")>=0;
+    if(nowFly!==mod.classList.contains("cr33-fly"))mod.classList.toggle("cr33-fly",nowFly);
+    var r=rocketEl(mod);
+    if(r&&!r.querySelector(".cr33-rocket")){
+      r.innerHTML=ROCKET;
+      r.style.fontSize="";
+    }
+  }catch(e){}
 },700);
 })();
 </script>
-<!-- ===== /MISHKA UPGRADES · ПАКЕТ 33 · КРАШ-ДИЗАЙН + ГОЛОС МИШКИ ===== -->
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 33 · КРАШ-ДИЗАЙН + ГОЛОС МИШКИ (v2) ===== -->
 </body>
 </html>
