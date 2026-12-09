@@ -4175,5 +4175,301 @@ setInterval(function(){
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 27 · ДИЗАЙН 24 БЕЗ МЕХАНИКИ ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 28 · ПОЛНЫЙ ===== -->
+<style>
+/* меню: по 2 кнопки в ряд */
+#menu .btn-row,#menu .m-menu-row{display:flex!important;flex-direction:row!important;gap:6px;width:90%;max-width:300px;margin-top:2px}
+#menu .btn-row .btn,#menu .m-menu-row .btn{display:block;width:100%;max-width:none;margin:0;font-size:12px;padding:10px;white-space:normal;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
+#menu>.btn{width:90%;max-width:300px}
+
+/* мины: компактные чипы */
+#mn-setup .mn-mchip{padding:6px 9px;font-size:12px}
+.m28-mninfo{width:100%;text-align:center;color:#9fd4ff;font-size:11px;margin-top:4px}
+
+/* достижения v2 */
+#m-alist2{width:100%;display:flex;flex-direction:column;align-items:center;margin-top:6px}
+#m-alist2 .m-ach{display:flex;align-items:center;gap:10px;background:#1d1f2e;border:1px solid #3d4668;border-radius:12px;padding:8px 12px;width:100%;max-width:350px;margin-bottom:6px}
+#m-alist2 .m-ach.done{border-color:#2ecc71;background:#12241a}
+#m-alist2 .m-ach .ic{font-size:22px;flex-shrink:0}
+#m-alist2 .m-ach .tx{flex:1;min-width:0}
+#m-alist2 .m-ach .t{font-weight:900;font-size:13px}
+#m-alist2 .m-ach .d{color:#8aa;font-size:11px}
+#m-alist2 .m-ach .ok{color:#4cd137;font-weight:900}
+#m-alist2 .m-ach .pr{color:#f1c40f;font-weight:900;font-size:12px}
+
+/* ===== ИНТРО ===== */
+#m-intro{position:fixed;inset:0;z-index:200000;background:radial-gradient(ellipse at 50% 30%,#1b2a55 0%,#0b1330 55%,#050816 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;opacity:1;transition:opacity .45s}
+#m-intro.out{opacity:0;pointer-events:none}
+.mi-bear{font-size:96px;animation:miBounce 1.6s ease-in-out infinite;filter:drop-shadow(0 10px 26px rgba(0,0,0,.6))}
+@keyframes miBounce{0%,100%{transform:translateY(0) scale(1)}45%{transform:translateY(-22px) scale(1.05)}60%{transform:translateY(-2px) scale(.98)}}
+.mi-rocket{position:absolute;top:22%;left:-15%;font-size:44px;animation:miFly 3.2s linear infinite}
+@keyframes miFly{to{left:112%}}
+.mi-star{position:absolute;animation:miTw 2.4s ease-in-out infinite}
+@keyframes miTw{0%,100%{opacity:.15;transform:scale(.7)}50%{opacity:1;transform:scale(1.15)}}
+.mi-welcome{color:#ffd54a;font-weight:900;font-size:15px;margin-top:16px;animation:miP28 1.4s ease-in-out infinite}
+@keyframes miP28{0%,100%{opacity:.6}50%{opacity:1}}
+.mi-title{font-size:34px;font-weight:900;color:#8fe0ff;text-shadow:0 0 24px rgba(110,210,255,.85);margin-top:6px}
+.mi-sub{color:#9fc;font-size:13px;margin-top:6px}
+.mi-bar{width:220px;height:6px;background:rgba(255,255,255,.12);border-radius:4px;overflow:hidden;margin-top:22px}
+.mi-fill{height:100%;width:0;background:linear-gradient(90deg,#ffd54a,#ff8b1a);border-radius:4px}
+#m-intro.go .mi-fill{width:100%;transition:width 5s linear}
+.mi-skip{position:absolute;bottom:26px;color:#6a7a9a;font-size:11px}
+#m-v28{color:#5a6a8a;font-size:10px;text-align:center;margin:2px 0 4px}
+</style>
+
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+
+/* ================= МАРКЕР ================= */
+setInterval(function(){
+  var menu=q("#menu");
+  if(menu&&!q("#m-v28")){
+    var d=document.createElement("div");d.id="m-v28";
+    d.textContent="🌙 Пакет v28 активен";
+    menu.appendChild(d);
+  }
+},1500);
+
+/* ================= ИНТРО (~5 с, тап — пропустить) ================= */
+(function(){
+  if(q("#m-intro"))return;
+  var d=document.createElement("div");d.id="m-intro";
+  var stars="";
+  for(var i=0;i<26;i++){
+    stars+='<span class="mi-star" style="left:'+(Math.random()*96).toFixed(1)+'%;top:'+(Math.random()*90).toFixed(1)+'%;animation-delay:-'+(Math.random()*2.4).toFixed(2)+'s;font-size:'+(8+Math.random()*10).toFixed(0)+'px">⭐</span>';
+  }
+  d.innerHTML=stars+
+    '<div class="mi-rocket">🚀</div>'+
+    '<div class="mi-bear">🐻</div>'+
+    '<div class="mi-welcome">Мишка Раннер 🧸</div>'+
+    '<div class="mi-title">Mishka App</div>'+
+    '<div class="mi-sub">раннер 3D · краш · мины · арена</div>'+
+    '<div class="mi-bar"><div class="mi-fill"></div></div>'+
+    '<div class="mi-skip">нажми в любом месте, чтобы пропустить</div>';
+  document.body.appendChild(d);
+  requestAnimationFrame(function(){requestAnimationFrame(function(){d.classList.add("go")})});
+  var done=false;
+  function hide(){if(done)return;done=true;d.classList.add("out");
+    setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d)},480)}
+  setTimeout(hide,5000);
+  d.addEventListener("click",hide);
+})();
+
+/* ================= ЗВЁЗДЫ ЛЕТЯТ НА БАЛАНС ТЕКУЩЕГО РЕЖИМА =================
+   Полёт срабатывает на выигрыше/кэшауте и летит к балансу экрана,
+   где ты сейчас: краш → cb-wallet, мины → mn-stars, арена → ar-stars. */
+if(typeof window.sfx==="function"&&!window.sfx.__a28){
+  var _s28=window.sfx;
+  window.sfx=function(k){
+    var r=_s28.apply(this,arguments);
+    try{
+      var inCrash=(typeof isCrash!=="undefined"&&isCrash);
+      if(!inCrash&&(k==="cash"||k==="win")&&window.flyStars25)window.flyStars25(null,6);
+    }catch(e){}
+    return r;
+  };
+  window.sfx.__a28=1;
+}
+
+/* ================= СЧЁТЧИКИ ДЛЯ ДОСТИЖЕНИЙ И СТАТИСТИКИ ================= */
+try{state.stats=state.stats||{}}catch(e){}
+function bump(k,n){try{state.stats[k]=(state.stats[k]||0)+(n||1);saveState()}catch(e){}}
+
+/* забеги в раннере */
+if(typeof window.dieRunner==="function"&&!window.dieRunner.__m28){
+  var _dr=window.dieRunner;
+  window.dieRunner=function(){var r=_dr.apply(this,arguments);
+    try{bump("games")}catch(e){}
+    return r};
+  window.dieRunner.__m28=1;
+}
+/* победы в краше */
+if(typeof window.doCashout==="function"&&!window.doCashout.__m28){
+  var _dc28=window.doCashout;
+  window.doCashout=function(){var r=_dc28.apply(this,arguments);
+    try{bump("crashWins")}catch(e){}
+    return r};
+  window.doCashout.__m28=1;
+}
+/* лучший множитель краша */
+setInterval(function(){
+  try{
+    if(typeof isCrash==="undefined"||!isCrash)return;
+    if(crPhase==="fly"&&crMult>(state.stats.maxMult||0)){
+      state.stats.maxMult=crMult;saveState();
+    }
+  }catch(e){}
+},400);
+/* победы в арене: по заголовку результата */
+(function(){
+  var seen=false;
+  setInterval(function(){
+    try{
+      var t=q("#ar-res-title"),w=q("#ar-res");
+      if(!t||!w||w.style.display!=="flex"){seen=false;return}
+      if(seen)return;seen=true;
+      if((t.textContent||"").toLowerCase().indexOf("побед")>=0)bump("arenaWins");
+    }catch(e){}
+  },500);
+})();
+
+/* ================= ПОБЕДЫ В МИНАХ (по росту баланса после «Забрать») ================= */
+function mnStarsVal(){var el=q("#mn-stars");if(!el)return null;
+  var m=String(el.textContent).match(/\d+/);return m?parseInt(m[0],10):null}
+document.addEventListener("click",function(e){
+  var b=e.target&&e.target.closest?e.target.closest("#mn-cash"):null;
+  if(!b)return;
+  var before=mnStarsVal();
+  setTimeout(function(){
+    try{
+      if(typeof isMines==="undefined"||!isMines)return;
+      var now=mnStarsVal();
+      if(before!=null&&now!=null&&now>before)bump("minesWins");
+    }catch(e){}
+  },1600);
+},true);
+
+/* ================= СТАТИСТИКА: строка «Побед в минах» ================= */
+setInterval(function(){
+  try{
+    var c=q("#stats-container");if(!c)return;
+    var rows=c.querySelectorAll(".stat-row");
+    for(var i=0;i<rows.length;i++){
+      if((rows[i].textContent||"").indexOf("минах")>=0)return;
+    }
+    var div=document.createElement("div");div.className="stat-row";
+    div.innerHTML='<span>Побед в минах</span><b>'+(state.stats.minesWins||0)+'</b>';
+    var rec=null;
+    for(var j=0;j<rows.length;j++){
+      if((rows[j].textContent||"").indexOf("екорд")>=0){rec=rows[j];break}
+    }
+    if(rec&&rec.parentNode)rec.insertAdjacentElement("afterend",div);
+    else c.appendChild(div);
+  }catch(e){}
+},2000);
+
+/* ================= МИНЫ: ЧИСЛА ПО ПОРЯДКУ 1,2,3… ================= */
+var MNMAX={3:6,5:24,7:20};
+function mnMultCalc(mines,picks,cells){
+  if(picks<=0)return 1;
+  var m=0.99;
+  for(var j=0;j<picks;j++)m*=(cells-j)/(cells-mines-j);
+  return Math.min(m,mines*10);
+}
+function mnGridOf(){
+  var on=q("#mn-setup .mn-mchip.on");
+  if(on){var m=String(on.textContent).match(/(\d)\s*[x×]\s*(\d)/i);
+    if(m)return parseInt(m[1],10)}
+  return 5;
+}
+setInterval(function(){
+  try{
+    var setup=q("#mn-setup");if(!setup)return;
+    var g=mnGridOf(),max=MNMAX[g]||24,cells=g*g;
+    var chips={};
+    setup.querySelectorAll(".mn-mchip").forEach(function(ch){
+      var m=String(ch.textContent).match(/(\d+)/);
+      if(m)chips[parseInt(m[1],10)]=ch;
+    });
+    var have=Object.keys(chips).map(Number);
+    var full=[];for(var n=1;n<=max;n++)full.push(n);
+    var missing=full.filter(function(n){return have.indexOf(n)<0});
+    if(missing.length){
+      var ref=chips[have[have.length-1]]||setup.querySelector(".mn-mchip");
+      missing.forEach(function(n){
+        var ch=ref.cloneNode(true);
+        ch.textContent=n+" 💣";
+        ch.classList.remove("on");
+        ch.removeAttribute("onclick");
+        ch.addEventListener("click",function(){
+          try{
+            if(typeof window.mnSetMines==="function")window.mnSetMines(n);
+            else if(typeof window.setMines==="function")window.setMines(n);
+          }catch(e){}
+          setup.querySelectorAll(".mn-mchip").forEach(function(x){x.classList.remove("on")});
+          ch.classList.add("on");
+          setTimeout(function(){window.__m28skip=Date.now()},50);
+        });
+        setup.appendChild(ch);
+        chips[n]=ch;
+      });
+    }
+    /* сортировка чипов по числу */
+    var kids=[].slice.call(setup.querySelectorAll(".mn-mchip"));
+    kids.sort(function(a,b){
+      return (parseInt(String(a.textContent),10)||0)-(parseInt(String(b.textContent),10)||0)});
+    kids.forEach(function(k){setup.appendChild(k)});
+    /* строка с иксами */
+    var active=q("#mn-setup .mn-mchip.on");
+    var mines=active?parseInt(String(active.textContent),10)||1:1;
+    var safe=cells-mines,shown=Math.min(3,safe),ladder=[];
+    for(var i=1;i<=shown;i++)ladder.push(i+"-я клетка x"+mnMultCalc(mines,i,cells).toFixed(2));
+    ladder.push("максимум x"+mnMultCalc(mines,safe,cells).toFixed(2));
+    var info=q("#m28-mninfo");
+    if(!info){info=document.createElement("div");info.id="m28-mninfo";info.className="m28-mninfo";setup.parentNode.insertBefore(info,setup.nextSibling)}
+    info.textContent="При "+mines+" мин: "+ladder.join(" · ");
+  }catch(e){}
+},1200);
+
+/* ================= НОВЫЕ ДОСТИЖЕНИЯ ================= */
+var ACH2=[
+ {id:"m1",ic:"💣",t:"Сапёр",d:"Первая победа в минах",r:5,c:function(){return (state.stats.minesWins||0)>=1}},
+ {id:"m5",ic:"🧨",t:"Подрывник",d:"5 побед в минах",r:15,c:function(){return (state.stats.minesWins||0)>=5}},
+ {id:"m20",ic:"🎖",t:"Мастер мин",d:"20 побед в минах",r:40,c:function(){return (state.stats.minesWins||0)>=20}},
+ {id:"ar5",ic:"🏟",t:"Арена: 5 побед",d:"5 побед в арене",r:15,c:function(){return (state.stats.arenaWins||0)>=5}},
+ {id:"x10",ic:"✈️",t:"Десять и выше",d:"Взять x10.00 в краше",r:20,c:function(){return (state.stats.maxMult||0)>=10}},
+ {id:"run25",ic:"🏂",t:"25 забегов",d:"Сыграть 25 забегов",r:15,c:function(){return (state.stats.games||0)>=25}},
+ {id:"run100",ic:"🏁",t:"100 забегов",d:"Сыграть 100 забегов",r:35,c:function(){return (state.stats.games||0)>=100}},
+ {id:"rich",ic:"💰",t:"Богач",d:"Накопить 5000 ⭐",r:25,c:function(){return (state.stars||0)>=5000}},
+ {id:"best10k",ic:"👑",t:"Легенда",d:"Рекорд забега 10000",r:50,c:function(){return (state.best||0)>=10000}}
+];
+var a2key="mAchV2";
+function a2Get(){try{return JSON.parse(localStorage.getItem(a2key)||"[]")}catch(e){return[]}}
+function a2Has(id){return a2Get().indexOf(id)>=0}
+function ensureA2(){
+  var box=q("#m-ach");if(!box)return;
+  if(q("#m-alist2"))return;
+  var d=document.createElement("div");d.id="m-alist2";
+  var anchor=q("#m-alist");
+  if(anchor&&anchor.parentNode)anchor.insertAdjacentElement("afterend",d);
+  else box.appendChild(d);
+}
+function renderAch2(){
+  ensureA2();var box=q("#m-alist2");if(!box)return;
+  var n=0;
+  box.innerHTML=ACH2.map(function(a){
+    var ok=a2Has(a.id);if(ok)n++;
+    return '<div class="m-ach'+(ok?" done":"")+'"><span class="ic">'+a.ic+'</span><span class="tx"><div class="t">'+a.t+'</div><div class="d">'+a.d+'</div></span>'+
+      (ok?'<span class="ok">✓</span>':'<span class="pr">+'+a.r+' ⭐</span>')+"</div>";
+  }).join("")+'<div style="color:#8899bb;font-size:11px;text-align:center;margin-top:4px">Бонус-набор: открыто '+n+" из "+ACH2.length+"</div>";
+}
+function ach2Check(){
+  var changed=false;
+  ACH2.forEach(function(a){
+    if(a2Has(a.id))return;
+    var ok=false;try{ok=a.c()}catch(e){}
+    if(ok){
+      var got=a2Get();got.push(a.id);
+      try{localStorage.setItem(a2key,JSON.stringify(got))}catch(e){}
+      try{state.stars=(state.stars||0)+a.r;saveState();
+        if(typeof syncToServer==="function")syncToServer();
+        if(typeof updateHUD==="function")updateHUD()}catch(e){}
+      toast("🏅 Достижение: "+a.ic+" "+a.t+" → +"+a.r+" ⭐");
+      if(typeof mConfetti==="function")try{mConfetti(90)}catch(e){}
+      changed=true;
+    }
+  });
+  if(changed)renderAch2();
+}
+setInterval(function(){try{ach2Check()}catch(e){}},2500);
+setInterval(function(){try{
+  var m=q("#m-ach");
+  if(m&&m.style.display&&m.style.display!=="none")renderAch2();
+}catch(e){}},2000);
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 28 · ПОЛНЫЙ ===== -->
 </body>
 </html>
