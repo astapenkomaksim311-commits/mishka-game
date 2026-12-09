@@ -4471,5 +4471,75 @@ setInterval(function(){try{
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 28 · ПОЛНЫЙ ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 29 · ОХОТА ЗА LOLPOP ===== -->
+<style>
+#lp-card{width:90%;max-width:300px;background:linear-gradient(135deg,#241a3f,#1a1230);border:1px solid #6a4a9a;border-radius:16px;padding:12px;margin:0 auto 8px;cursor:pointer;position:relative;overflow:hidden}
+#lp-card .lp-t{font-weight:900;font-size:15px;color:#e8d5ff;text-align:center}
+#lp-card .lp-s{color:#a08ac0;font-size:11px;text-align:center;margin-top:2px}
+#lp-card .lp-bar{height:7px;background:rgba(255,255,255,.12);border-radius:4px;overflow:hidden;margin-top:8px}
+#lp-card .lp-fill{height:100%;width:0;background:linear-gradient(90deg,#a55cff,#ff7ac6);border-radius:4px;transition:width .4s}
+#lp-card .lp-tk{position:absolute;top:8px;right:10px;background:#5b2d8f;color:#fff;border-radius:10px;padding:3px 9px;font-weight:900;font-size:12px}
+#lp-card .lp-cd{font-weight:900;font-size:17px;color:#ffd54a;text-align:center;margin-top:6px;font-variant-numeric:tabular-nums}
+#lp-card .lp-task{display:flex;justify-content:space-between;gap:6px;color:#c9b8e8;font-size:12px;padding:3px 0}
+#lp-card .lp-task.ok{color:#6ef58a}
+#lp-card .lp-top{max-height:110px;overflow-y:auto;margin-top:6px}
+#lp-card .lp-row{display:flex;justify-content:space-between;color:#b8a8d8;font-size:12px;padding:2px 0}
+#lp-card .lp-win{color:#ffd54a;font-weight:900;text-align:center;font-size:14px;margin-top:8px;animation:lpGlow 1.6s ease-in-out infinite}
+@keyframes lpGlow{0%,100%{text-shadow:0 0 8px rgba(255,213,74,.4)}50%{text-shadow:0 0 22px rgba(255,213,74,.95)}}
+</style>
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+var tg=window.Telegram&&window.Telegram.WebApp;
+var ST=null;
+function post(){return fetch("/api/lolpop",{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({initData:(tg&&tg.initData)||""})}).then(function(r){return r.json()}).catch(function(){return null})}
+function fmt(ms){
+  var s=Math.max(0,Math.floor(ms/1000)),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
+  return (d?d+" д ":"")+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+}
+function render(){
+  var card=q("#lp-card");if(!card)return;
+  if(!ST){return}
+  var now=Date.now(),html="";
+  var start=ST.start*1000,end=ST.end*1000;
+  var me=ST.me||{};
+  if(now<start){
+    html='<div class="lp-t">🎁 Охота за NFT LolPop</div>'+
+      '<div class="lp-cd">старт через '+fmt(start-now)+'</div>'+
+      '<div class="lp-s">Квалификация: '+Math.min(me.qual||0,ST.qualNeed)+' / '+ST.qualNeed+' очков</div>'+
+      '<div class="lp-bar"><div class="lp-fill" style="width:'+Math.min(100,(me.qual||0)/ST.qualNeed*100)+'%"></div></div>'+
+      '<div class="lp-s">'+((me.qual||0)>=ST.qualNeed?"✅ Ты в розыгрыше! 14.12 откроется охота":"Забеги 600+, краш x3+, мины 8+, арена")+'</div>';
+  }else if(now<end){
+    var d=ST.day;
+    var body="";
+    if(me.chain){
+      body=me.chain.map(function(t){return '<div class="lp-task'+(t.done?" ok":"")+'"><span>'+(t.done?"✓":"•")+' '+t.txt+'</span></div>'}).join("");
+    }
+    html='<div class="lp-t">🎁 Охота за LolPop · день '+(Math.min(d+1,7))+' из 7</div>'+
+      '<div class="lp-cd">'+fmt(end-now)+'</div>'+
+      '<div class="lp-tk">🎟 '+(me.tickets||0)+'</div>'+body+
+      '<div class="lp-s">Все 4 задачи дня = +билеты. Пропустил день — сгорел.</div>'+
+      (ST.top.length?'<div class="lp-top">'+ST.top.map(function(p,i){return '<div class="lp-row"><span>'+(i+1)+'. '+p.name+'</span><b>🎟 '+p.tickets+'</b></div>'}).join("")+'</div>':'');
+  }else{
+    html='<div class="lp-t">🎁 Охота за LolPop</div>'+
+      (ST.winner&&ST.winner.name&&ST.winner.name!=="—"?'<div class="lp-win">🏆 Победитель: '+ST.winner.name+'</div>':'<div class="lp-s">Розыгрыш выполнен</div>')+
+      '<div class="lp-s">Твоих билетов: '+(me.tickets||0)+'</div>';
+  }
+  card.innerHTML=html;
+}
+function ensure(){
+  var menu=q("#menu");if(!menu)return;
+  if(!q("#lp-card")){
+    var d=document.createElement("div");d.id="lp-card";d.addEventListener("click",function(){render()});
+    menu.insertBefore(d,menu.firstChild);
+  }
+}
+setInterval(function(){ensure();post().then(function(r){if(r&&r.ok){ST=r;render()}})},15000);
+setTimeout(function(){ensure();post().then(function(r){if(r&&r.ok){ST=r;render()}})},1500);
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 29 · ОХОТА ЗА LOLPOP ===== -->
 </body>
 </html>
