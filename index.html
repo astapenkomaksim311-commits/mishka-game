@@ -4,6 +4,21 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Mishka App</title>
+<!-- ПАКЕТ 45 · СБРОС РЕКОРДА ДО ЗАГРУЗКИ ИГРЫ -->
+<script>
+(function(){
+try{
+  if(localStorage.getItem("m45Reset"))return;
+  localStorage.setItem("m45Reset","1");
+  var raw=localStorage.getItem("mishkaV17");
+  if(raw){
+    var o=JSON.parse(raw);
+    if(o&&typeof o==="object"){o.best=0;localStorage.setItem("mishkaV17",JSON.stringify(o))}
+  }
+}catch(e){}
+})();
+</script>
+<!-- /ПАКЕТ 45 -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
