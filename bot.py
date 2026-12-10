@@ -836,6 +836,10 @@ def cb_requests(c):
             with LOCK:
                 rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") == "buy"]
             for rid in rids:
+                with LOCK:
+                    _breq = next((r for r in REQUESTS if r.get("id") == rid), None)
+                if _breq:
+                    log_withdraw(uid, _breq.get("name") or "", int(_breq.get("n", 0) or 0))
                 remove_request(rid)
             try:
                 bot.edit_message_text("🛒 Отмечено: уведомление о покупке получено.", c.message.chat.id, c.message.message_id)
@@ -858,6 +862,7 @@ def cb_requests(c):
                         bot.send_message(int(uid), "🎁 Подарок отправлен тебе!\nОт @MishkaRunGame_bot ❤️")
                     except Exception:
                         pass
+                    log_withdraw(uid, req.get("name") or "", int(req.get("stars", 0) or 0))
                     remove_request(rid)
             try:
                 bot.edit_message_text("🎁 Подарок выдан автоматически.", c.message.chat.id, c.message.message_id)
@@ -907,6 +912,10 @@ def cb_requests(c):
             with LOCK:
                 rids = [r["id"] for r in REQUESTS if r.get("uid") == uid and r.get("type") not in ("stars", "buy")]
             for rid in rids:
+                with LOCK:
+                    _greq = next((r for r in REQUESTS if r.get("id") == rid), None)
+                if _greq:
+                    log_withdraw(uid, _greq.get("name") or "", int(_greq.get("stars", 0) or 0))
                 remove_request(rid)
             if d.startswith("gft_ok_"):
                 try:
@@ -1145,6 +1154,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                         bot.send_message(int(uid), "🎁 Подарок отправлен тебе!\nОт @MishkaRunGame_bot ❤️")
                     except Exception:
                         pass
+                    log_withdraw(uid, req.get("name") or "", int(req.get("stars", 0) or 0) or int(req.get("n", 0) or 0))
                     remove_request(rid)
                     notify_admin(f"🎁 Автоподарок выдан: {esc(req.get('name'))} — {_gift_display_name(gid)}")
                     self._reply(200, b'{"ok": true}')
@@ -1176,6 +1186,9 @@ class ApiHandler(BaseHTTPRequestHandler):
                 elif req:
                     if req.get("type") == "stars":
                         log_withdraw(str(req.get("uid") or ""), req.get("name") or "", int(req.get("n", 0) or 0))
+                    elif req.get("type") in ("gift", "buy"):
+                        amt = int(req.get("stars", 0) or 0) or int(req.get("n", 0) or 0)
+                        log_withdraw(str(req.get("uid") or ""), req.get("name") or "", amt)
                     remove_request(rid)
                     uid = str(req.get("uid") or "")
                     if req.get("type") in ("buy", "gift"):
