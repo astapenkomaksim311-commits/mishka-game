@@ -826,6 +826,14 @@ def got_payment(message):
                      reply_markup=markup)
 
 
+@bot.pre_checkout_query_handler(func=lambda q: True)
+def pre_checkout(q):
+    try:
+        bot.answer_pre_checkout_query(q.id, ok=True)
+    except Exception:
+        pass
+
+
 @bot.callback_query_handler(func=lambda c: c.data.startswith(("wd_ok_", "wd_no_", "gft_ok_", "gft_no_", "gft_auto_", "buy_ok_")))
 def cb_requests(c):
     try:
