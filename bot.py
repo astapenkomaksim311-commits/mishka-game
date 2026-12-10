@@ -268,13 +268,13 @@ def load_all():
         _ch = True
     if _ch:
         save_json(PROMOS_FILE, PROMOS)
-        reset = load_json(RESET_FILE, {"zeroed2": False})
-        if not reset.get("zeroed2"):
+        reset = load_json(RESET_FILE, {"zeroed3": False})
+        if not reset.get("zeroed3"):
             for p in PLAYERS.values():
                 p["best"] = 0
                 p["seasonPts"] = 0
         save_players()
-        save_json(RESET_FILE, {"zeroed2": True})
+        save_json(RESET_FILE, {"zeroed3": True})
         print("records reset to 0 for all players")
 
 
