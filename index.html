@@ -4470,5 +4470,29 @@ setInterval(function(){
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 42 ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 43 · СБРОС РЕКОРДОВ У КЛИЕНТА (ОДНОКРАЗНО) ===== -->
+<script>
+(function(){
+"use strict";
+var K="mishkaResetV3";
+try{
+  if(localStorage.getItem(K))return;
+  for(var i=0;i<localStorage.length;i++){
+    var k=localStorage.key(i);
+    if(!k||k===K)continue;
+    var v=localStorage.getItem(k);
+    if(!v)continue;
+    try{
+      var o=JSON.parse(v);
+      if(o&&typeof o==="object"&&typeof o.best==="number"){o.best=0;localStorage.setItem(k,JSON.stringify(o))}
+    }catch(e){
+      if(/best|рекорд/i.test(k)&&!isNaN(parseFloat(v)))localStorage.setItem(k,"0");
+    }
+  }
+  localStorage.setItem(K,"1");
+}catch(e){}
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 43 ===== -->
 </body>
 </html>
