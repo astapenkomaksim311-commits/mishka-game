@@ -4212,7 +4212,12 @@ function addPlus(){
   b.onclick=function(){if(typeof topUpStars==="function")topUpStars()};
   hud.appendChild(b);
 }
-addPlus();setInterval(addPlus,2000);
+addPlus();
+setInterval(function(){
+  addPlus();
+  var hud=q("#hud"),menu=q("#menu");
+  if(hud&&menu)hud.style.zIndex=(getComputedStyle(menu).display!=="none")?"25":"10";
+},1000);
 
 /* --- 2. Блок «📜 Мои выводы» в окне вывода звёзд --- */
 function addWdBlock(){
@@ -4229,6 +4234,8 @@ async function renderMyWd(){
   var box=q("#wd-my-list");if(!box)return;
   var r=await fetchWd();
   if(!r||!r.ok){box.innerHTML='<span style="color:#667">Сервер недоступен</span>';return}
+  var hd=document.querySelector("#wd-myhist>div");
+  if(hd)hd.textContent="📜 Готовых выводов: "+(r.mine?r.mine.length:0);
   if(!r.mine||!r.mine.length){box.innerHTML='<span style="color:#667">Пока пусто — тут появятся твои выводы</span>';return}
   box.innerHTML=r.mine.map(function(x){
     return '<div class="stat-row" style="max-width:350px;margin-bottom:5px"><span>'+esc(x.d)+'</span><b style="color:#f1c40f">− '+x.n+' ⭐</b></div>';
@@ -4266,7 +4273,7 @@ async function renderWdTop(c){
     var isMe=String(t.id)===mine;
     var av=(typeof avaHTML==="function")?avaHTML(t.avatar||"snow",28):"";
     return '<div class="card'+(isMe?" me":"")+'"><div class="card-info" style="text-align:left">'+av+" "+(medals[i]||("#"+(i+1)+" "))+" "+esc(t.name||"Игрок")+
-      '<br><span style="font-size:11px;color:#8aa">выводов: '+t.cnt+'</span></div><b style="color:#f1c40f">'+t.total+' ⭐</b></div>';
+      '<br><span style="font-size:11px;color:#8aa">готовых выводов: '+t.cnt+'</span></div><b style="color:#f1c40f">'+t.total+' ⭐</b></div>';
   }).join("");
 }
 window.lbTabShow=function(m){
