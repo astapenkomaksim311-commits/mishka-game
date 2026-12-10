@@ -4,6 +4,31 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Mishka App</title>
+<!-- ПАКЕТ 46 · ДИАГНОСТИКА · ПОКАЗ ОШИБОК НА ЭКРАНЕ -->
+<script>
+(function(){
+"use strict";
+function show(txt){
+  try{
+    var d=document.getElementById("m46err");
+    if(!d){d=document.createElement("div");d.id="m46err";
+      d.style.cssText="position:fixed;top:0;left:0;right:0;z-index:999999;background:#900;color:#fff;padding:6px;font-size:11px;white-space:pre-wrap;max-height:45%;overflow:auto";
+      (document.body||document.documentElement).appendChild(d);}
+    d.textContent+=txt+"\n";
+  }catch(e){}
+}
+window.addEventListener("error",function(e){
+  if(e.target&&(e.target.src||e.target.href)){show("РЕСУРС НЕ ЗАГРУЗИЛСЯ: "+(e.target.src||e.target.href));return}
+  show("ОШИБКА: "+e.message+" | строка "+e.lineno);
+},true);
+window.addEventListener("unhandledrejection",function(e){
+  show("ОТКАЗ: "+((e.reason&&e.reason.message)||e.reason));
+});
+document.addEventListener("DOMContentLoaded",function(){show("DOM готов")});
+setTimeout(function(){show("статус: 4 сек после старта")},4000);
+})();
+</script>
+<!-- /ПАКЕТ 46 -->
 <!-- ПАКЕТ 45 · СБРОС РЕКОРДА ДО ЗАГРУЗКИ ИГРЫ -->
 <script>
 (function(){
