@@ -4226,5 +4226,249 @@ setInterval(function(){
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 40 · СИНХРОН ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 42 · НАДСТРОЙКА НАД ПАКЕТОМ 40: ОДИН РЯД МЕНЮ, ЧИСТЫЙ РАСПАД, БЕЗ СЛЕДА И БОМБЫ ===== -->
+<style>
+/* Меню: один ровный столбец вниз */
+#menu{display:flex!important;flex-direction:column;align-items:center;gap:8px;padding:44px 18px 24px!important}
+#menu .btn-row{display:contents}
+#menu .btn{width:100%!important;max-width:430px!important;margin:0!important;padding:13px 10px!important;font-size:14px!important;min-height:50px;display:flex!important;align-items:center;justify-content:center;text-align:center;white-space:normal;word-break:break-word;line-height:1.2;border-radius:14px}
+#menu .btn:active{transform:scale(.96)}
+#m-garland{width:100%;display:flex;gap:12px;justify-content:center;margin:2px 0 10px}
+#m-garland span{width:10px;height:10px;border-radius:50%;box-shadow:0 0 8px currentColor;animation:mgBlink 1.8s ease-in-out infinite}
+@keyframes mgBlink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.25;transform:scale(.75)}}
+#m-snowbox{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#m-snowbox i{position:absolute;top:-6vh;display:block;animation:msFall linear infinite;text-shadow:0 0 5px rgba(255,255,255,.65)}
+@keyframes msFall{to{transform:translateY(112vh)}}
+#m-confetti{position:absolute;inset:0;z-index:6;pointer-events:none}
+</style>
+<script>
+(function(){
+"use strict";
+try{
+
+/* ── A. Чистка: строка уровня, полоска, посторонние холсты — мгновенно ── */
+function purgeMenu(){
+  var menu=document.getElementById("menu");if(!menu)return;
+  menu.querySelectorAll("*").forEach(function(el){
+    if(/^m-/.test(el.id||""))return;
+    var txt=(el.textContent||"");
+    if(/Уровень\s*\d+/.test(txt)&&txt.length<160)el.style.display="none";
+    var s=((el.id||"")+" "+(el.className||"")).toLowerCase();
+    if(/lvl|level|progress|rank/.test(s))el.style.display="none";
+  });
+  menu.querySelectorAll("div,hr").forEach(function(el){
+    if(/^m-/.test(el.id||""))return;
+    var cs=getComputedStyle(el);
+    var h=parseFloat(cs.height),r=parseFloat(cs.borderRadius);
+    if(h>3&&h<=16&&r>=6&&parseFloat(cs.width)>80)el.style.display="none";
+  });
+}
+function killChart(){
+  var root=document.getElementById("crash-screen");
+  root=root?(root.closest(".modal")||document):document;
+  root.querySelectorAll("canvas:not(#cr-canvas):not(#m-confetti):not(#m42-cover)").forEach(function(el){el.style.display="none"});
+}
+purgeMenu();killChart();
+try{new MutationObserver(function(){purgeMenu();killChart()}).observe(document.body,{childList:true,subtree:true})}catch(e){}
+setInterval(function(){purgeMenu();killChart()},900);
+
+/* ── B. Распад ракеты: 30 частиц цветов ракеты и мишки, 1.5с, звук сыпанья ── */
+var CV=null,CX=null,PART=[],rafId=null,SKY=null,coverDrawn=false;
+function ensureCover(){
+  var wrap=document.getElementById("cr-cvwrap");
+  var base=document.getElementById("cr-canvas");
+  if(!wrap||!base)return false;
+  if(!CV){
+    CV=document.createElement("canvas");CV.id="m42-cover";CX=CV.getContext("2d");
+    CV.style.cssText="position:absolute;inset:0;z-index:7;pointer-events:none";
+    wrap.appendChild(CV);
+  }
+  var dpr=Math.min(2,window.devicePixelRatio||1);
+  var w=wrap.clientWidth,h=wrap.clientHeight;
+  if(CV.width!==Math.round(w*dpr)||CV.height!==Math.round(h*dpr)){
+    CV.width=Math.round(w*dpr);CV.height=Math.round(h*dpr);
+    CV.style.width=w+"px";CV.style.height=h+"px";
+  }
+  return true;
+}
+function crumbleSound(){
+  try{
+    var AC=window._m42AC;
+    if(!AC||AC.state!=="running")return;
+    var t=AC.currentTime;
+    var s=AC.createBufferSource();s.buffer=AC._m42noise;
+    var f=AC.createBiquadFilter();f.type="lowpass";
+    f.frequency.setValueAtTime(2600,t);f.frequency.exponentialRampToValueAtTime(300,t+.5);
+    var g=AC.createGain();g.gain.setValueAtTime(.22,t);g.gain.exponentialRampToValueAtTime(.001,t+.55);
+    s.connect(f);f.connect(g);g.connect(AC.destination);s.start(t);s.stop(t+.6);
+  }catch(e){}
+}
+function initSound(){
+  try{
+    if(!window._m42AC){
+      window._m42AC=new (window.AudioContext||window.webkitAudioContext)();
+      var n=window._m42AC.createBuffer(1,window._m42AC.sampleRate*.6,window._m42AC.sampleRate);
+      var d=n.getChannelData(0);
+      for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+      window._m42AC._m42noise=n;
+    }
+    if(window._m42AC.state==="suspended")window._m42AC.resume();
+  }catch(e){}
+}
+["pointerdown","touchstart","click"].forEach(function(ev){
+  document.addEventListener(ev,initSound,{passive:true});
+});
+function burst(){
+  if(!ensureCover()||!CX)return;
+  var r=window._mLastRocket;
+  var dpr=Math.min(2,window.devicePixelRatio||1);
+  var cx=r?r.nx*CV.width:CV.width*.5;
+  var cy=r?r.ny*CV.height:CV.height*.6;
+  cx=Math.max(20,Math.min(CV.width-20,cx));
+  cy=Math.max(20,Math.min(CV.height-20,cy));
+  var cols=["#2ec4a0","#5fe3c0","#ffffff","#e74c3c","#c0392b","#f9d976","#a9743f","#e8c39a"];
+  for(var i=0;i<30;i++){
+    var a=Math.random()*6.28,v=(Math.random()*.75+.25)*(CV.width*.0028+1);
+    PART.push({x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v-.9,
+      s:2.5+Math.random()*4.5,r:Math.random()*6.28,vr:(Math.random()-.5)*.25,
+      c:cols[(Math.random()*cols.length)|0],shape:Math.random()<.45?0:1,born:performance.now()});
+  }
+  crumbleSound();
+  if(!rafId)tickConfetti();
+}
+function tickConfetti(){
+  rafId=requestAnimationFrame(tickConfetti);
+  if(!CX)return;
+  var now=performance.now();
+  CX.clearRect(0,0,CV.width,CV.height);
+  /* пока идёт бум-фаза — накрываем родные эффекты движка (кольца, вспышку, точки) */
+  if(window._m42Boom){
+    if(!SKY){
+      SKY=CX.createRadialGradient(CV.width*.5,CV.height*.22,10,CV.width*.5,CV.height*.4,CV.height);
+      SKY.addColorStop(0,"#152250");SKY.addColorStop(.52,"#0a1230");SKY.addColorStop(1,"#05070f");
+    }
+    CX.fillStyle=SKY;CX.fillRect(0,0,CV.width,CV.height);
+    coverDrawn=true;
+  }
+  for(var i=PART.length-1;i>=0;i--){
+    var p=PART[i];
+    var life=1-(now-p.born)/1500; /* ровно 1.5 секунды по времени на любом устройстве */
+    if(life<=0||p.y>CV.height+20){PART.splice(i,1);continue}
+    p.x+=p.vx;p.y+=p.vy;p.vy+=.05;p.vx*=.985;p.r+=p.vr;
+    CX.save();CX.translate(p.x,p.y);CX.rotate(p.r);
+    CX.globalAlpha=Math.max(0,Math.min(1,life*1.7));
+    CX.fillStyle=p.c;
+    if(p.shape){CX.beginPath();CX.arc(0,0,p.s*.6,0,6.28);CX.fill()}
+    else CX.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);
+    CX.restore();
+  }
+  if(!PART.length&&!window._m42Boom){
+    if(coverDrawn){coverDrawn=false}
+    CX.clearRect(0,0,CV.width,CV.height);
+    cancelAnimationFrame(rafId);rafId=null;
+  }
+}
+
+/* ── C. Гашение родных эффектов: оранжевые цвета движка в бум → прозрачные ── */
+/* Пакет 40 уже перекрашивает зелёное небо; здесь убиваем оранж/жёлтый только в бум-фазу */
+var proto=CanvasRenderingContext2D.prototype;
+function parseCol(s){
+  s=String(s).trim();var m;
+  if(m=s.match(/^#([0-9a-f]{6})$/i))return[parseInt(m[1].substr(0,2),16),parseInt(m[1].substr(2,2),16),parseInt(m[1].substr(4,2),16)];
+  if(m=s.match(/rgba?\(([^)]+)\)/)){var p=m[1].split(",").map(parseFloat);return[p[0],p[1],p[2]]}
+  return null;
+}
+var oFS=Object.getOwnPropertyDescriptor(proto,"fillStyle");
+Object.defineProperty(proto,"fillStyle",{get:oFS.get,set:function(v){
+  if(typeof v==="string"&&!window._mMyDraw){
+    var c=parseCol(v);
+    if(c){
+      /* жёлто-золотой след выхлопа движка → прозрачный всегда */
+      if(c[0]>170&&c[1]>120&&c[2]<90)v="rgba(0,0,0,0)";
+      /* оранжевая вспышка «бомбы» → прозрачная в бум */
+      else if(window._m42Boom&&c[0]>120&&c[0]>c[1]&&c[1]>=c[2])v="rgba(0,0,0,0)";
+    }
+  }
+  oFS.set.call(this,v);
+}});
+var oSS=Object.getOwnPropertyDescriptor(proto,"strokeStyle");
+Object.defineProperty(proto,"strokeStyle",{get:oSS.get,set:function(v){
+  if(typeof v==="string"&&!window._mMyDraw){
+    var c=parseCol(v);
+    if(c){
+      if(c[0]>170&&c[1]>120&&c[2]<90)v="rgba(0,0,0,0)";
+      else if(window._m42Boom&&c[0]>120&&c[0]>c[1]&&c[1]>=c[2])v="rgba(0,0,0,0)";
+    }
+  }
+  oSS.set.call(this,v);
+}});
+var oRG=proto.createRadialGradient,oLG=proto.createLinearGradient;
+function wrapGrad(g){var oAS=g.addColorStop.bind(g);g.addColorStop=function(o,c){
+  if(window._mMyDraw){oAS(o,c);return}
+  var cc=parseCol(c);
+  if(cc){
+    if(cc[0]>170&&cc[1]>120&&cc[2]<90){oAS(o,"rgba(0,0,0,0)");return}
+    if(window._m42Boom&&cc[0]>120&&cc[0]>cc[1]&&cc[1]>=cc[2]){oAS(o,"rgba(0,0,0,0)");return}
+  }
+  oAS(o,c)};return g}
+proto.createRadialGradient=function(){return wrapGrad(oRG.apply(this,arguments))};
+proto.createLinearGradient=function(){return wrapGrad(oLG.apply(this,arguments))};
+
+/* ── D. Мой флаг рисования: моя ракета и конфетти не затрагиваются гашением ── */
+window._mMyDraw=false;
+
+/* ── E. Снег и гирлянда ── */
+function snowInto(box,count){
+  if(!box||box._mSnowed)return;box._mSnowed=true;
+  var wrap=document.createElement("div");wrap.id="m-snowbox";
+  for(var i=0;i<count;i++){
+    var f=document.createElement("i");f.textContent="❄";
+    f.style.left=(Math.random()*100)+"%";
+    f.style.fontSize=(7+Math.random()*10)+"px";
+    f.style.opacity=(.35+Math.random()*.55).toFixed(2);
+    f.style.animationDuration=(6+Math.random()*9)+"s";
+    f.style.animationDelay=(-Math.random()*12)+"s";
+    wrap.appendChild(f);
+  }
+  box.appendChild(wrap);
+}
+var menuEl=document.getElementById("menu");
+if(menuEl)snowInto(menuEl,34);
+if(menuEl&&!document.getElementById("m-garland")){
+  var gl=document.createElement("div");gl.id="m-garland";
+  ["#ff6b6b","#ffd166","#06d6a0","#7ecbff","#c77dff","#ffffff"].forEach(function(col,i){
+    var sp=document.createElement("span");
+    sp.style.background=col;sp.style.color=col;sp.style.animationDelay=(i*.22)+"s";
+    gl.appendChild(sp);
+  });
+  menuEl.insertBefore(gl,menuEl.firstChild);
+}
+setInterval(function(){
+  var cs=document.getElementById("crash-screen");
+  if(cs&&getComputedStyle(cs).display!=="none")snowInto(cs,26);
+},1200);
+
+/* ── F. Пульс краша: серверный синхрон Пакета 40 продолжает работать ──
+   Здесь только: ловим бум-фазу, запускаем распад и держим накрытие весь бум */
+var prevBoom=false;
+setInterval(function(){
+  try{
+    var el=document.getElementById("cr-mult");
+    var cs=document.getElementById("crash-screen");
+    if(!el||!cs||getComputedStyle(cs).display==="none"){
+      window._m42Boom=false;prevBoom=false;PART.length=0;return;
+    }
+    var boom=el.classList.contains("boom");
+    window._m42Boom=boom;
+    if(boom&&!prevBoom)burst();
+    prevBoom=boom;
+    if(!boom){PART.length=0}
+  }catch(e){}
+},60);
+
+}catch(e){}
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 42 ===== -->
 </body>
 </html>
