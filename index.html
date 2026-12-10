@@ -3875,23 +3875,17 @@ scanInventory();setInterval(scanInventory,3000);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 25 · ВОЗВРАТ К РОДНОМУ ===== -->
-<!-- ===== MISHKA UPGRADES · ПАКЕТ 37 · НОВОГОДНИЙ КРАШ: НОВАЯ РАКЕТА + МИШКА В ШАПКЕ + СНЕГ + 1 ВЗРЫВ ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 38 · ЧИСТЫЙ КРАШ: БЕЗ СЛЕДА, РАСПАД РАКЕТЫ 1.5с, РОВНОЕ МЕНЮ, БЕЗ ЗВУКА ===== -->
 <style>
-/* Меню: две колонки, полные подписи, как на образце */
-#menu{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:center;justify-items:stretch;padding:44px 16px 24px!important}
-#menu h1,#menu .tagline,#menu .rec-line,#menu .btn-row{grid-column:1/-1}
-#menu .btn{width:100%;max-width:none;margin:0;font-size:12.5px;padding:12px 6px;white-space:normal;word-break:break-word;text-align:center;line-height:1.25;border-radius:13px}
-#menu .btn:active{transform:scale(.93);box-shadow:0 0 22px rgba(255,255,255,.45)}
-/* Снег */
-#m-snowbox{position:absolute;inset:0;overflow:hidden;pointer-events:none}
-#m-snowbox i{position:absolute;top:-6vh;display:block;animation:msFall linear infinite;text-shadow:0 0 5px rgba(255,255,255,.65)}
-@keyframes msFall{to{transform:translateY(112vh)}}
-/* Гирлянда в меню */
-#m-garland{display:flex;gap:12px;justify-content:center;grid-column:1/-1;margin:4px 0 12px}
-#m-garland span{width:10px;height:10px;border-radius:50%;box-shadow:0 0 8px currentColor;animation:mgBlink 1.8s ease-in-out infinite}
-@keyframes mgBlink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.25;transform:scale(.75)}}
-/* Краш: ночное небо, светящийся икс */
+/* Меню: строго 2 колонки, одинаковые кнопки */
+#menu{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-content:start;justify-items:stretch;padding:44px 16px 24px!important}
+#menu h1,#menu .tagline,#menu .rec-line,#menu .btn-row,#m-garland{grid-column:1/-1}
+#menu .btn-row{display:contents}
+#menu .btn{width:100%!important;max-width:none!important;margin:0!important;padding:12px 6px!important;font-size:13px!important;min-height:52px;display:flex!important;align-items:center;justify-content:center;text-align:center;white-space:normal;word-break:break-word;line-height:1.2;border-radius:14px}
+#menu .btn:active{transform:scale(.95)}
+/* Краш: ночное небо, светящийся икс (виден поверх слоя распада) */
 #crash-screen{background:radial-gradient(ellipse at 50% 22%,#152250 0%,#0a1230 52%,#05070f 100%)!important}
+#cr-mult{z-index:8!important}
 #cr-mult:not(.boom){color:#7ecbff!important;text-shadow:0 0 16px rgba(110,190,255,.95),0 0 44px rgba(90,170,255,.55)!important}
 #cr-online{background:#111a38!important;border-color:#2a3f7a!important;color:#7ecbff!important}
 #cr-timerline{color:#9fc0ff!important}
@@ -3899,42 +3893,57 @@ scanInventory();setInterval(scanInventory,3000);
 #cr-timerfill{background:linear-gradient(90deg,#7ecbff,#3a6bd8)!important}
 #cr-bets{border-color:#26355e!important}
 #cr-bets .cb-head{color:#8fa8d8!important}
-/* Конфетти-слой */
+/* Снег и гирлянда */
+#m-snowbox{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#m-snowbox i{position:absolute;top:-6vh;display:block;animation:msFall linear infinite;text-shadow:0 0 5px rgba(255,255,255,.65)}
+@keyframes msFall{to{transform:translateY(112vh)}}
+#m-garland{display:flex;gap:12px;justify-content:center;margin:2px 0 10px}
+#m-garland span{width:10px;height:10px;border-radius:50%;box-shadow:0 0 8px currentColor;animation:mgBlink 1.8s ease-in-out infinite}
+@keyframes mgBlink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.25;transform:scale(.75)}}
+/* Слой распада ракеты */
 #m-confetti{position:absolute;inset:0;z-index:6;pointer-events:none}
-/* Кнопка новогоднего звука */
-#m-jingle{position:fixed;left:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:80;width:44px;height:44px;border-radius:50%;background:rgba(20,28,58,.85);border:2px solid #3a5aa8;color:#cfe4ff;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.5)}
 </style>
 <script>
 (function(){
 "use strict";
 
-/* ── 1. Синее ночное небо на холсте краша ── */
+/* ── 1. Перекраска неба + УБИЙСТВО ЗЕЛЁНОГО СЛЕДА ──
+   Любой зелёный цвет, которым движок рисует на холсте краша, становится прозрачным */
 var GRN={"#183512":"#1c2a5e","#0a1806":"#0c1436","#040a02":"#05070f","#dfffe0":"#e8efff"};
+function parseCol(s){
+  s=String(s).trim();var m;
+  if(m=s.match(/^#([0-9a-f]{6})$/i))return[parseInt(m[1].substr(0,2),16),parseInt(m[1].substr(2,2),16),parseInt(m[1].substr(4,2),16)];
+  if(m=s.match(/rgba?\(([^)]+)\)/)){var p=m[1].split(",").map(parseFloat);return[p[0],p[1],p[2]]}
+  return null;
+}
 function remap(s){
   if(typeof s!=="string")return s;
   var k=GRN[s.toLowerCase()];if(k)return k;
+  var c=parseCol(s);
+  if(c&&c[1]>110&&c[1]>c[0]+60&&c[1]>c[2]+60)return "rgba(0,0,0,0)"; /* зелёный след → невидим */
   if(s.indexOf("90,220,120")>=0)return s.replace(/90\s*,\s*220\s*,\s*120/,"80,130,255");
   return s;
 }
 try{
-  var oRG=CanvasRenderingContext2D.prototype.createRadialGradient;
-  CanvasRenderingContext2D.prototype.createRadialGradient=function(){
-    var g=oRG.apply(this,arguments),oAS=g.addColorStop.bind(g);
-    g.addColorStop=function(o,c){oAS(o,remap(c))};return g;
-  };
-  var dFS=Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype,"fillStyle");
-  Object.defineProperty(CanvasRenderingContext2D.prototype,"fillStyle",{get:dFS.get,set:function(v){dFS.set.call(this,remap(v))}});
+  var proto=CanvasRenderingContext2D.prototype;
+  var oRG=proto.createRadialGradient,oLG=proto.createLinearGradient;
+  function wrapGrad(g){var oAS=g.addColorStop.bind(g);g.addColorStop=function(o,c){oAS(o,remap(c))};return g}
+  proto.createRadialGradient=function(){return wrapGrad(oRG.apply(this,arguments))};
+  proto.createLinearGradient=function(){return wrapGrad(oLG.apply(this,arguments))};
+  var dF=Object.getOwnPropertyDescriptor(proto,"fillStyle");
+  Object.defineProperty(proto,"fillStyle",{get:dF.get,set:function(v){dF.set.call(this,remap(v))}});
+  var dS=Object.getOwnPropertyDescriptor(proto,"strokeStyle");
+  Object.defineProperty(proto,"strokeStyle",{get:dS.get,set:function(v){dS.set.call(this,remap(v))}});
 }catch(e){}
 
-/* ── 2. НОВАЯ РАКЕТА: бело-красная, с золотым носом, мишка в шапке Деда ──
-   Взлёт мягким многослойным пламенем; подъём с каждым иксом */
+/* ── 2. РАКЕТА: бело-красная, мишка с ровной шапкой ── */
 window.drawRocket=function(c,x,y,tilt,scale){
   var lift=Math.min(46,Math.max(0,(window._mCrMult||1)-1)*3.6);
-  window._mLastRocket={x:x,y:y-lift};
-  if(window._mCrBoom)return; /* после взрыва ракету больше не рисуем */
+  try{window._mLastRocket={nx:x/c.canvas.width,ny:(y-lift)/c.canvas.height}}catch(e){}
+  if(window._mCrBoom)return;
   c.save();c.translate(x,y-lift);c.rotate(tilt);c.scale(scale*1.2,scale*1.2);
   var t=performance.now();
-  /* --- мягкое пламя взлёта: три слоя, плавное дрожание --- */
+  /* мягкое трёхслойное пламя */
   var w1=1+.10*Math.sin(t/90),w2=1+.14*Math.sin(t/70+2);
   function petal(len,wid,alpha,col1,col2,ph){
     var g=c.createLinearGradient(-14,0,-len,0);
@@ -3946,81 +3955,76 @@ window.drawRocket=function(c,x,y,tilt,scale){
     c.quadraticCurveTo(-len*.55,wid*.5+2*ph,-12,wid);
     c.closePath();c.fill();
   }
-  petal(62*w1,9,0.30,"rgba(255,180,110,.9)","rgba(255,90,40,0)",.6);
-  petal(46*w2,6.5,0.55,"rgba(255,225,150,.95)","rgba(255,150,60,0)",.3);
-  petal(30*w1,4.2,0.95,"rgba(255,250,220,1)","rgba(255,200,90,.0)",0);
+  petal(62*w1,9,.30,"rgba(255,180,110,.9)","rgba(255,90,40,0)",.6);
+  petal(46*w2,6.5,.55,"rgba(255,225,150,.95)","rgba(255,150,60,0)",.3);
+  petal(30*w1,4.2,.95,"rgba(255,250,220,1)","rgba(255,200,90,0)",0);
   c.globalAlpha=1;
-  /* --- сопло (нежное кольцо) --- */
+  /* сопло */
   c.fillStyle="#c0392b";c.beginPath();c.ellipse(-24,0,7,12,0,0,6.28);c.fill();
   c.fillStyle="#8e2b20";c.beginPath();c.ellipse(-26,0,3.5,7.5,0,0,6.28);c.fill();
-  /* --- стабилизаторы (красные крылья) --- */
+  /* стабилизаторы */
   c.fillStyle="#c0392b";
   c.beginPath();c.moveTo(6,-16);c.quadraticCurveTo(2,-30,16,-32);c.lineTo(20,-18);c.closePath();c.fill();
   c.beginPath();c.moveTo(6,16);c.quadraticCurveTo(2,30,16,32);c.lineTo(20,18);c.closePath();c.fill();
   c.fillStyle="#e74c3c";
   c.beginPath();c.moveTo(8,-15);c.quadraticCurveTo(5,-26,15,-27);c.lineTo(17,-16);c.closePath();c.fill();
   c.beginPath();c.moveTo(8,15);c.quadraticCurveTo(5,26,15,27);c.lineTo(17,16);c.closePath();c.fill();
-  /* --- корпус: белый, с красным поясом --- */
+  /* корпус */
   var bg=c.createLinearGradient(0,-22,0,22);
   bg.addColorStop(0,"#ffffff");bg.addColorStop(.6,"#f2f2f6");bg.addColorStop(1,"#d7d8e0");
   c.fillStyle=bg;c.beginPath();c.ellipse(6,0,31,21,0,0,6.28);c.fill();
   c.fillStyle="#e74c3c";c.beginPath();c.ellipse(-2,0,9,21,0,0,6.28);c.fill();
   c.fillStyle="rgba(255,255,255,.9)";c.beginPath();c.ellipse(14,-7,14,5,-.28,0,6.28);c.fill();
-  /* --- золотой нос --- */
+  /* золотой нос */
   var ng=c.createLinearGradient(30,0,54,0);
   ng.addColorStop(0,"#f9d976");ng.addColorStop(1,"#d4a017");
   c.fillStyle=ng;
   c.beginPath();c.moveTo(28,-17);c.quadraticCurveTo(52,-9,55,0);c.quadraticCurveTo(52,9,28,17);c.closePath();c.fill();
-  /* --- иллюминатор --- */
+  /* иллюминатор */
   c.fillStyle="#e74c3c";c.beginPath();c.arc(-12,0,10.5,0,6.28);c.fill();
   c.fillStyle="#ffffff";c.beginPath();c.arc(-12,0,8,0,6.28);c.fill();
   c.fillStyle="#0e2a4a";c.beginPath();c.arc(-12,0,5.6,0,6.28);c.fill();
   c.fillStyle="rgba(255,255,255,.6)";c.beginPath();c.arc(-13.5,-1.8,1.8,0,6.28);c.fill();
-  /* заклёпки */
   c.fillStyle="rgba(120,120,140,.6)";
-  [[16,-12],[16,12],[30,-6],[30,6]].forEach(function(p){
-    c.beginPath();c.arc(p[0],p[1],1.2,0,6.28);c.fill();
-  });
-  /* --- МИШКА: большой, милый, в шапке Деда Мороза и шарфе --- */
+  [[16,-12],[16,12],[30,-6],[30,6]].forEach(function(p){c.beginPath();c.arc(p[0],p[1],1.2,0,6.28);c.fill()});
+  /* ── МИШКА ── */
   var blink=(t%3200)<140;
-  var sway=Math.sin(t/650)*.06;
+  var earW=Math.sin(t/420)*.14;
+  var legS=Math.sin(t/500)*2.2;
   /* шарф */
   c.fillStyle="#2ecc71";c.beginPath();c.ellipse(2,-24.5,10.5,3.4,0,0,6.28);c.fill();
   c.fillStyle="#e74c3c";c.beginPath();c.ellipse(2,-24.5,10.5,1.6,0,0,6.28);c.fill();
   /* туловище */
   c.fillStyle="#a9743f";c.beginPath();c.ellipse(2,-17,11,9.5,0,0,6.28);c.fill();
   c.fillStyle="#c68d52";c.beginPath();c.ellipse(2,-15,6,6,0,0,6.28);c.fill();
-  /* ножки свисают с подошвами */
+  /* ножки */
   c.fillStyle="#8d5f31";
-  c.beginPath();c.ellipse(-6,-9,4,6.5,.35,0,6.28);c.fill();
-  c.beginPath();c.ellipse(10,-9,4,6.5,-.35,0,6.28);c.fill();
+  c.beginPath();c.ellipse(-6,-9+legS*.3,4,6.5,.35,0,6.28);c.fill();
+  c.beginPath();c.ellipse(10,-9-legS*.3,4,6.5,-.35,0,6.28);c.fill();
   c.fillStyle="#e8c39a";
-  c.beginPath();c.ellipse(-7,-5.5,2.6,2.2,.35,0,6.28);c.fill();
-  c.beginPath();c.ellipse(11,-5.5,2.6,2.2,-.35,0,6.28);c.fill();
-  /* лапки держат корпус */
+  c.beginPath();c.ellipse(-7,-5.5+legS*.3,2.6,2.2,.35,0,6.28);c.fill();
+  c.beginPath();c.ellipse(11,-5.5-legS*.3,2.6,2.2,-.35,0,6.28);c.fill();
+  /* лапки */
   c.fillStyle="#8d5f31";
   c.beginPath();c.ellipse(-8.5,-13,3.8,4.2,-.6,0,6.28);c.fill();
   c.beginPath();c.ellipse(12.5,-13,3.8,4.2,.6,0,6.28);c.fill();
   c.fillStyle="#e8c39a";
   c.beginPath();c.arc(-9.5,-10,1.8,0,6.28);c.fill();
   c.beginPath();c.arc(13.5,-10,1.8,0,6.28);c.fill();
-  /* голова */
-  c.save();c.translate(2,-33);c.rotate(sway);
+  /* голова (без покачивания — шапка ровная) */
+  c.save();c.translate(2,-33);
   c.fillStyle="#a9743f";c.beginPath();c.arc(0,0,11,0,6.28);c.fill();
-  /* уши */
-  c.fillStyle="#a9743f";
-  c.beginPath();c.arc(-8.5,-9,4.6,0,6.28);c.fill();
-  c.beginPath();c.arc(8.5,-9,4.6,0,6.28);c.fill();
-  c.fillStyle="#e8c39a";
-  c.beginPath();c.arc(-8.5,-9,2.3,0,6.28);c.fill();
-  c.beginPath();c.arc(8.5,-9,2.3,0,6.28);c.fill();
-  /* мордочка */
+  c.save();c.translate(-8.5,-9);c.rotate(earW);
+  c.fillStyle="#a9743f";c.beginPath();c.arc(0,0,4.6,0,6.28);c.fill();
+  c.fillStyle="#e8c39a";c.beginPath();c.arc(0,0,2.3,0,6.28);c.fill();c.restore();
+  c.save();c.translate(8.5,-9);c.rotate(-earW);
+  c.fillStyle="#a9743f";c.beginPath();c.arc(0,0,4.6,0,6.28);c.fill();
+  c.fillStyle="#e8c39a";c.beginPath();c.arc(0,0,2.3,0,6.28);c.fill();c.restore();
   c.fillStyle="#e8c39a";c.beginPath();c.ellipse(0,3.5,6.2,4.6,0,0,6.28);c.fill();
   c.fillStyle="#3a2412";c.beginPath();c.ellipse(0,1.4,1.8,1.3,0,0,6.28);c.fill();
   c.strokeStyle="#3a2412";c.lineWidth=1.1;c.lineCap="round";
   c.beginPath();c.moveTo(0,2.6);c.lineTo(0,3.8);c.stroke();
   c.beginPath();c.arc(0,3.8,2.2,.3,Math.PI-.3);c.stroke();
-  /* глаза: цельная группа — ничего не торчит при моргании */
   var eh=blink?.08:1;
   function eye(ex){
     c.save();c.translate(ex,-3.5);c.scale(1,eh);
@@ -4029,21 +4033,23 @@ window.drawRocket=function(c,x,y,tilt,scale){
     c.restore();
   }
   eye(-4.5);eye(4.5);
-  /* румянец */
   c.fillStyle="rgba(255,130,110,.4)";
   c.beginPath();c.ellipse(-8,1.5,2.4,1.5,0,0,6.28);c.fill();
   c.beginPath();c.ellipse(8,1.5,2.4,1.5,0,0,6.28);c.fill();
-  /* шапка Деда Мороза */
+  /* ШАПКА: строго по центру, симметричная */
   c.fillStyle="#e74c3c";
-  c.beginPath();c.moveTo(-11,-8);c.quadraticCurveTo(-2,-22,7,-18);c.quadraticCurveTo(13,-15,10,-8);c.closePath();c.fill();
-  c.fillStyle="#fff";
-  c.beginPath();c.ellipse(0,-8.2,11,3.2,0,0,6.28);c.fill();
-  c.beginPath();c.arc(10,-19,2.6,0,6.28);c.fill();
+  c.beginPath();c.moveTo(-11.5,-7.5);
+  c.quadraticCurveTo(-6,-20,0,-21);
+  c.quadraticCurveTo(6,-20,11.5,-7.5);
+  c.closePath();c.fill();
+  c.fillStyle="#ffffff";
+  c.beginPath();c.ellipse(0,-7.8,11.8,3.4,0,0,6.28);c.fill();
+  c.beginPath();c.arc(0,-21.5,3,0,6.28);c.fill();
   c.restore();
   c.restore();
 };
 
-/* ── 3. Снег: в меню и в краше ── */
+/* ── 3. Снег и гирлянда ── */
 function snowInto(box,count){
   if(!box||box._mSnowed)return;box._mSnowed=true;
   var wrap=document.createElement("div");wrap.id="m-snowbox";
@@ -4061,16 +4067,13 @@ function snowInto(box,count){
 }
 var menuEl=document.getElementById("menu");
 if(menuEl)snowInto(menuEl,34);
-/* гирлянда над кнопками */
 if(menuEl&&!document.getElementById("m-garland")){
   var gl=document.createElement("div");gl.id="m-garland";
-  var cols=["#ff6b6b","#ffd166","#06d6a0","#7ecbff","#c77dff","#ffffff"];
-  for(var gi=0;gi<cols.length;gi++){
+  ["#ff6b6b","#ffd166","#06d6a0","#7ecbff","#c77dff","#ffffff"].forEach(function(col,i){
     var sp=document.createElement("span");
-    sp.style.background=cols[gi];sp.style.color=cols[gi];
-    sp.style.animationDelay=(gi*.22)+"s";
+    sp.style.background=col;sp.style.color=col;sp.style.animationDelay=(i*.22)+"s";
     gl.appendChild(sp);
-  }
+  });
   menuEl.insertBefore(gl,menuEl.firstChild);
 }
 setInterval(function(){
@@ -4078,67 +4081,29 @@ setInterval(function(){
   if(cs&&getComputedStyle(cs).display!=="none")snowInto(cs,26);
 },1200);
 
-/* ── 4. Звук: ВЫКЛЮЧЕН по умолчанию. Всё играет только после нажатия 🔔 ── */
-var AC=null,NOISE=null,fxOn=false,fxtTimer=null,fxtStep=0,fxtNext=0;
-function ensureAC(){
+/* ── 4. УДАЛЕНИЕ УРОВНЕЙ из меню ── */
+function killLevels(){
   try{
-    if(!AC){
-      AC=new (window.AudioContext||window.webkitAudioContext)();
-      NOISE=AC.createBuffer(1,AC.sampleRate*.4,AC.sampleRate);
-      var d=NOISE.getChannelData(0);
-      for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-    }
-    if(AC.state==="suspended")AC.resume();
+    var menu=document.getElementById("menu");if(!menu)return;
+    menu.querySelectorAll("[id],[class]").forEach(function(el){
+      var s=((el.id||"")+" "+(el.className||"")).toLowerCase();
+      if(/lvl|level|progress|rank/.test(s)&&!/^m-/.test(el.id||""))el.style.display="none";
+    });
+    menu.querySelectorAll("*").forEach(function(el){
+      var t=(el.textContent||"");
+      if(el.children.length<3&&/Уровень\s*\d+/.test(t)&&t.length<60)el.style.display="none";
+    });
+    menu.querySelectorAll("div,hr").forEach(function(el){
+      if(/^m-/.test(el.id||""))return;
+      var cs=getComputedStyle(el);
+      var h=parseFloat(cs.height),r=parseFloat(cs.borderRadius),w=parseFloat(cs.width);
+      if(h>3&&h<=16&&r>=6&&w>80)el.style.display="none";
+    });
   }catch(e){}
 }
-function bellHit(t){
-  var s=AC.createBufferSource();s.buffer=NOISE;
-  var f=AC.createBiquadFilter();f.type="highpass";f.frequency.value=6000;
-  var g=AC.createGain();g.gain.setValueAtTime(.10,t);g.gain.exponentialRampToValueAtTime(.001,t+.09);
-  s.connect(f);f.connect(g);g.connect(AC.destination);s.start(t);s.stop(t+.1);
-}
-function chime(fr,t,vol){
-  var o=AC.createOscillator(),g=AC.createGain();
-  o.type="triangle";o.frequency.value=fr;
-  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+.5);
-  o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.52);
-}
-var MEL=[659.25,0,783.99,0,880,0,783.99,659.25,0,587.33,659.25,0,523.25,0,587.33,0];
-var STEP=60/130/2;
-function fxLoop(){
-  while(fxtNext<AC.currentTime+.12){
-    var s=fxtStep%16,t=fxtNext;
-    if(s%4===0)bellHit(t);
-    if(s===8)bellHit(t+.02);
-    var m=MEL[s];if(m)chime(m,t,.07);
-    fxtNext+=STEP;fxtStep++;
-  }
-}
-function startFx(){if(fxOn||!AC)return;fxtStep=0;fxtNext=AC.currentTime+.05;fxtTimer=setInterval(fxLoop,40)}
-function stopFx(){if(fxtTimer){clearInterval(fxtTimer);fxtTimer=null}}
-function tapChime(){if(!fxOn||!AC)return;try{chime(1174,AC.currentTime,.12)}catch(e){}}
-function boomSound(){if(!fxOn||!AC)return;try{var t=AC.currentTime;bellHit(t);chime(1567,t+.05,.18);chime(1046,t+.18,.14)}catch(e){}}
-/* кнопка переключателя */
-var JB=document.getElementById("m-jingle");
-if(!JB){
-  JB=document.createElement("div");JB.id="m-jingle";
-  document.body.appendChild(JB);
-}
-JB.textContent="🔕";
-JB.addEventListener("click",function(e){
-  e.stopPropagation();
-  fxOn=!fxOn;
-  ensureAC();
-  JB.textContent=fxOn?"🔔":"🔕";
-  if(fxOn)startFx();else stopFx();
-});
-/* нежный отклик на кнопки меню */
-document.addEventListener("pointerdown",function(e){
-  ensureAC();
-  if(e.target&&e.target.closest&&e.target.closest("#menu .btn"))tapChime();
-},{passive:true});
+setInterval(killLevels,900);
 
-/* ── 5. Убираем график с точками ── */
+/* ── 5. Убираем график с точками (если вдруг появится) ── */
 function killChart(){
   try{
     var cs=document.getElementById("crash-screen");
@@ -4154,9 +4119,10 @@ function killChart(){
 }
 setInterval(killChart,900);
 
-/* ── 6. КОНФЕТТИ: ровно ОДИН взрыв, в точке остановки ракеты ── */
-var CV=null,CX=null,PART=[],rafId=null,prevBoom=false;
-function ensureConfetti(){
+/* ── 6. РАСПАД РАКЕТЫ: частицы цветов ракеты и мишки, 1.5 секунды, ровно один раз ── */
+var CV=null,CX=null,PART=[],rafId=null,prevBoom=false,coverOn=false;
+var SKY=null;
+function ensureLayer(){
   var wrap=document.getElementById("cr-cvwrap");
   var base=document.getElementById("cr-canvas");
   if(!wrap||!base)return false;
@@ -4167,55 +4133,70 @@ function ensureConfetti(){
   if(CV.width!==base.width||CV.height!==base.height){CV.width=base.width;CV.height=base.height}
   return true;
 }
-function boomConfetti(){
-  if(!ensureConfetti()||!CX)return;
-  var r=window._mLastRocket||{x:CV.width*.45,y:CV.height*.6};
-  var cx=r.x,cy=r.y;
-  var cols=["#ffd166","#ff6b6b","#06d6a0","#7ecbff","#ffffff","#ffb3c1"];
-  var n=Math.round(CV.width/340*140);
-  for(var i=0;i<n;i++){
-    var a=Math.random()*6.28,v=(Math.random()*.7+.3)*(CV.width*.004+1.4);
-    PART.push({x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1.1,
-      s:3+Math.random()*6,r:Math.random()*6.28,vr:(Math.random()-.5)*.3,
-      c:cols[(Math.random()*cols.length)|0],life:1,shape:Math.random()<.5?0:1});
+function boomBurst(){
+  if(!ensureLayer()||!CX)return;
+  var r=window._mLastRocket;
+  var cx=r?r.nx*CV.width:CV.width*.5;
+  var cy=r?r.ny*CV.height:CV.height*.6;
+  cx=Math.max(20,Math.min(CV.width-20,cx));
+  cy=Math.max(20,Math.min(CV.height-20,cy));
+  /* цвета деталей ракеты и мишки */
+  var cols=["#2ec4a0","#5fe3c0","#ffffff","#e74c3c","#c0392b","#f9d976","#d4a017","#a9743f","#c68d52","#e8c39a"];
+  for(var i=0;i<44;i++){
+    var a=Math.random()*6.28,v=(Math.random()*.8+.2)*(CV.width*.003+1.2);
+    PART.push({x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1,
+      s:3+Math.random()*5,r:Math.random()*6.28,vr:(Math.random()-.5)*.25,
+      c:cols[(Math.random()*cols.length)|0],life:1,shape:Math.random()<.45?0:1});
   }
+  coverOn=true;
   if(!rafId)tickConfetti();
 }
 function tickConfetti(){
   rafId=requestAnimationFrame(tickConfetti);
   if(!CX)return;
   CX.clearRect(0,0,CV.width,CV.height);
+  /* пока идёт распад — небо накрывает родную вспышку движка */
+  if(coverOn){
+    if(!SKY){
+      SKY=CX.createRadialGradient(CV.width*.5,CV.height*.22,10,CV.width*.5,CV.height*.4,CV.height);
+      SKY.addColorStop(0,"#152250");SKY.addColorStop(.52,"#0a1230");SKY.addColorStop(1,"#05070f");
+    }
+    CX.fillStyle=SKY;
+    CX.fillRect(0,0,CV.width,CV.height);
+  }
   for(var i=PART.length-1;i>=0;i--){
     var p=PART[i];
-    p.x+=p.vx;p.y+=p.vy;p.vy+=.045;p.vx*=.985;p.r+=p.vr;p.life-=.011;
+    p.x+=p.vx;p.y+=p.vy;p.vy+=.05;p.vx*=.985;p.r+=p.vr;p.life-=.011;
     if(p.life<=0||p.y>CV.height+20){PART.splice(i,1);continue}
-    CX.save();CX.translate(p.x,p.y);CX.rotate(p.r);CX.globalAlpha=Math.max(0,Math.min(1,p.life*1.6));
+    CX.save();CX.translate(p.x,p.y);CX.rotate(p.r);CX.globalAlpha=Math.max(0,Math.min(1,p.life*1.7));
     CX.fillStyle=p.c;
     if(p.shape){CX.beginPath();CX.arc(0,0,p.s*.6,0,6.28);CX.fill()}
-    else{CX.fillRect(-p.s/2,-p.s/4,p.s,p.s/2)}
+    else CX.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);
     CX.restore();
   }
-  if(!PART.length){CX.clearRect(0,0,CV.width,CV.height);cancelAnimationFrame(rafId);rafId=null}
+  if(!PART.length){
+    if(!coverOn){CX.clearRect(0,0,CV.width,CV.height);cancelAnimationFrame(rafId);rafId=null}
+  }
 }
 
-/* ── 7. Пульс краша: икс → подъём ракеты, бум → один залп в точке остановки ── */
+/* ── 7. Пульс краша ── */
 setInterval(function(){
   try{
     var el=document.getElementById("cr-mult");
     var cs=document.getElementById("crash-screen");
-    if(!el||!cs||getComputedStyle(cs).display==="none"){window._mCrMult=1;window._mCrBoom=false;prevBoom=false;return}
+    if(!el||!cs||getComputedStyle(cs).display==="none"){window._mCrMult=1;window._mCrBoom=false;prevBoom=false;coverOn=false;return}
     var m=(el.textContent||"").replace(",",".").match(/x\s*([0-9.]+)/i);
     var v=m?parseFloat(m[1]):0;
     if(v)window._mCrMult=v;
     var boom=el.classList.contains("boom");
     window._mCrBoom=boom;
-    if(boom&&!prevBoom){boomConfetti();boomSound()}
+    if(boom&&!prevBoom)boomBurst();
     prevBoom=boom;
-    if(!boom)window._mLastRocket=null;
+    if(!boom){coverOn=false;window._mLastRocket=null}
   }catch(e){}
 },120);
 })();
 </script>
-<!-- ===== /MISHKA UPGRADES · ПАКЕТ 37 · НОВОГОДНИЙ КРАШ ===== -->
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 38 · ЧИСТЫЙ КРАШ ===== -->
 </body>
 </html>
