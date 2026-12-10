@@ -268,14 +268,14 @@ def load_all():
         _ch = True
     if _ch:
         save_json(PROMOS_FILE, PROMOS)
-        reset = load_json(RESET_FILE, {"zeroed3": False})
-        if not reset.get("zeroed3"):
-            for p in PLAYERS.values():
-                p["best"] = 0
-                p["seasonPts"] = 0
+    _rs = load_json(RESET_FILE, {})
+    if int(_rs.get("v", 0) or 0) < 4:
+        for p in PLAYERS.values():
+            p["best"] = 0
+            p["seasonPts"] = 0
         save_players()
-        save_json(RESET_FILE, {"zeroed3": True})
-        print("records reset to 0 for all players")
+        save_json(RESET_FILE, {"v": 4, "t": time.time()})
+        print("records reset v4 for all players")
 
 
 def save_players():
@@ -593,6 +593,9 @@ def merge_user(user, data):
     with LOCK:
         old = PLAYERS.get(uid, {})
         best_new = max(int(old.get("best", 0) or 0), int(data.get("best", 0) or 0))
+        _rs = load_json(RESET_FILE, {})
+        if int(_rs.get("v", 0) or 0) >= 4 and (time.time() - float(_rs.get("t", 0) or 0)) < 900:
+            best_new = 0
         if old.get("seasonNum") == wk:
             season_start = int(old.get("seasonStart", 0) or 0)
         else:
