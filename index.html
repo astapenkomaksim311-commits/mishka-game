@@ -4194,5 +4194,97 @@ setInterval(function(){
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 27 · ДИЗАЙН 24 БЕЗ МЕХАНИКИ ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 50 · ИСТОРИЯ ВЫВОДОВ ===== -->
+<script>
+(function(){
+"use strict";
+function q(s){return document.querySelector(s)}
+function esc(s){return (typeof escH==="function")?escH(s):String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function myId(){try{var u=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;return u?String(u.id):""}catch(e){return""}}
+async function fetchWd(){try{return await apiPost("/api/wd_history",{initData:tg.initData||""})}catch(e){return null}}
+
+/* --- 1. Кнопка «+» у баланса в шапке --- */
+function addPlus(){
+  var hud=q("#hud .hud-box");if(!hud||hud.querySelector("#hud-plus"))return;
+  var b=document.createElement("button");
+  b.id="hud-plus";b.textContent="+";b.title="Пополнить";
+  b.style.cssText="background:linear-gradient(135deg,#f39c12,#d35400);color:#fff;border:none;width:26px;height:26px;border-radius:50%;font-weight:900;font-size:17px;line-height:1;flex-shrink:0";
+  b.onclick=function(){if(typeof topUpStars==="function")topUpStars()};
+  hud.appendChild(b);
+}
+addPlus();setInterval(addPlus,2000);
+
+/* --- 2. Блок «📜 Мои выводы» в окне вывода звёзд --- */
+function addWdBlock(){
+  var m=q("#withdraw");if(!m||q("#wd-myhist"))return;
+  var d=document.createElement("div");
+  d.id="wd-myhist";
+  d.style.cssText="width:100%;max-width:350px;margin-top:14px;text-align:center";
+  d.innerHTML='<div style="color:#8899bb;font-weight:bold;font-size:13px;margin-bottom:8px">📜 Мои выводы</div>'+
+    '<div id="wd-my-list" style="color:#667;font-size:12px">…</div>';
+  m.appendChild(d);
+}
+addWdBlock();
+async function renderMyWd(){
+  var box=q("#wd-my-list");if(!box)return;
+  var r=await fetchWd();
+  if(!r||!r.ok){box.innerHTML='<span style="color:#667">Сервер недоступен</span>';return}
+  if(!r.mine||!r.mine.length){box.innerHTML='<span style="color:#667">Пока пусто — тут появятся твои выводы</span>';return}
+  box.innerHTML=r.mine.map(function(x){
+    return '<div class="stat-row" style="max-width:350px;margin-bottom:5px"><span>'+esc(x.d)+'</span><b style="color:#f1c40f">− '+x.n+' ⭐</b></div>';
+  }).join("");
+}
+var _ow=window.openWithdraw;
+if(_ow)window.openWithdraw=function(){var p=_ow.apply(this,arguments);setTimeout(renderMyWd,300);return p};
+
+/* --- 3. Вкладки в Лидерах: Рейтинг / Выводы --- */
+function addLbTabs(){
+  var m=q("#leaderboard");if(!m||q("#lb-tabs"))return;
+  var h=m.querySelector(".modal-header");if(!h)return;
+  var t=document.createElement("div");
+  t.id="lb-tabs";
+  t.style.cssText="display:flex;gap:8px;width:100%;max-width:350px;margin-bottom:10px";
+  t.innerHTML='<button id="lb-tb-rating" style="flex:1;background:#1f5fa8;color:#fff;border:none;padding:9px;border-radius:12px;font-weight:900;font-size:13px" onclick="lbTabShow(\'rating\')">🏆 Рейтинг</button>'+
+    '<button id="lb-tb-wd" style="flex:1;background:#3a4468;color:#fff;border:none;padding:9px;border-radius:12px;font-weight:900;font-size:13px" onclick="lbTabShow(\'wd\')">💸 Выводы</button>';
+  h.insertAdjacentElement("afterend",t);
+}
+addLbTabs();
+function setLbTabStyles(m){
+  var r=q("#lb-tb-rating"),w=q("#lb-tb-wd");
+  if(r)r.style.background=m==="rating"?"#1f5fa8":"#3a4468";
+  if(w)w.style.background=m==="wd"?"#1f5fa8":"#3a4468";
+}
+async function renderWdTop(c){
+  if(!c)return;
+  c.innerHTML='<div style="color:#667;font-size:13px">Загружаю…</div>';
+  var r=await fetchWd();
+  if(!r||!r.ok){c.innerHTML='<div style="color:#e74c3c;font-size:13px">Сервер недоступен</div>';return}
+  var top=r.top||[];
+  if(!top.length){c.innerHTML='<div style="color:#667;font-size:13px;text-align:center;margin-top:10px">Пока никто не выводил 🐻</div>';return}
+  var medals=["🥇","🥈","🥉"],mine=myId();
+  c.innerHTML=top.map(function(t,i){
+    var isMe=String(t.id)===mine;
+    var av=(typeof avaHTML==="function")?avaHTML(t.avatar||"snow",28):"";
+    return '<div class="card'+(isMe?" me":"")+'"><div class="card-info" style="text-align:left">'+av+" "+(medals[i]||("#"+(i+1)+" "))+" "+esc(t.name||"Игрок")+
+      '<br><span style="font-size:11px;color:#8aa">выводов: '+t.cnt+'</span></div><b style="color:#f1c40f">'+t.total+' ⭐</b></div>';
+  }).join("");
+}
+window.lbTabShow=function(m){
+  setLbTabStyles(m);
+  if(m==="wd")renderWdTop(q("#lb-container"));
+  else if(window.__mishkaOpenLb)window.__mishkaOpenLb();
+};
+var _olb=window.openLeaderboard;
+if(_olb){
+  window.__mishkaOpenLb=_olb;
+  window.openLeaderboard=function(){
+    var p=_olb.apply(this,arguments);
+    setTimeout(function(){setLbTabStyles("rating")},0);
+    return p;
+  };
+}
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 50 · ИСТОРИЯ ВЫВОДОВ ===== -->
 </body>
 </html>
