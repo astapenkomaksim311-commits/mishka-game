@@ -4168,7 +4168,6 @@ function purgeMenu(){
   });
 }
 purgeMenu();
-try{new MutationObserver(function(){purgeMenu()}).observe(document.body,{childList:true,subtree:true})}catch(e){setTimeout(purgeMenu,300)}
 
 /* ── 5. РАСПАД: время, а не кадры — 1.5с на любом устройстве ── */
 var CV=null,CX=null,PART=[],rafId=null,burstT=0,coverUntil=0,SKY=null,burstDone=false,lastBoomState=false;
