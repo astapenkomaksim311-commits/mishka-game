@@ -4470,29 +4470,61 @@ setInterval(function(){
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 42 ===== -->
-<!-- ===== MISHKA UPGRADES · ПАКЕТ 43 · СБРОС РЕКОРДОВ У КЛИЕНТА (ОДНОКРАЗНО) ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 44 · СБРОС РЕКОРДА В ПАМЯТИ + СТОП ЗАБЕГА ЗА МЕНЮ ===== -->
 <script>
 (function(){
 "use strict";
-var K="mishkaResetV3";
+/* 1. Одноразовый сброс рекорда в localStorage */
+var K="m44ResetDone";
 try{
-  if(localStorage.getItem(K))return;
-  for(var i=0;i<localStorage.length;i++){
-    var k=localStorage.key(i);
-    if(!k||k===K)continue;
-    var v=localStorage.getItem(k);
-    if(!v)continue;
-    try{
-      var o=JSON.parse(v);
-      if(o&&typeof o==="object"&&typeof o.best==="number"){o.best=0;localStorage.setItem(k,JSON.stringify(o))}
-    }catch(e){
-      if(/best|рекорд/i.test(k)&&!isNaN(parseFloat(v)))localStorage.setItem(k,"0");
+  if(!localStorage.getItem(K)){
+    for(var i=0;i<localStorage.length;i++){
+      var key=localStorage.key(i);if(!key)continue;
+      var v=localStorage.getItem(key);if(!v)continue;
+      var handled=false;
+      try{
+        var o=JSON.parse(v);
+        if(o&&typeof o==="object"&&!Array.isArray(o)&&typeof o.best==="number"){o.best=0;localStorage.setItem(key,JSON.stringify(o));handled=true}
+      }catch(e){}
+      if(!handled&&/best|record|рекорд/i.test(key)&&!/^\d+(\.\d+)?$/.test(v))localStorage.setItem(key,"0");
     }
+    localStorage.setItem(K,"1");
   }
-  localStorage.setItem(K,"1");
 }catch(e){}
+/* 2. Если меню открыто — забег не продолжается */
+function syncRunner(){
+  try{
+    var menu=document.getElementById("menu");
+    var hud=document.getElementById("runner-hud");
+    if(!menu||getComputedStyle(menu).display==="none")return;
+    var hudVisible=hud&&getComputedStyle(hud).display!=="none";
+    var go=document.getElementById("game-over");
+    var goVisible=go&&getComputedStyle(go).display!=="none";
+    if(hudVisible||goVisible){
+      if(window.exitRunner){try{window.exitRunner()}catch(e){}}
+      if(hud)hud.style.display="none";
+      if(go)go.style.display="none";
+    }
+  }catch(e){}
+}
+syncRunner();setTimeout(syncRunner,400);setTimeout(syncRunner,1500);
+setInterval(syncRunner,900);
+/* 3. Рекорд в меню показываем нулём, строку уровня прячем жёстко */
+function fixMenuLines(){
+  var rec=document.getElementById("rec-line");
+  if(rec&&/Рекорд забега/.test(rec.textContent)&&!/4605|Рекорд забега: 0/.test(rec.textContent.replace(/\s/g,""))){
+    rec.textContent="Рекорд забега: 0";
+  }
+  var menu=document.getElementById("menu");if(!menu)return;
+  menu.querySelectorAll("*").forEach(function(el){
+    if(/^m-/.test(el.id||""))return;
+    if(/Уровень\s*\d+/.test(el.textContent||""))el.style.display="none";
+  });
+}
+fixMenuLines();setInterval(fixMenuLines,700);
+try{new MutationObserver(fixMenuLines).observe(document.body,{childList:true,subtree:true})}catch(e){}
 })();
 </script>
-<!-- ===== /MISHKA UPGRADES · ПАКЕТ 43 ===== -->
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 44 ===== -->
 </body>
 </html>
