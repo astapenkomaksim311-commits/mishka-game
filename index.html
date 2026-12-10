@@ -4305,11 +4305,11 @@ function purgeMenu(){
 }
 function killChart(){
   var root=document.getElementById("crash-screen");
-  root=root?(root.closest(".modal")||document):document;
+  if(!root||getComputedStyle(root).display==="none")return;
+  root=root.closest(".modal")||root;
   root.querySelectorAll("canvas:not(#cr-canvas):not(#m-confetti):not(#m42-cover)").forEach(function(el){el.style.display="none"});
 }
 purgeMenu();killChart();
-try{new MutationObserver(function(){purgeMenu();killChart()}).observe(document.body,{childList:true,subtree:true})}catch(e){}
 setInterval(function(){purgeMenu();killChart()},900);
 
 /* ── B. Распад ракеты: 30 частиц цветов ракеты и мишки, 1.5с, звук сыпанья ── */
@@ -4562,7 +4562,6 @@ function fixMenuLines(){
   });
 }
 fixMenuLines();setInterval(fixMenuLines,700);
-try{new MutationObserver(fixMenuLines).observe(document.body,{childList:true,subtree:true})}catch(e){}
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 44 ===== -->
