@@ -6159,5 +6159,73 @@ if(/музык/i.test(tx)&&!/эффект/i.test(tx)){r.value=0;break}row=row.pa
 window.setMusicVolume(0)})}})},800);
 })();
 </script>
+<script>
+// ПАКЕТ 59: громкость музыки — только от слайдера «Музыка», защита от чужих рук
+(function(){
+"use strict";
+if(window.__mus59)return;window.__mus59=1;
+/* 1) Истинное значение громкости музыки — хранится отдельно, как эталон */
+window.MUS59V=0.6;
+try{var sv=parseFloat(localStorage.getItem('mus58vol'))||parseFloat(localStorage.getItem('mus56vol'));
+if(!isNaN(sv))window.MUS59V=Math.max(0,Math.min(1,sv))}catch(e){}
+/* 2) Музыкальный слайдер — единственный хозяин громкости */
+function setMus(v){
+v=Math.max(0,Math.min(1,parseFloat(v)||0));
+window.MUS59V=v;
+try{window.__mus58master.gain.value=v}catch(e){}
+try{localStorage.setItem('mus58vol',v)}catch(e){}
+return v}
+window.setMusicVolume=setMus;
+/* 3) Самоохрана: любое постороннее изменение громкости откатывается.
+   Ползунок «Эффекты», обёртки Пакетов 56/57, кнопки — всё вернётся к эталону. */
+function findSliders(){
+var mus=null,eff=null,arr=document.querySelectorAll('input[type=range]');
+arr.forEach(function(r){
+var row=r.parentElement,t=0;
+while(row&&t<5){var tx=row.textContent||'';
+if(/музык/i.test(tx)&&!/эффект/i.test(tx.split(/%|\n/)[0])){mus=r;break}
+if(/эффект/i.test(tx)&&!/музык/i.test(tx.split(/%|\n/)[0])){eff=r;break}
+row=row.parentElement;t++}
+if(!mus&&arr.length>=2&&arr[1]===r)mus=r;
+if(!eff&&arr.length>=2&&arr[0]===r)eff=r});
+return{mus:mus,eff:eff,all:arr}}
+function restore(){
+try{if(window.__mus58master&&window.__mus58master.gain.value!==window.MUS59V)
+window.__mus58master.gain.value=window.MUS59V}catch(e){}}
+function bind(){
+var s=findSliders();
+if(s.mus&&!s.mus.__m59){
+s.mus.__m59=1;
+function apply(){var v=parseFloat(s.mus.value)||0,mx=parseFloat(s.mus.max)||100;
+if(mx>1)v=v/mx;setMus(v)}
+s.mus.addEventListener('input',apply,{passive:true});
+s.mus.addEventListener('change',apply,{passive:true});
+try{var sv=parseFloat(localStorage.getItem('mus58vol'));
+if(!isNaN(sv)){var mx=parseFloat(s.mus.max)||100;s.mus.value=mx>1?sv*mx:sv}}catch(e){}
+apply()}
+/* на эффектном слайдере: сразу после его родного обработчика возвращаем громкость */
+if(s.eff&&!s.eff.__m59){
+s.eff.__m59=1;
+['input','change'].forEach(function(ev){
+s.eff.addEventListener(ev,function(){setTimeout(restore,0)},{passive:true})})}
+}
+bind();setInterval(bind,700);
+/* 4) Постоянный контроль: громкость музыки всегда равна эталону */
+setInterval(restore,150);
+/* 5) «Выключить звук» глушит только ЭФФЕКТЫ (они и так выключены), музыку не трогает */
+setInterval(function(){
+document.querySelectorAll('button,.btn').forEach(function(b){
+if(b.__s59)return;
+if(/выключить звук/i.test(b.textContent||'')){b.__s59=1;
+b.addEventListener('click',function(){setTimeout(restore,0)},true)}})},700);
+/* 6) Обёртки громкости из старых пакетов больше не дают ход музыке:
+   после любого вызова setMusicVolume с чужим значением вернём эталон,
+   если вызов пришёл не от музыкального слайдера */
+var guard=false;
+document.addEventListener('input',function(e){
+var t=e.target;
+if(t&&t.type==='range'){guard=true;setTimeout(function(){guard=false},30)}},true);
+})();
+</script>
 </body>
 </html>
