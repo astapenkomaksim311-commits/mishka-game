@@ -6334,5 +6334,82 @@ e.stopPropagation();e.preventDefault();e.cancelBubble=true}}}},true);
 try{if(typeof window[k]==='function'){window[k]=function(){}}}catch(e){}});
 })();
 </script>
+<script>
+// ПАКЕТ 63: новогодний звук нажатия на ВСЕ кнопки + звук «не хватает звёзд»
+(function(){
+"use strict";
+if(window.__fx63)return;window.__fx63=1;
+/* 1) Чистый движок в новом iframe — в обход глушителя Пакета 52 */
+var fr=document.createElement('iframe');
+fr.style.cssText='position:absolute;width:0;height:0;border:0;left:-9999px';
+document.body.appendChild(fr);
+var AC=null;
+try{var K=fr.contentWindow.AudioContext||fr.contentWindow.webkitAudioContext;AC=new K()}catch(e){}
+if(!AC)return;
+var FXM=AC.createGain();FXM.gain.value=.42;FXM.connect(AC.destination);
+window.__fx63master=FXM; /* громкость эффектов: 0.42 — слышно, но ниже музыки (0.6) */
+function f(m){return 440*Math.pow(2,(m-69)/12)}
+function tone(m,t0,dur,type,vol,slideTo){
+try{var o=AC.createOscillator(),g=AC.createGain();
+o.type=type||'sine';o.frequency.setValueAtTime(f(m),t0);
+if(slideTo)o.frequency.exponentialRampToValueAtTime(Math.max(30,f(slideTo)),t0+dur);
+g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+.012);
+g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+o.connect(g);g.connect(FXM);o.start(t0);o.stop(t0+dur+.06)}catch(e){}}
+function crunch(t0,vol,dur){
+try{var len=Math.floor(AC.sampleRate*(dur||.07)),buf=AC.createBuffer(1,len,AC.sampleRate),ch=buf.getChannelData(0);
+for(var i=0;i<len;i++)ch[i]=(Math.random()*2-1)*(1-i/len);
+var s=AC.createBufferSource();s.buffer=buf;
+var fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=950;
+var g=AC.createGain();g.gain.value=vol;
+s.connect(fl);fl.connect(g);g.connect(FXM);s.start(t0)}catch(e){}}
+/* 2) ЗВУК НАЖАТИЯ: звон бубенцов + хруст снега — зимний, звонкий */
+window.sfx63Tap=function(){
+try{if(AC.state==='suspended')AC.resume();
+var t0=AC.currentTime+.005;
+crunch(t0,.18,.07);
+tone(88,t0,.09,'sine',.16);
+tone(88,t0+.045,.07,'sine',.10);
+tone(88,t0+.09,.06,'sine',.07)}catch(e){}};
+/* 3) ЗВУК «НЕ ХВАТАЕТ ЗВЁЗД»: глухое «брр-брр» + падающий низкий колокол — сразу ясно: нельзя */
+window.sfx63Error=function(){
+try{if(AC.state==='suspended')AC.resume();
+var t0=AC.currentTime+.005;
+tone(52,t0,.16,'sawtooth',.20,44);
+tone(49,t0+.17,.20,'sawtooth',.20,37);
+crunch(t0,.10,.12);
+tone(72,t0+.36,.5,'sine',.13,67)}catch(e){}};
+/* 4) Звук нажатия на ВСЕ кнопки: ловим каждое касание в самом начале */
+var SEL='button,.btn,.card-btn,.bet-chip,.cr-chip,.ar-chip,.mn-mchip,.stepper-btn,.close-modal,[class*="chip"],[class*="btn"],#cr-action,#bet-submit,#mn-fair,#bet-auto-check,.card[onclick],.stat-row[onclick]';
+document.addEventListener('pointerdown',function(e){
+try{
+if(AC.state==='suspended')AC.resume();
+var el=e.target;if(!el||!el.closest)return;
+if(el.closest(SEL))window.sfx63Tap();
+}catch(err){}},true);
+/* клавиатура тоже (на всякий случай) */
+document.addEventListener('keydown',function(e){
+try{if(e.key==='Enter'||e.key===' ')window.sfx63Tap()}catch(err){}},true);
+/* 5) Звук «не хватает звёзд»: ловлю всплывающие сообщения бота */
+function watchToast(){
+var t=document.getElementById('toast')||document.querySelector('#toast,.toast');
+if(!t||t.__w63)return;t.__w63=1;
+var lastTx='';
+new MutationObserver(function(){
+try{
+var vis=getComputedStyle(t).display!=='none'&&getComputedStyle(t).opacity!=='0';
+if(!vis)return;
+var tx=(t.textContent||'').trim();
+if(tx===lastTx)return;lastTx=tx;
+var isErr=t.classList&&t.classList.contains('err');
+var noMoney=/недостаточн|не хватает|хватает|звёзд|звезд|минимум|меньше/i.test(tx);
+if(isErr||noMoney)window.sfx63Error();
+setTimeout(function(){lastTx=''},1500);
+}catch(e){}}).observe(t,{attributes:true,childList:true,subtree:true,characterData:true})}
+watchToast();setInterval(watchToast,800);
+/* на случай, если бот показывает отказ не тостом, а модалкой */
+document.addEventListener('DOMNodeInserted',function(){watchToast()},false);
+})();
+</script>
 </body>
 </html>
