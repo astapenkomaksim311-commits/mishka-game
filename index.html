@@ -5905,5 +5905,90 @@ pump();
 document.addEventListener(ev,function(){try{if(AC.state==='suspended')AC.resume()}catch(e){}},true)});
 })();
 </script>
+<script>
+// ПАКЕТ 56: фикс ошибки старых движков + громкость музыки через настройки
+(function(){
+"use strict";
+if(window.__mus56)return;window.__mus56=1;
+/* 1) Безопасные болванки: старые циклы музыки (53/54/55) крутятся, но не падают и не звучат */
+function stub(){return{type:'',frequency:{value:0,setValueAtTime:function(){},exponentialRampToValueAtTime:function(){},linearRampToValueAtTime:function(){},cancelScheduledValues:function(){}},gain:{value:0,setValueAtTime:function(){},exponentialRampToValueAtTime:function(){},linearRampToValueAtTime:function(){},cancelScheduledValues:function(){}},connect:function(){return this},disconnect:function(){},start:function(){},stop:function(){}}}
+document.querySelectorAll('iframe').forEach(function(fr){
+try{var w=fr.contentWindow,P=w&&w.AudioContext&&w.AudioContext.prototype;
+if(!P||P.__own56)return;
+P.createOscillator=function(){return stub()};
+P.createGain=function(){return stub()};
+P.createBiquadFilter=function(){return stub()};
+P.createBufferSource=function(){return stub()};
+P.createBuffer=function(){return null};
+}catch(e){}});
+/* 2) Единственный живой музыкальный движок — с управляемой громкостью */
+var saved=.6;try{var sv=parseFloat(localStorage.getItem('mus56vol'));if(!isNaN(sv))saved=Math.max(0,Math.min(1,sv))}catch(e){}
+var fr2=document.createElement('iframe');fr2.style.cssText='position:absolute;width:0;height:0;border:0;left:-9999px';document.body.appendChild(fr2);
+var AC=null;try{var K=fr2.contentWindow.AudioContext||fr2.contentWindow.webkitAudioContext;AC=new K()}catch(e){}
+if(!AC)return;try{AC.__own56=1}catch(e){}
+var master=AC.createGain();master.gain.value=saved;master.connect(AC.destination);
+window.MUS56={vol:saved};
+window.setMusicVolume=function(v){v=Math.max(0,Math.min(1,parseFloat(v)||0));MUS56.vol=v;
+try{localStorage.setItem('mus56vol',v)}catch(e){}
+try{master.gain.value=v}catch(e){}};
+/* 3) Та же композиция (~3,5 мин круг), играет везде без пауз */
+var CH={Am:{p:[57,60,64],r:45},F:{p:[53,57,60],r:41},C:{p:[55,60,64],r:48},
+G:{p:[55,59,62],r:43},Em:{p:[52,55,59],r:40},Dm:{p:[50,53,57],r:38}};
+var SEQ=['Am','Am','F','F','C','C','G','G','Am','Am','F','F','C','G','Am','Am',
+'F','G','Em','Am','Dm','G','C','Am','F','G','Em','Am','Dm','F','G','G',
+'C','G','Am','F','C','G','Am','F','F','G','Am','Am','F','G','C','C',
+'Am','Am','F','F','C','C','G','G','Am','F','C','G','Am','F','C','G'];
+var BEAT=60/74,BAR=BEAT*4,EIGHTH=BEAT/2,TOTAL=SEQ.length*8;
+function f(m){return 440*Math.pow(2,(m-69)/12)}
+function tone(m,t0,dur,type,vol,atk){var o=AC.createOscillator(),g=AC.createGain();
+o.type=type;o.frequency.value=f(m);
+g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+(atk||.02));
+g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+o.connect(g);g.connect(master);o.start(t0);o.stop(t0+dur+.1)}
+function bell(m,t0,vol){[1,2.01,2.99].forEach(function(h,i){
+var o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f(m)*h;
+g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol/(i+1),t0+.006);
+g.gain.exponentialRampToValueAtTime(.0001,t0+.5);
+o.connect(g);g.connect(master);o.start(t0);o.stop(t0+.6)})}
+var step=0,nextT=AC.currentTime+.3,ARPC=[0,1,2,3,2,1,2,3];
+function pump(){
+try{while(nextT<AC.currentTime+1.2){
+var e=step%TOTAL,bar=Math.floor(e/8),ei=e%8,c=CH[SEQ[bar]],t0=nextT;
+if(ei===0)c.p.forEach(function(m){tone(m,t0,BAR+.8,'triangle',.075,.9)});
+if(ei===0)tone(c.r,t0,BEAT*2.2,'sine',.2,.05);
+if(ei===4)tone(c.r+7,t0,BEAT*1.9,'sine',.13,.05);
+var idx=ARPC[ei],m=c.p[idx%c.p.length]+((idx===3||idx===6)?12:0);
+tone(m,t0,EIGHTH*1.7,bar%8<4?'triangle':'sine',.2,.03);
+if(ei===6&&bar%2===1)bell(c.p[0]+24,t0,.06);
+if(bar%8===7&&ei===7)bell(c.p[2]+24,t0,.08);
+step++;nextT+=EIGHTH}}catch(e){}
+setTimeout(pump,180)}
+pump();
+['pointerdown','touchstart','mousedown','keydown'].forEach(function(ev){
+document.addEventListener(ev,function(){try{if(AC.state==='suspended')AC.resume()}catch(e){}},true)});
+/* 4) Слайдер громкости музыки в настройках — теперь реально управляет музыкой */
+function hookSliders(){
+var all=document.querySelectorAll('input[type=range]');
+all.forEach(function(r){
+if(r.__m56)return;r.__m56=1;
+var row=r.closest('div,label,.card,.stat-row');
+var label=(row&&row.textContent||'')+' '+(r.id||'')+' '+(r.name||'');
+var isMusic=/музык/i.test(label)||/music|mus/i.test(r.id||'')||/music|mus/i.test(r.name||'');
+if(!isMusic){var modal=r.closest('.modal');
+if(modal&&modal.querySelectorAll('input[type=range]').length===1)isMusic=true}
+if(!isMusic)return;
+function apply(){var v=parseFloat(r.value)||0,mx=parseFloat(r.max)||100;
+if(mx>1)v=v/mx;window.setMusicVolume(v)}
+r.addEventListener('input',apply);r.addEventListener('change',apply);
+apply()});
+}
+hookSliders();setInterval(hookSliders,600);
+/* 5) Если в коде настроек есть своя функция громкости — связываю с нашей */
+if(!window.__mus56wrap){window.__mus56wrap=1;
+['setMusicVol','setMusicVolume','musicVolume','setVolume'].forEach(function(k){
+try{if(typeof window[k]==='function'){var _o=window[k];
+window[k]=function(v){window.setMusicVolume(v);try{_o.apply(this,arguments)}catch(e){}}}}catch(e){}})}
+})();
+</script>
 </body>
 </html>
