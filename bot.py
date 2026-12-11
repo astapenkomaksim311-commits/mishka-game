@@ -334,6 +334,46 @@ def cr_mult_of(idx):
         prev = top
     return 25.0
 
+# Скорость полёта: сегменты между целыми иксами (секунды).
+# Сумма = ровно 25.0 с: до x2 — 10 с, дальше ускорение до x25.
+CR_SEG_DUR = {
+    2: 10.0, 3: 3.89, 4: 2.24, 5: 1.52, 6: 1.12, 7: 0.87, 8: 0.71,
+    9: 0.59, 10: 0.5, 11: 0.44, 12: 0.38, 13: 0.34, 14: 0.3, 15: 0.28,
+    16: 0.25, 17: 0.23, 18: 0.21, 19: 0.2, 20: 0.18, 21: 0.17, 22: 0.16,
+    23: 0.15, 24: 0.14, 25: 0.13,
+}
+CR_CUM = {1: 0.0}
+_acc = 0.0
+for _k in range(2, 26):
+    _acc += CR_SEG_DUR[_k]
+    CR_CUM[_k] = _acc
+
+def cr_mult_from_t(t):
+    """Икс по времени полёта t (мс): кусочно-линейно по таблице, шаг 0.01."""
+    s = t / 1000.0
+    n = 1
+    while n < 25 and s >= CR_CUM[n + 1]:
+        n += 1
+    if n >= 25:
+        return 25.0
+    m = n + (s - CR_CUM[n]) / CR_SEG_DUR[n + 1]
+    return math.floor(m * 100) / 100.0
+
+def cr_mult_of(idx):
+    if cr_is_low(idx):
+        h = int(cr_hash((idx * 2654435761 + 7777) & 0xFFFFFFFF) * 5)
+        return round(1.01 + h * 0.01, 2)
+    r = cr_hash((idx * 2654435761) % 4294967296)
+    prev = 0.0
+    for top, lo, hi in CRASH_BANDS:
+        if r < top:
+            cnt = int(round((hi - lo) * 100)) + 1
+            f = (r - prev) / (top - prev) if top > prev else 0.0
+            i = min(int(f * cnt), cnt - 1)
+            return round(lo + i * 0.01, 2)
+        prev = top
+    return 25.0
+
 # Скорость полёта: длительность сегментов между целыми иксами (секунды)
 CR_SEG_DUR = {
     2: 15.0, 3: 14.0, 4: 13.0, 5: 12.0, 6: 11.0, 7: 10.0, 8: 9.0,
