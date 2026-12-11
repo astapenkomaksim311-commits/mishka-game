@@ -6045,5 +6045,119 @@ window[k]=function(v){window.setMusicVolume(v)}
 }});
 })();
 </script>
+<script>
+// ПАКЕТ 58: громкость музыки реально управляется слайдером настроек
+(function(){
+"use strict";
+if(window.__mus58)return;window.__mus58=1;
+/* 1) Глушу все старые музыкальные движки (53/54/56) в их iframe — болванки вместо нот */
+function stub(){return{type:'',frequency:{value:0,setValueAtTime:function(){},exponentialRampToValueAtTime:function(){},linearRampToValueAtTime:function(){},cancelScheduledValues:function(){}},gain:{value:0,setValueAtTime:function(){},exponentialRampToValueAtTime:function(){},linearRampToValueAtTime:function(){},cancelScheduledValues:function(){}},connect:function(){return this},disconnect:function(){},start:function(){},stop:function(){}}}
+document.querySelectorAll('iframe').forEach(function(fr){
+try{var P=fr.contentWindow&&fr.contentWindow.AudioContext&&fr.contentWindow.AudioContext.prototype;
+if(!P||P.__ok58)return;P.__ok58=0;
+P.createOscillator=function(){return stub()};
+P.createGain=function(){return stub()};
+P.createBiquadFilter=function(){return stub()};
+}catch(e){}});
+/* 2) Свой чистый движок в новом iframe */
+var fr=document.createElement('iframe');
+fr.style.cssText='position:absolute;width:0;height:0;border:0;left:-9999px';
+document.body.appendChild(fr);
+var AC=null;
+try{var K=fr.contentWindow.AudioContext||fr.contentWindow.webkitAudioContext;AC=new K()}catch(e){}
+if(!AC)return;
+try{fr.contentWindow.AudioContext.prototype.__ok58=1}catch(e){}
+var saved=.6;
+try{var sv=parseFloat(localStorage.getItem('mus58vol'));
+if(isNaN(sv))sv=parseFloat(localStorage.getItem('mus56vol'));
+if(!isNaN(sv))saved=Math.max(0,Math.min(1,sv))}catch(e){}
+var master=AC.createGain();master.gain.value=saved;master.connect(AC.destination);
+window.__mus58master=master; /* ручка громкости наружу — слайдер крутит её напрямую */
+/* 3) Музыка: та же композиция, играет везде без пауз */
+var CH={Am:{p:[57,60,64],r:45},F:{p:[53,57,60],r:41},C:{p:[55,60,64],r:48},
+G:{p:[55,59,62],r:43},Em:{p:[52,55,59],r:40},Dm:{p:[50,53,57],r:38}};
+var SEQ=['Am','Am','F','F','C','C','G','G','Am','Am','F','F','C','G','Am','Am',
+'F','G','Em','Am','Dm','G','C','Am','F','G','Em','Am','Dm','F','G','G',
+'C','G','Am','F','C','G','Am','F','F','G','Am','Am','F','G','C','C',
+'Am','Am','F','F','C','C','G','G','Am','F','C','G','Am','F','C','G'];
+var BEAT=60/74,BAR=BEAT*4,EIGHTH=BEAT/2,TOTAL=SEQ.length*8;
+function f(m){return 440*Math.pow(2,(m-69)/12)}
+function tone(m,t0,dur,type,vol,atk){var o=AC.createOscillator(),g=AC.createGain();
+o.type=type;o.frequency.value=f(m);
+g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+(atk||.02));
+g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+o.connect(g);g.connect(master);o.start(t0);o.stop(t0+dur+.1)}
+function bell(m,t0,vol){[1,2.01,2.99].forEach(function(h,i){
+var o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f(m)*h;
+g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol/(i+1),t0+.006);
+g.gain.exponentialRampToValueAtTime(.0001,t0+.5);
+o.connect(g);g.connect(master);o.start(t0);o.stop(t0+.6)})}
+var step=0,nextT=AC.currentTime+.3,ARPC=[0,1,2,3,2,1,2,3];
+function pump(){
+try{while(nextT<AC.currentTime+1.2){
+var e=step%TOTAL,bar=Math.floor(e/8),ei=e%8,c=CH[SEQ[bar]],t0=nextT;
+if(ei===0)c.p.forEach(function(m){tone(m,t0,BAR+.8,'triangle',.075,.9)});
+if(ei===0)tone(c.r,t0,BEAT*2.2,'sine',.2,.05);
+if(ei===4)tone(c.r+7,t0,BEAT*1.9,'sine',.13,.05);
+var idx=ARPC[ei],m=c.p[idx%c.p.length]+((idx===3||idx===6)?12:0);
+tone(m,t0,EIGHTH*1.7,bar%8<4?'triangle':'sine',.2,.03);
+if(ei===6&&bar%2===1)bell(c.p[0]+24,t0,.06);
+if(bar%8===7&&ei===7)bell(c.p[2]+24,t0,.08);
+step++;nextT+=EIGHTH}}catch(e){}
+setTimeout(pump,180)}
+pump();
+['pointerdown','touchstart','mousedown','keydown'].forEach(function(ev){
+document.addEventListener(ev,function(){try{if(AC.state==='suspended')AC.resume()}catch(e){}},true)});
+/* 4) Громкость: одна функция, пишет и в ручку, и в память — ничего лишнего */
+window.setMusicVolume=function(v){
+v=Math.max(0,Math.min(1,parseFloat(v)||0));
+try{window.__mus58master.gain.value=v}catch(e){}
+try{localStorage.setItem('mus58vol',v)}catch(e){}
+return v};
+/* 5) Слайдер «Музыка» из настроек — прямая привязка по подписи строки */
+function bindSliders(){
+var sliders=document.querySelectorAll('input[type=range]');
+sliders.forEach(function(r){
+if(r.__b58)return;
+/* ищу ближайший контейнер, где есть слово «Музыка» и нет «Эффекты» */
+var row=r.parentElement,music=false,tries=0;
+while(row&&tries<5){var tx=row.textContent||'';
+if(/музык/i.test(tx)&&!/эффект/i.test(tx)){music=true;break}
+row=row.parentElement;tries++}
+/* запасной вариант: если слайдеров два и это второй — он музыка */
+if(!music){var modal=r.closest('.modal');
+if(modal&&modal.querySelectorAll('input[type=range]').length===2){
+var arr=modal.querySelectorAll('input[type=range]');
+if(arr[1]===r)music=true}}
+if(!music)return;
+r.__b58=1;
+function apply(){
+var v=parseFloat(r.value)||0,mx=parseFloat(r.max)||100;
+if(mx>1)v=v/mx;
+window.setMusicVolume(v);
+/* обновляю проценты в подписи, если бот их показывает */
+var pc=row.querySelector('b,span');
+if(pc&&/%/.test(pc.textContent))pc.textContent=Math.round(v*100)+'%'}
+r.addEventListener('input',apply,{passive:true});
+r.addEventListener('change',apply,{passive:true});
+/* выставляю ползунок в сохранённое положение */
+try{var sv=parseFloat(localStorage.getItem('mus58vol'));
+if(!isNaN(sv)){var mx=parseFloat(r.max)||100;r.value=mx>1?sv*mx:sv}}catch(e){}})}
+bindSliders();
+setInterval(bindSliders,800);
+/* 6) Кнопка «Выключить звук» глушит и музыку тоже (и возвращает слайдер в 0) */
+setInterval(function(){
+document.querySelectorAll('button,.btn').forEach(function(b){
+if(b.__s58)return;
+if(/выключить звук/i.test(b.textContent||'')){b.__s58=1;
+b.addEventListener('click',function(){
+document.querySelectorAll('input[type=range]').forEach(function(r){
+var row=r.parentElement,t=0;
+while(row&&t<5){var tx=row.textContent||'';
+if(/музык/i.test(tx)&&!/эффект/i.test(tx)){r.value=0;break}row=row.parentElement;t++}
+});
+window.setMusicVolume(0)})}})},800);
+})();
+</script>
 </body>
 </html>
