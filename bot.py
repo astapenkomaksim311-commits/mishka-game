@@ -308,7 +308,7 @@ CRASH_BANDS = [
 CR_LOWS = {"set": set(), "last": None}
 
 def cr_is_low(idx):
-    """Детерминированные низкие раунды: каждые 6–15 раундов взрыв 1.01–1.05."""
+    """Детерминированные низкие раунды: каждые 6-15 раундов взрыв 1.01-1.05."""
     if CR_LOWS["last"] is None:
         CR_LOWS["last"] = 6 + int(cr_hash(4242) * 10)
         CR_LOWS["set"].add(CR_LOWS["last"])
@@ -332,17 +332,59 @@ def cr_mult_of(idx):
             i = min(int(f * cnt), cnt - 1)
             return round(lo + i * 0.01, 2)
         prev = top
+    return 25.0
+
+# Скорость полёта: длительность сегментов между целыми иксами (секунды)
+CR_SEG_DUR = {
+    2: 15.0, 3: 14.0, 4: 13.0, 5: 12.0, 6: 11.0, 7: 10.0, 8: 9.0,
+    9: 8.0, 10: 7.0, 11: 6.0, 12: 5.0, 13: 4.5, 14: 4.0, 15: 3.8,
+    16: 3.6, 17: 3.4, 18: 3.2, 19: 3.0, 20: 2.5, 21: 2.0, 22: 1.5,
+    23: 1.0, 24: 0.8, 25: 0.4,
+}
+CR_CUM = {1: 0.0}
+_acc = 0.0
+for _k in range(2, 26):
+    _acc += CR_SEG_DUR[_k]
+    CR_CUM[_k] = _acc
+
+def cr_mult_from_t(t):
+    """Икс по времени полёта t (мс): кусочно-линейно по таблице, шаг 0.01."""
+    s = t / 1000.0
+    n = 1
+    while n < 25 and s >= CR_CUM[n + 1]:
+        n += 1
+    if n >= 25:
+        return 25.0
+    m = n + (s - CR_CUM[n]) / CR_SEG_DUR[n + 1]
+    return math.floor(m * 100) / 100.0
+
+def cr_mult_of(idx):
+    if cr_is_low(idx):
+        h = int(cr_hash((idx * 2654435761 + 7777) & 0xFFFFFFFF) * 5)
+        return round(1.01 + h * 0.01, 2)
+    r = cr_hash((idx * 2654435761) % 4294967296)
+    prev = 0.0
+    for top, lo, hi in CRASH_BANDS:
+        if r < top:
+            cnt = int(round((hi - lo) * 100)) + 1
+            f = (r - prev) / (top - prev) if top > prev else 0.0
+            i = min(int(f * cnt), cnt - 1)
+            return round(lo + i * 0.01, 2)
+        prev = top
     return 25.00
 
 
 def cr_fly_ms(m):
     if m <= 1.01:
         return 0
-    return int((m - 1.01) / CRASH_A * 1000)
+    if m >= 25.0:
+        return int(CR_CUM[25] * 1000)
+    n = int(math.floor(m))
+    return int((CR_CUM[n] + (m - n) * CR_SEG_DUR[n + 1]) * 1000)
 
 
 def cr_rate_of(idx):
-    return CRASH_A
+    return 0.0
 
 
 def cr_round_dur(idx):
@@ -383,7 +425,7 @@ def cr_mult_at(ms):
     idx, ph, t, left, _prev = cr_phase(ms)
     if ph == "bet":
         return 1.0
-    m = 1.01 + CRASH_A * (t / 1000.0) + CRASH_B * (t / 1000.0) ** 2
+    m = min(cr_mult_of(idx), cr_mult_from_t(t))
     return min(cr_mult_of(idx), math.floor(m * 100) / 100.0)
 
 
@@ -391,7 +433,7 @@ def cr_auto_cross_ms(idx, auto):
     cap = cr_mult_of(idx)
     if auto is None or auto <= 1.01 or auto >= cap:
         return None
-    return int((auto - 1.01) / CRASH_A * 1000)
+    return cr_fly_ms(auto)
 
 
 def cr_settle_auto(idx, ms):
@@ -443,7 +485,7 @@ def cr_state_response(user, ms):
     if ph == "fly":
         cr_settle_auto(idx, ms)
         rate = cr_rate_of(idx)
-        m = min(cr_mult_of(idx), math.floor((1.01 + CRASH_A * (t / 1000.0) + CRASH_B * (t / 1000.0) ** 2) * 100) / 100.0)
+        m = min(cr_mult_of(idx), cr_mult_from_t(t))
         phase = "fly"
     else:
         phase = "bet"
