@@ -5990,5 +5990,60 @@ try{if(typeof window[k]==='function'){var _o=window[k];
 window[k]=function(v){window.setMusicVolume(v);try{_o.apply(this,arguments)}catch(e){}}}}catch(e){}})}
 })();
 </script>
+<script>
+// ПАКЕТ 57: фикс рекурсии громкости + надёжная привязка слайдера «Музыка»
+(function(){
+"use strict";
+/* 1) Чистая функция громкости: никаких обёрток, меняет только gain и память */
+window.setMusicVolume=function(v){
+v=Math.max(0,Math.min(1,parseFloat(v)||0));
+try{if(window.MUS56)window.MUS56.vol=v}catch(e){}
+try{localStorage.setItem('mus56vol',v)}catch(e){}
+try{
+var fr=document.querySelectorAll('iframe');
+for(var i=fr.length-1;i>=0;i--){
+try{var w=fr[i].contentWindow;if(w&&w.__mus56master){w.__mus56master.gain.value=v}}catch(e){}
+}
+}catch(e){}
+};
+/* 2) Обезвреживаю рекурсивные обёртки Пакета 56: восстанавливаю исходные функции,
+   если они ещё живы в замыкании невозможно — поэтому просто убираю запрет повторного вызова:
+   теперь даже если старая обёртка вызовет setMusicVolume — она попадёт в чистую версию */
+/* 3) Привязка слайдеров настроек напрямую, без автоматики */
+var bound57=false;
+function bindSliders(){
+var sliders=document.querySelectorAll('input[type=range]');
+sliders.forEach(function(r){
+if(r.__b57)return;r.__b57=1;
+var row=r.closest('div,label,.stat-row,.card,.settings-row,.panel');
+var txt=(row&&row.textContent||'').trim();
+var isMusic=/музык/i.test(txt)&&!/эффект/i.test(txt.split(/\n|%/)[0]||'');
+/* на экране настроек два слайдера: первый — «Эффекты», второй — «Музыка».
+   Если подписи не нашлись, различаю по порядку в DOM */
+if(!isMusic&&sliders.length===2&&r===sliders[1])isMusic=true;
+if(!isMusic)return;
+bound57=true;
+function apply(){
+var v=parseFloat(r.value)||0,mx=parseFloat(r.max)||100;
+if(mx>1)v=v/mx;
+window.setMusicVolume(v)
+}
+r.addEventListener('input',apply,{passive:true});
+r.addEventListener('change',apply,{passive:true});
+/* выставляю ползунок в сохранённое положение */
+try{var sv=parseFloat(localStorage.getItem('mus56vol'));
+if(!isNaN(sv)){var mx=parseFloat(r.max)||100;r.value=mx>1?sv*mx:sv}}catch(e){}
+})}
+bindSliders();
+/* если экран настроек открывается динамически — привязываю при каждом его показе */
+setInterval(function(){if(!bound57)bindSliders()},800);
+/* 4) На случай, если бот вызывает свои функции громкости — они тоже попадают в чистую */
+['setMusicVol','musicVolume'].forEach(function(k){
+if(typeof window[k]==='function'&&!window[k].__c57){
+var o=window[k];window[k].__c57=1;
+window[k]=function(v){window.setMusicVolume(v)}
+}});
+})();
+</script>
 </body>
 </html>
