@@ -5342,5 +5342,388 @@ mEl.style.setProperty('text-shadow',icy?'0 0 26px rgba(255,90,70,.85)':'0 0 18px
 };
 })();
 </script>
+<style>
+/* Пакет 51 v6, часть 1: зимний стиль интерфейса */
+#crash-screen{background:linear-gradient(180deg,#0b1a33 0%,#0e2547 45%,#0a1a33 100%)}
+#cr-online{background:linear-gradient(180deg,#0f3323,#0b2418);border:1.5px solid #2e7d54;color:#7dffb0;border-radius:14px;box-shadow:0 0 12px rgba(46,204,113,.25)}
+#cr-bal{background:linear-gradient(180deg,#f7b733,#e08e0b);border:1.5px solid #ffd98a;color:#5a3a00;border-radius:14px;box-shadow:0 0 14px rgba(247,183,51,.45)}
+.cr-chip{background:linear-gradient(180deg,#123a66,#0c2748);border:1.5px solid #6fb7e8;color:#bfe3ff;border-radius:14px;box-shadow:0 0 8px rgba(90,170,255,.25)}
+.cr-chip.hot{background:linear-gradient(180deg,#eaf6ff,#bfe3ff);color:#0c2748;border-color:#fff}
+#cr-bets{background:linear-gradient(180deg,rgba(10,32,60,.85),rgba(8,22,44,.9));border:1.5px solid #2f5f96;border-radius:16px}
+.cb-name{color:#dff0ff}.cb-mult{color:#bfe3ff}
+#cr-action{background:linear-gradient(180deg,#ffb340,#e8720c)!important;color:#fff!important;box-shadow:0 4px 16px rgba(232,114,12,.45)!important}
+#cr-action.cash{background:linear-gradient(180deg,#ffd54a,#f1a90c)!important;color:#4a3000!important}
+#cr-action.cool{background:#26361f!important;color:#9fd9a0!important}
+.cr-chip,#cr-online,#cr-bal,#cr-action,#cr-bets,#cr-timerline,.bet-chip,#bet-submit{position:relative}
+.cr-chip::after,#cr-online::after,#cr-bal::after,#cr-action::after,#cr-bets::after,#cr-timerline::after,.bet-chip::after,#bet-submit::after{content:"❄";position:absolute;top:3px;right:6px;font-size:9px;opacity:.55;color:#cfe6ff;pointer-events:none}
+#cr-action::after,#bet-submit::after{color:#fff;opacity:.8;top:4px}
+.cr27-shake{animation:none!important}
+#cr-garland{position:absolute;top:0;left:0;right:0;height:30px;z-index:4;pointer-events:none;overflow:hidden}
+#cr-garland:before{content:'';position:absolute;left:0;right:0;top:9px;height:2px;background:rgba(255,255,255,.16);border-radius:2px}
+#cr-garland i{position:absolute;width:9px;height:13px;border-radius:50% 50% 50% 50%/62% 62% 38% 38%;animation:crBulb 1.7s ease-in-out infinite}
+@keyframes crBulb{0%,100%{opacity:.3;filter:brightness(.8)}50%{opacity:1;filter:brightness(1.3)}}
+#cr-mult{color:#eef7ff!important}
+</style>
+<script>
+// Пакет 51 v6, часть 2: зимняя сцена, мишка с лапами и открытыми глазами
+(function(){
+"use strict";
+function clamp(n,a,b){return Math.max(a,Math.min(b,n))}
+function hash(n){var x=Math.sin(n*127.1)*43758.5453;return x-Math.floor(x)}
+var T0=Date.now(),last=Date.now();
+var SNOW1=[],SNOW2=[],snowOK=false;
+function initSnow(){SNOW1=[];SNOW2=[];var i;
+for(i=0;i<40;i++)SNOW1.push({x:Math.random(),y:Math.random(),r:1+Math.random()*1.4,v:.008+Math.random()*.012,d:.6+Math.random()*.8,fl:Math.random()<.35});
+for(i=0;i<20;i++)SNOW2.push({x:Math.random(),y:Math.random(),r:2.2+Math.random()*2.4,v:.02+Math.random()*.024,d:.5+Math.random()*.9});
+snowOK=true}
+var offFar=0,offMid=0,offFg=0;
+function pine(c,x,base,hh,col,tip,lean,cap){
+c.save();c.translate(x,base);c.rotate(lean||0);var lv;
+c.fillStyle=col;
+for(lv=0;lv<3;lv++){var yy=-hh*(.34*lv),ww=hh*(.34-.07*lv);
+c.beginPath();c.moveTo(0,yy-hh*.46);c.lineTo(-ww,yy);c.lineTo(ww,yy);c.closePath();c.fill()}
+c.fillStyle=tip;
+for(lv=0;lv<3;lv++){var yy2=-hh*(.34*lv),ww2=hh*(.2-.045*lv);
+c.beginPath();c.moveTo(0,yy2-hh*.42);c.lineTo(-ww2,yy2+hh*.02);c.lineTo(ww2,yy2+hh*.02);c.closePath();c.fill()}
+if(cap){c.fillStyle="rgba(255,255,255,.9)";
+c.beginPath();c.ellipse(0,-hh*.78,hh*.09,hh*.05,0,0,6.28);c.fill()}
+c.restore()}
+function layer(c,off,sp,hmin,hmax,baseF,col,tip,alpha,sparse){
+var s0=Math.floor(off/sp)-1,s1=s0+Math.ceil(cW/sp)+3,i;
+c.save();c.globalAlpha=alpha;
+for(i=s0;i<=s1;i++){
+if(sparse&&hash(i*13+5)<.42)continue;
+var xi=i*sp-off+hash(i)*sp*.55;
+var hh=cH*(hmin+hash(i*3+11)*(hmax-hmin));
+pine(c,xi,cH*(baseF+hash(i*7+3)*.03),hh,col,tip,(hash(i*5+2)-.5)*.22,hash(i*9+1)>.5)}
+c.restore()}
+function aurora(c,t,k){
+c.save();c.globalCompositeOperation="lighter";
+var hue=["110,255,180","90,200,255"],q;
+for(q=0;q<2;q++){
+var baseX=cW*(.28+.3*q),sway=Math.sin(t*.4+q*2.4)*cW*.06;
+var g=c.createLinearGradient(baseX-cW*.16,0,baseX+cW*.10,0);
+var a=k*(.10+.05*Math.abs(Math.sin(t*.7+q*1.9)));
+g.addColorStop(0,"rgba("+hue[q]+",0)");
+g.addColorStop(.55,"rgba("+hue[q]+","+a.toFixed(3)+")");
+g.addColorStop(1,"rgba("+hue[q]+",0)");
+c.fillStyle=g;c.beginPath();c.moveTo(baseX-cW*.16-sway,-cH*.05);var y;
+for(y=0;y<=cH*1.1;y+=cH/7)c.lineTo(baseX-cW*.16-sway+y*.06*Math.sin(t*.3+q),y);
+for(y=cH*1.1;y>=0;y-=cH/7)c.lineTo(baseX+cW*.10-sway+y*.05*Math.sin(t*.25+q+2),y);
+c.closePath();c.fill()}
+c.restore()}
+function snowflake(c,x,y,s){
+c.save();c.translate(x,y);c.strokeStyle="rgba(255,255,255,.95)";c.lineWidth=.9*s;c.lineCap="round";
+for(var k=0;k<3;k++){c.rotate(Math.PI/3);c.beginPath();c.moveTo(-2.2*s,0);c.lineTo(2.2*s,0);c.stroke()}
+c.restore()}
+function drifts(c){
+c.fillStyle="rgba(220,234,248,.9)";
+c.beginPath();c.ellipse(cW*.18,cH*1.07,cW*.42,cH*.17,0,0,6.28);c.fill();
+c.beginPath();c.ellipse(cW*.95,cH*1.06,cW*.35,cH*.15,0,0,6.28);c.fill();
+c.fillStyle="rgba(248,252,255,.96)";
+c.beginPath();c.ellipse(cW*.55,cH*1.11,cW*.55,cH*.16,0,0,6.28);c.fill()}
+/* ——— МИШКА v6: шапка кончается выше глаз, лапы рисуются ПОВЕРХ шарфа ——— */
+function drawBear51(c,t){
+var blink=(t%3.8)>3.64;
+// уши — торчат по бокам шапки
+c.fillStyle="#8a5a2b";
+c.beginPath();c.arc(-14,-22,4.6,0,6.28);c.fill();
+c.beginPath();c.arc(14,-22,4.6,0,6.28);c.fill();
+c.fillStyle="#e8c89a";
+c.beginPath();c.arc(-14,-22,2.4,0,6.28);c.fill();
+c.beginPath();c.arc(14,-22,2.4,0,6.28);c.fill();
+// туловище
+c.fillStyle="#a9743f";c.beginPath();c.ellipse(0,3,11,9.5,0,0,6.28);c.fill();
+c.fillStyle="#e8c89a";c.beginPath();c.ellipse(0,5.5,6.4,6,0,0,6.28);c.fill();
+// шарф: полоса на шее + хвост сбоку
+c.fillStyle="#2f5fa8";c.fillRect(-11.5,-1.5,23,4.6);
+c.save();c.translate(9,2);c.rotate(.5);
+c.beginPath();c.moveTo(-2,0);c.lineTo(2.4,0);c.lineTo(1.5,9);c.quadraticCurveTo(0,10,-1.2,9);c.closePath();c.fill();
+c.restore();
+// голова
+c.fillStyle="#b07b45";c.beginPath();c.arc(0,-13,13,0,6.28);c.fill();
+// мордочка
+c.fillStyle="#f0d9b5";c.beginPath();c.ellipse(0,-8.4,7.4,5.4,0,0,6.28);c.fill();
+// глаза — полностью открыты, ниже полосы шапки
+if(!blink){
+c.fillStyle="#2a1a0c";
+c.beginPath();c.ellipse(-5.2,-15.3,2.1,2.5,0,0,6.28);c.fill();
+c.beginPath();c.ellipse(5.2,-15.3,2.1,2.5,0,0,6.28);c.fill();
+c.fillStyle="#fff";
+c.beginPath();c.arc(-4.5,-16.2,.9,0,6.28);c.fill();
+c.beginPath();c.arc(6,-16.2,.9,0,6.28);c.fill();
+}else{
+c.strokeStyle="#2a1a0c";c.lineWidth=1.6;c.lineCap="round";
+c.beginPath();c.moveTo(-7.5,-15.3);c.lineTo(-3,-15.3);c.moveTo(3,-15.3);c.lineTo(7.5,-15.3);c.stroke()}
+// нос и улыбка
+c.fillStyle="#2a1a0c";c.beginPath();c.ellipse(0,-10.4,2.4,1.8,0,0,6.28);c.fill();
+c.strokeStyle="#2a1a0c";c.lineWidth=1.1;c.lineCap="round";
+c.beginPath();c.arc(0,-8.6,2.8,.45,2.7);c.stroke();
+// румянец
+c.fillStyle="rgba(255,120,120,.4)";
+c.beginPath();c.arc(-9.8,-10.5,2.7,0,6.28);c.fill();
+c.beginPath();c.arc(9.8,-10.5,2.7,0,6.28);c.fill();
+// шапка: купол ЗАКАНЧИВАЕТСЯ на y=-20, глаза на -15 — не перекрываются никогда
+c.fillStyle="#2f5fa8";
+c.beginPath();c.arc(0,-20,13.2,Math.PI,0);c.closePath();c.fill();
+c.fillStyle="#eef4fb";c.fillRect(-13.9,-22.2,27.8,3.4);
+snowflake(c,-5,-27.5,.8);snowflake(c,5,-27.8,.7);
+// помпон на макушке
+c.fillStyle="#fff";c.beginPath();c.arc(0,-33.2,4.3,0,6.28);c.fill();
+c.fillStyle="#dfe9f5";c.beginPath();c.arc(-1.2,-34.3,1.4,0,6.28);c.fill();
+// ЛАПЫ — поверх шарфа, две лапы держатся за ракету
+c.fillStyle="#a9743f";
+c.save();c.translate(-9.5,2);c.rotate(-.55);
+c.beginPath();c.ellipse(0,3.5,3.4,5.4,0,0,6.28);c.fill();c.restore();
+c.save();c.translate(9.5,2);c.rotate(.55);
+c.beginPath();c.ellipse(0,3.5,3.4,5.4,0,0,6.28);c.fill();c.restore();
+c.fillStyle="#e8c89a";
+c.beginPath();c.arc(-11.5,6.6,2.1,0,6.28);c.fill();
+c.beginPath();c.arc(11.5,6.6,2.1,0,6.28);c.fill();
+}
+function drawRocket51(c,x,y,tilt,sc,t,fly,mult){
+c.save();c.translate(x,y);c.rotate(tilt);c.scale(sc,sc);
+var fl=(fly?1:.55)*(1+Math.sin(t*26)*.16)*(1+Math.min(.6,(mult-1)*.04));
+var fg=c.createLinearGradient(-30,0,-30-62*fl,0);
+fg.addColorStop(0,"rgba(255,250,205,.95)");fg.addColorStop(.45,"rgba(255,165,60,.85)");fg.addColorStop(1,"rgba(255,90,40,0)");
+c.fillStyle=fg;c.beginPath();c.ellipse(-32-18*fl,0,17*fl+5,7.5*fl+2.5,0,0,6.28);c.fill();
+c.fillStyle="rgba(255,255,245,.9)";c.beginPath();c.ellipse(-30,0,7*fl,3,0,0,6.28);c.fill();
+c.fillStyle="#4a7fc0";
+c.beginPath();c.moveTo(-8,-11);c.quadraticCurveTo(-26,-32,-16,-33);c.quadraticCurveTo(-13,-18,-2,-13);c.closePath();c.fill();
+c.beginPath();c.moveTo(-8,11);c.quadraticCurveTo(-26,32,-16,33);c.quadraticCurveTo(-13,18,-2,13);c.closePath();c.fill();
+c.beginPath();c.moveTo(-4,12);c.quadraticCurveTo(-22,46,-4,44);c.quadraticCurveTo(2,26,4,14);c.closePath();c.fill();
+c.fillStyle="rgba(255,255,255,.92)";
+c.beginPath();c.ellipse(-19,-31,5,2.4,.5,0,6.28);c.fill();
+c.beginPath();c.ellipse(-19,31,5,2.4,-.5,0,6.28);c.fill();
+var bg2=c.createLinearGradient(0,-17,0,17);
+bg2.addColorStop(0,"#f4f8fd");bg2.addColorStop(.5,"#c7d9ea");bg2.addColorStop(1,"#93b3d4");
+c.fillStyle=bg2;
+c.beginPath();c.moveTo(-34,-13);c.quadraticCurveTo(-37,0,-34,13);
+c.quadraticCurveTo(-10,18,15,15);c.quadraticCurveTo(28,11,33,4);
+c.quadraticCurveTo(37,0,33,-4);c.quadraticCurveTo(28,-11,15,-15);
+c.quadraticCurveTo(-10,-18,-34,-13);c.closePath();c.fill();
+var gd=c.createLinearGradient(0,-14,0,14);
+gd.addColorStop(0,"#f0c56a");gd.addColorStop(.5,"#d99b2b");gd.addColorStop(1,"#b87814");
+c.fillStyle=gd;c.fillRect(-33,-13.5,7,27);c.fillRect(15,-14.5,6,29.5);
+var ng=c.createLinearGradient(20,0,46,0);
+ng.addColorStop(0,"#4a86d6");ng.addColorStop(1,"#2f5fa8");
+c.fillStyle=ng;
+c.beginPath();c.moveTo(20,-14.5);c.quadraticCurveTo(38,-8,46,0);c.quadraticCurveTo(38,8,20,14.5);c.closePath();c.fill();
+c.fillStyle="rgba(255,255,255,.95)";snowflake(c,33,0,2.2);
+c.fillStyle="#d99b2b";c.beginPath();c.arc(-7,0,10,0,6.28);c.fill();
+var pg=c.createRadialGradient(-9,-3,1,-7,0,8);
+pg.addColorStop(0,"#bfe9ff");pg.addColorStop(.55,"#3a86d9");pg.addColorStop(1,"#173f7c");
+c.fillStyle=pg;c.beginPath();c.arc(-7,0,7.6,0,6.28);c.fill();
+snowflake(c,-7,0,1.7);
+for(var gi=0;gi<9;gi++){var gx=-27+gi*5.2,gy=13+Math.sin(gi*1.1)*2.2;
+var tw=.5+.5*Math.sin(t*5+gi*1.7);
+c.fillStyle="rgba(255,215,110,"+(.28*tw).toFixed(2)+")";
+c.beginPath();c.arc(gx,gy,3.4,0,6.28);c.fill();
+c.fillStyle="rgba(255,240,180,"+(.6+.4*tw).toFixed(2)+")";
+c.beginPath();c.arc(gx,gy,1.7,0,6.28);c.fill()}
+c.fillStyle="#c62828";
+c.beginPath();c.moveTo(8,-14);c.lineTo(4,-18.5);c.lineTo(6,-13.5);c.closePath();c.fill();
+c.beginPath();c.moveTo(8,-14);c.lineTo(12.5,-18.5);c.lineTo(10.5,-13.5);c.closePath();c.fill();
+c.fillStyle="#e53935";c.beginPath();c.arc(8,-14.4,1.7,0,6.28);c.fill();
+c.fillStyle="rgba(255,255,255,.95)";
+c.beginPath();c.ellipse(-16,-14.5,6,2.4,0,0,6.28);c.fill();
+c.beginPath();c.ellipse(0,-16.5,7,2.6,0,0,6.28);c.fill();
+c.beginPath();c.ellipse(26,-10,4.5,2,.4,0,6.28);c.fill();
+for(var ic=0;ic<6;ic++){var ix=-30+ic*9,iy=14.8+Math.sin(ic*1.1)*2.2;
+c.fillStyle="rgba(255,255,255,.9)";
+c.beginPath();c.moveTo(ix-1.6,iy);c.lineTo(ix+1.6,iy);c.lineTo(ix,iy+3.5+((ic*7)%3));c.closePath();c.fill()}
+c.save();c.translate(-8,-25);c.scale(1.2,1.2);drawBear51(c,t);c.restore();
+c.restore()}
+/* ——— финал: мягкие падающие частицы вместо взрыва ——— */
+var FIN=[],finPrev=0;
+function finSeed(x,y){FIN=[];var i,a,sp;
+for(i=0;i<72;i++){a=Math.random()*6.28;sp=.4+Math.random()*2.4;
+FIN.push({x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-1.3-Math.random(),r:1+Math.random()*2.4,
+c:["#ffffff","#bfe3ff","#ffd54a","#a5d8ff"][i%4],tw:Math.random()*6.28,l:1})}}
+function finDraw(c,dt){var i,p;
+for(i=FIN.length-1;i>=0;i--){p=FIN[i];
+p.vy+=.045;p.vy*=.985;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.l-=dt*.55;
+if(p.l<=0){FIN.splice(i,1);continue}
+c.globalAlpha=Math.max(0,Math.min(1,p.l))*(.6+.4*Math.abs(Math.sin(p.tw+p.l*9)));
+c.fillStyle=p.c;c.beginPath();c.arc(p.x,p.y,p.r,0,6.28);c.fill()}
+c.globalAlpha=1}
+window.drawCrash=function(){
+var c=cctx;if(!c)return;
+if(!snowOK)initSnow();
+var now=Date.now(),dt=Math.min(.05,(now-last)/1000);last=now;
+var t=(now-T0)/1000;
+var flying=crPhase==="fly"&&!crBoomAnim;
+c.clearRect(0,0,cW,cH);
+var bg=c.createLinearGradient(0,0,0,cH);
+bg.addColorStop(0,"#0a1530");bg.addColorStop(.55,"#10275c");bg.addColorStop(1,"#1c3f78");
+c.fillStyle=bg;c.fillRect(0,0,cW,cH);
+aurora(c,t,flying?1:.4);
+for(var i=0;i<26;i++){var sx=hash(i*3+1)*cW,sy=hash(i*5+2)*cH*.55;
+c.globalAlpha=.22+.45*(.5+.5*Math.sin(t*1.2+i*2.1));c.fillStyle="#dfe9ff";
+c.beginPath();c.arc(sx,sy,1.3,0,6.28);c.fill()}
+c.globalAlpha=1;
+var ph=t%9;
+if(ph<1.1){var pp=ph/1.1,fx=cW*(.15+.5*pp),fy=cH*(.08+.16*pp);
+c.globalAlpha=(1-pp)*.8;c.strokeStyle="#eaf2ff";c.lineWidth=1.6;c.lineCap="round";
+c.beginPath();c.moveTo(fx,fy);c.lineTo(fx-26,fy-9);c.stroke();c.globalAlpha=1}
+var spd=flying?90+Math.min(700,(crMult-1)*90):(crPhase==="fly"?60:6);
+offFar+=spd*dt*.35;offMid+=spd*dt*.75;offFg+=spd*dt*1.5;
+var vb=c.createLinearGradient(0,cH*.55,0,cH);
+vb.addColorStop(0,"rgba(10,20,45,0)");vb.addColorStop(1,"rgba(10,20,45,.55)");
+c.fillStyle=vb;c.fillRect(0,cH*.55,cW,cH*.45);
+layer(c,offFar,130,.10,.18,.99,"rgba(150,186,228,.7)","rgba(240,248,255,.9)",.9,false);
+layer(c,offMid,105,.17,.30,1.0,"rgba(112,155,210,.95)","rgba(250,252,255,.95)",1,false);
+drifts(c);
+if(!flying&&crBoomAnim<=0)layer(c,offFg,175,.24,.42,1.04,"rgba(96,138,196,.95)","rgba(248,252,255,.98)",.95,true);
+c.save();
+var spdK=1+spd/200;
+c.fillStyle="rgba(255,255,255,.55)";
+SNOW1.forEach(function(s,idx){s.y+=s.v*spdK;if(s.y>1.05){s.y=-.05;s.x=Math.random()}
+s.x+=Math.sin(t*s.d+idx)*.0004;
+if(s.fl)snowflake(c,s.x*cW,s.y*cH,s.r*.9);
+else{c.beginPath();c.arc(s.x*cW,s.y*cH,s.r,0,6.28);c.fill()}});
+var rx=cW*.27,ry=cH*.86,tilt=-.12;
+var sc=clamp(cH/165,1.6,2.3)*.85;
+if(flying){
+var p=Math.min(1,(crMult-1)/24);
+var e=1-Math.pow(1-p,2.2);
+var arc=Math.sin(Math.min(1,p*1.25+.08)*1.15);
+rx=cW*.27+(cW*.59)*e;
+ry=cH*.86-(cH*.60)*Math.pow(Math.max(0,arc),1.1)+Math.sin(t*3.2)*3;
+ry=Math.max(cH*.20,Math.min(cH*.88,ry));
+tilt=-.14-.5*e+Math.sin(t*2.6)*.03;
+crTrail.forEach(function(tr){c.globalAlpha=tr.l/50;
+c.fillStyle=tr.l%3===0?"#ffd54a":"rgba(170,215,255,.9)";
+c.beginPath();c.arc(tr.x,tr.y,3.2*(tr.l/36)+.6,0,6.28);c.fill()});
+c.globalAlpha=1;
+}else{ry=cH*.86+Math.sin(t*2)*3;tilt=-.12+Math.sin(t*1.7)*.02}
+crRocketX=rx;crRocketY=ry;
+if(crBoomAnim>0){
+if(finPrev<=0){finSeed(crBoomPX||rx,crBoomPY||ry);if(typeof cr51FinishS==='function')cr51FinishS()}
+finPrev=crBoomAnim;
+finDraw(c,dt);
+}else{
+if(flying){var hg=c.createRadialGradient(rx,ry,4,rx,ry,64);
+hg.addColorStop(0,"rgba(255,230,170,.26)");hg.addColorStop(1,"rgba(255,230,170,0)");
+c.fillStyle=hg;c.beginPath();c.arc(rx,ry,64,0,6.28);c.fill()}
+if(crIgnite>0){c.globalAlpha=crIgnite*.6;
+var sg=c.createRadialGradient(rx-30,ry+16,0,rx-30,ry+16,55);
+sg.addColorStop(0,"rgba(255,220,150,.9)");sg.addColorStop(1,"rgba(200,200,200,0)");
+c.fillStyle=sg;c.beginPath();c.arc(rx-30,ry+16,55,0,6.28);c.fill();c.globalAlpha=1}
+drawRocket51(c,rx,ry,tilt,sc,t,flying,crMult);
+if(crPhase==="bet"&&!crBoomAnim){
+for(var si=0;si<3;si++){var pt=(t*.4+si*.33)%1;
+c.globalAlpha=(1-pt)*.22;c.fillStyle="#cfd8e2";
+c.beginPath();c.arc(rx-40-pt*24,ry+6-pt*22,4+pt*8,0,6.28);c.fill()}
+c.globalAlpha=1}}
+c.restore();
+if(flying)layer(c,offFg,175,.24,.42,1.04,"rgba(96,138,196,.95)","rgba(248,252,255,.98)",.95,true);
+c.fillStyle="rgba(255,255,255,.85)";
+SNOW2.forEach(function(s,idx){s.y+=s.v*spdK;if(s.y>1.05){s.y=-.05;s.x=Math.random()}
+s.x+=Math.sin(t*s.d+idx*2)*.0006;
+c.beginPath();c.arc(s.x*cW,s.y*cH,s.r,0,6.28);c.fill()});
+crSparks.forEach(function(s){c.globalAlpha=Math.max(0,Math.min(1,s.l/40));
+c.fillStyle=s.c;c.beginPath();c.arc(s.x,s.y,2.4,0,6.28);c.fill()});
+c.globalAlpha=1;
+if(crFloat&&crFloat.l>0){c.globalAlpha=Math.min(1,crFloat.l/30);
+c.fillStyle="#ffd54a";c.font="900 20px Segoe UI";c.textAlign="center";
+c.fillText(crFloat.txt,crFloat.x,crFloat.y);c.globalAlpha=1}
+var mEl=document.getElementById('cr-mult');
+if(mEl){var fin=crBoomAnim>0;
+mEl.style.setProperty('color',fin?'#ffd54a':'#eef7ff','important');
+mEl.style.setProperty('text-shadow',fin?'0 0 26px rgba(255,200,80,.8)':'0 0 18px rgba(140,210,255,.65),0 2px 10px rgba(0,0,0,.65)','important')}
+};
+function garland(){var wrap=document.getElementById('cr-cvwrap');if(!wrap)return setTimeout(garland,300);
+if(document.getElementById('cr-garland'))return;
+var g=document.createElement('div');g.id='cr-garland';
+var cols=["#ff5a5a","#ffd54a","#5aff9e","#5ab8ff","#c98bff"],n=12,i;
+for(i=0;i<n;i++){var b=document.createElement('i');var p=i/(n-1);
+var sag=Math.sin(p*Math.PI)*9;
+b.style.left='calc('+(p*100).toFixed(2)+'% - 4px)';b.style.top=(5+sag).toFixed(1)+'px';
+b.style.background=cols[i%5];b.style.color=cols[i%5];
+b.style.animationDelay=(i*.14).toFixed(2)+'s';g.appendChild(b)}
+wrap.appendChild(g)}
+garland();
+})();
+</script>
+<script>
+// Пакет 51 v6, часть 3: новые звуки (взлёт, тик, финал), мягкий двигатель, новая музыка
+(function(){
+"use strict";
+/* 1) Точечно глушу старые резкие звуки краша по их «подписям»:
+   тик 1200 square, рык взлёта 180 sawtooth, гул двигателя 90 triangle.
+   Глушу только пока открыт краш — остальная игра не задета. */
+if(!window.__mute51v6){window.__mute51v6=1;
+["AudioContext","webkitAudioContext"].forEach(function(K){
+var P=window[K];if(!P||!P.prototype.createOscillator)return;
+var _co=P.prototype.createOscillator;
+P.prototype.createOscillator=function(){
+var o=_co.apply(this,arguments);
+try{
+var _st=o.start.bind(o);
+o.start=function(){
+try{
+if(typeof isCrash!=='undefined'&&isCrash&&typeof crPhase!=='undefined'){
+var f=o.frequency.value,tp=o.type;
+if((tp==='square'&&f===1200)||(tp==='sawtooth'&&f===180)||(tp==='triangle'&&f===90))return;
+}
+}catch(e){}
+return _st.apply(null,arguments)};
+}catch(e){}
+return o};
+});}
+/* 2) Синтез новых звуков */
+function ac51(){if(typeof getAudio==='function'){try{return getAudio()}catch(e){}}
+if(!window.__ac51){var AC=window.AudioContext||window.webkitAudioContext;if(AC)try{window.__ac51=new AC()}catch(e){}}
+if(window.__ac51&&window.__ac51.state==='suspended')try{window.__ac51.resume()}catch(e){}
+return window.__ac51}
+function t51(f1,f2,dur,type,vol,delay){var c=ac51();if(!c)return;var t0=c.currentTime+(delay||0);
+var o=c.createOscillator(),g=c.createGain();o.type=type||'sine';o.frequency.setValueAtTime(Math.max(30,f1),t0);
+if(f2&&f2!==f1)o.frequency.exponentialRampToValueAtTime(Math.max(30,f2),t0+dur);
+g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol||.15,t0+.02);
+g.gain.exponentialRampToValueAtTime(.0001,t0+dur);o.connect(g);g.connect(c.destination);o.start(t0);o.stop(t0+dur+.05)}
+function n51(v,d,delay){var c=ac51();if(!c)return;var t0=c.currentTime+(delay||0);
+var len=Math.max(1,Math.floor(c.sampleRate*d)),buf=c.createBuffer(1,len,c.sampleRate),ch=buf.getChannelData(0);
+for(var i=0;i<len;i++)ch[i]=(Math.random()*2-1)*(1-i/len);
+var s=c.createBufferSource();s.buffer=buf;var f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=1100;
+var g=c.createGain();g.gain.value=v;s.connect(f);f.connect(g);g.connect(c.destination);s.start(t0)}
+function j51(v,delay){[1568,2093,2637].forEach(function(f,i){t51(f,f,.18,'triangle',v,(delay||0)+i*.06)})}
+window.cr51LaunchS=function(){n51(.10,.7);t51(220,880,.9,'sine',.12);t51(440,1320,.7,'triangle',.05,.1);j51(.05,.35)};
+window.cr51TickS=function(){t51(1568,1568,.05,'triangle',.06);t51(2349,2349,.04,'sine',.035,.03)};
+window.cr51FinishS=function(){j51(.10);t51(880,660,.5,'sine',.06,.1);n51(.05,1,.15)};
+/* 3) Подмена клавиш звука: launch/tick/boom — новые, остальное как было */
+if(typeof sfx==='function'&&!window.__sfx51v6){window.__sfx51v6=1;var _sfx51=sfx;
+window.sfx=function(k){
+if(k==='launch'){cr51LaunchS();return}
+if(k==='tick'){cr51TickS();return}
+if(k==='boom'){cr51FinishS();return}
+return _sfx51.apply(this,arguments)}}
+/* 4) Мягкий тик отсчёта раз в секунду в фазе ожидания */
+var lastP51='',t51i=null;
+setInterval(function(){try{
+if(typeof isCrash==='undefined'||!isCrash){lastP51='';if(t51i){clearInterval(t51i);t51i=null}return}
+if(crPhase!=='fly'&&crBoomAnim<=0){
+if(lastP51!=='wait'){lastP51='wait';cr51TickS();
+if(!t51i)t51i=setInterval(function(){try{
+if(typeof isCrash==='undefined'||!isCrash||crPhase==='fly'||crBoomAnim>0){clearInterval(t51i);t51i=null;return}
+cr51TickS()}catch(e){}},1000)}
+}else{lastP51='';if(t51i){clearInterval(t51i);t51i=null}}
+}catch(e){}},300);
+/* 5) Двигатель — мягкий синус вместо пилы, сам узел родной (гасится как раньше) */
+setInterval(function(){try{
+if(typeof crEngine!=='undefined'&&crEngine&&crEngine.o){try{crEngine.o.type='sine'}catch(e){}}
+}catch(e){}},250);
+/* 6) Полностью новая музыка через штатный механизм: зимние переливы */
+try{
+if(typeof MUSIC_CFG!=='undefined'){
+MUSIC_CFG.menu={step:520,chords:[[392,494,587],[349,440,523],[311,392,466],[294,370,440]],lead:'triangle',lv:.05,ld:.5,kick:false};
+MUSIC_CFG.runner={step:430,chords:[[440,554,659],[494,622,740],[392,494,587],[349,440,523]],lead:'triangle',lv:.05,ld:.42,kick:true};
+MUSIC_CFG.arena={step:400,chords:[[392,494,587],[466,587,698],[349,440,523],[523,659,784]],lead:'triangle',lv:.05,ld:.4,kick:true};
+if(typeof music!=='undefined'&&music&&music.mode&&typeof setMusic==='function'&&typeof musicStop==='function'){
+var m51=music.mode;musicStop();setMusic(m51)}
+}
+}catch(e){}
+})();
+</script>
 </body>
 </html>
