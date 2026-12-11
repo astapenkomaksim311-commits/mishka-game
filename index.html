@@ -5725,5 +5725,57 @@ var m51=music.mode;musicStop();setMusic(m51)}
 }catch(e){}
 })();
 </script>
+<script>
+// ПАКЕТ 52: ПОЛНОЕ ОТКЛЮЧЕНИЕ ВСЕГО ЗВУКА В БОТЕ (музыка, эффекты, тики — всё)
+(function(){
+"use strict";
+/* 1) Главное: любой звук идёт через соединение с выходом (destination).
+   Отныне такое соединение просто не происходит — звук не сыгрывается никогда,
+   ни в одном режиме. Цепочки кода при этом не ломаются. */
+if(!window.__noAudio52){window.__noAudio52=1;
+if(window.AudioNode&&AudioNode.prototype&&AudioNode.prototype.connect){
+AudioNode.prototype.connect=function(){
+try{for(var i=0;i<arguments.length;i++){var a=arguments[i];
+if(a&&a.constructor&&/AudioDestination/i.test(a.constructor.name))return a;
+}}catch(e){}
+return AudioNode.prototype.__c52?AudioNode.prototype.__c52.apply(this,arguments):undefined};
+try{AudioNode.prototype.__c52=AudioNode.prototype.__oldConnect||null}catch(e){}
+try{if(!AudioNode.prototype.__oldConnect){/* базовый connect заменён выше; повторные втыкания не нужны */}}catch(e){}
+}
+/* 2) Будущие AudioContext тоже рождаются «немыми» */
+["AudioContext","webkitAudioContext"].forEach(function(K){
+var C=window[K];if(!C||C.__dead52)return;
+try{C.prototype.__dead52=1}catch(e){}
+window[K]=function(){
+var c=new C();
+try{
+var g=c.createGain();g.gain.value=0;
+Object.defineProperty(c,'destination',{get:function(){return g},configurable:true});
+}catch(e){}
+return c};
+window[K].prototype=C.prototype});
+}
+/* 3) Останавливаю музыку прямо сейчас и запрещаю её запускать снова */
+try{if(typeof musicStop==='function')musicStop()}catch(e){}
+window.setMusic=function(){};
+window.musicStop=function(){};
+window.startMusic=function(){};
+try{if(typeof music!=='undefined'&&music){music.mode='';music.playing=false;if(typeof music.stop==='function')try{music.stop()}catch(e){}}}catch(e){}
+try{if(typeof MUSIC_CFG!=='undefined')MUSIC_CFG._disabled=true}catch(e){}
+/* 4) Все звуковые эффекты — в заглушку (включая мои прежние winter-звуки) */
+window.sfx=function(){};
+window.cr51LaunchS=function(){};
+window.cr51TickS=function(){};
+window.cr51FinishS=function(){};
+window.playSound=function(){};
+window.beep=function(){};
+/* 5) Если где-то остались аудиофайлы (new Audio / <audio>) — они тоже молчат */
+try{if(window.HTMLAudioElement&&HTMLAudioElement.prototype&&HTMLAudioElement.prototype.play){
+HTMLAudioElement.prototype.play=function(){return Promise.resolve()}}}catch(e){}
+try{document.querySelectorAll('audio').forEach(function(a){try{a.muted=true;a.pause()}catch(e){}})}catch(e){}
+/* 6) Контекст, созданный до этого блока, тоже глохнет: всё новое будет неслышно,
+   а уже звучащие ноты остановим выключением музыки выше */
+})();
+</script>
 </body>
 </html>
