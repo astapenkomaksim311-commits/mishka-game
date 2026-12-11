@@ -6293,5 +6293,46 @@ b.addEventListener('click',function(){setTimeout(function(){
 try{if(window.__mus58master)window.__mus58master.gain.value=window.MUS59V}catch(e){}},0)},true)}})},700);
 })();
 </script>
+<script>
+// ПАКЕТ 62: убираю кнопку «Настройки» из меню и запрещаю открытие окна настроек
+(function(){
+"use strict";
+if(window.__noSet62)return;window.__noSet62=1;
+/* 1) Прячем кнопку «Настройки» (и всё окно настроек, если вдруг откроется) */
+function hide(){
+/* кнопка в меню */
+document.querySelectorAll('#menu button,.menu-btn,.btn').forEach(function(b){
+var tx=(b.textContent||'');
+if(/настройк/i.test(tx)&&!/звук/i.test(tx)){
+b.style.display='none';
+try{b.style.setProperty('display','none','important')}catch(e){}
+if(b.__h62)return;b.__h62=1;
+b.addEventListener('click',function(e){e.stopPropagation();e.preventDefault()},true)}});
+/* любые элементы-обёртки с иконкой ⚙ и словом «Настройки» */
+document.querySelectorAll('div,span,a').forEach(function(e){
+if(e.children.length>3)return;
+var tx=(e.textContent||'').trim();
+if(tx.length<30&&/настройк/i.test(tx)){
+var btn=e.closest('button,.btn,.card,.stat-row,div[class]');
+if(btn&&btn.style){btn.style.setProperty('display','none','important')}}});
+/* модальное окно настроек — на случай программного открытия */
+var sm=document.getElementById('settings-screen')||document.querySelector('.modal');
+/* не трогаем чужие модалки — гасим только если внутри есть слово «Настройки» */
+document.querySelectorAll('.modal,#settings-modal,#modal-settings').forEach(function(m){
+if(/настройк/i.test(m.textContent||''))m.style.setProperty('display','none','important')})}
+hide();setInterval(hide,600);
+/* 2) Ловим клик по чему угодно со словом «Настройки» до самого бота — и отменяем */
+document.addEventListener('pointerdown',function(e){
+var el=e.target;
+if(el&&el.closest){
+var hit=el.closest('button,.btn,.card,div,span,a');
+if(hit&&/настройк/i.test(hit.textContent||'')){
+if((hit.textContent||'').trim().length<40&&!/звук/i.test(hit.textContent||'')){
+e.stopPropagation();e.preventDefault();e.cancelBubble=true}}}},true);
+/* 3) Функция открытия настроек в заглушку (если бот вызовет программно) */
+['openSettings','showSettings','toggleSettings'].forEach(function(k){
+try{if(typeof window[k]==='function'){window[k]=function(){}}}catch(e){}});
+})();
+</script>
 </body>
 </html>
