@@ -5777,5 +5777,65 @@ try{document.querySelectorAll('audio').forEach(function(a){try{a.muted=true;a.pa
    а уже звучащие ноты остановим выключением музыки выше */
 })();
 </script>
+<script>
+// ПАКЕТ 53: новогодняя музыка «Jingle Bells» — играет ТОЛЬКО в меню
+(function(){
+"use strict";
+/* 1) Чистый аудиодвижок из скрытого фрейма — в обход глушителя Пакета 52,
+   чтобы эффекты в играх остались тихими, а в меню играла музыка */
+var AC=null;
+try{
+var fr=document.createElement('iframe');
+fr.style.cssText='position:absolute;width:0;height:0;border:0;left:-9999px';
+document.body.appendChild(fr);
+var w=fr.contentWindow,K=w.AudioContext||w.webkitAudioContext;
+if(K)AC=new K();
+}catch(e){}
+if(!AC)return;
+function resume(){try{if(AC.state==='suspended')AC.resume()}catch(e){}}
+var master=AC.createGain();master.gain.value=.4;master.connect(AC.destination);
+/* 2) Мелодия ( public domain, 1857 ) и бас */
+var F={C5:523.3,D5:587.3,E5:659.3,F5:698.5,G5:784};
+var MEL=[['E5',.5],['E5',.5],['E5',1],
+['E5',.5],['E5',.5],['E5',1],
+['E5',.5],['G5',.5],['C5',.75],['D5',.25],['E5',2],
+['F5',.5],['F5',.5],['F5',.75],['F5',.25],
+['F5',.5],['E5',.5],['E5',.5],['E5',.25],['E5',.25],
+['E5',.5],['D5',.5],['D5',.5],['E5',.5],['D5',1],['G5',1.5]];
+var Q=.42,LOOP=16*Q;
+function note(f,t0,dur,type,vol){var o=AC.createOscillator(),g=AC.createGain();
+o.type=type;o.frequency.value=f;
+g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+.02);
+g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+o.connect(g);g.connect(master);o.start(t0);o.stop(t0+dur+.05)}
+function bell(t0,vol){[2093,2637].forEach(function(fr,i){
+var o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=fr;
+g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol/(i+1),t0+.005);
+g.gain.exponentialRampToValueAtTime(.0001,t0+.09);
+o.connect(g);g.connect(master);o.start(t0);o.stop(t0+.13)})}
+var playing=false,timer=null;
+function schedule(){
+if(!playing)return;
+var t0=AC.currentTime+.06,q=0,b,i;
+MEL.forEach(function(n){note(F[n[0]],t0+q*Q,Math.max(.12,n[1]*Q*.92),'triangle',.16);q+=n[1]});
+for(b=0;b<16;b+=2){var root=b<8?130.8:(b<12?174.6:(b<14?196:130.8));
+note(root,t0+b*Q,2*Q*.88,'sine',.12);
+note(root*1.5,t0+(b+1)*Q,Q*.88,'sine',.08)}
+for(i=0;i<16;i++){bell(t0+i*Q,.05);bell(t0+(i+.5)*Q,.026)}
+timer=setTimeout(schedule,LOOP*1000-120)}
+function start(){if(playing)return;playing=true;resume();schedule()}
+function stop(){playing=false;if(timer){clearTimeout(timer);timer=null}}
+/* 3) Играем только пока открыт экран меню */
+function menuVisible(){var m=document.getElementById('menu');if(!m)return false;
+var cs=getComputedStyle(m);return cs.display!=='none'&&cs.visibility!=='hidden'}
+setInterval(function(){var mv=menuVisible();
+if(mv&&!playing)start();
+if(!mv&&playing)stop()},400);
+/* 4) Браузер разрешает звук после первого касания — ловлю его и стартую */
+['pointerdown','touchstart','mousedown'].forEach(function(ev){
+document.addEventListener(ev,function once(){resume();if(menuVisible())start();
+document.removeEventListener(ev,once)},true)});
+})();
+</script>
 </body>
 </html>
