@@ -5837,5 +5837,73 @@ document.addEventListener(ev,function once(){resume();if(menuVisible())start();
 document.removeEventListener(ev,once)},true)});
 })();
 </script>
+<script>
+// ПАКЕТ 55: одна фоновая музыка везде, без пауз и дублей (~3,5 мин на круг)
+(function(){
+"use strict";
+if(window.__music55)return;window.__music55=1;
+/* 1) Убиваю движки Пакетов 53 и 54: в их iframe-контекстах новые ноты больше не создаются */
+document.querySelectorAll('iframe').forEach(function(fr){
+try{var w=fr.contentWindow;
+if(!w||!w.AudioContext||!w.AudioContext.prototype)return;
+if(w.AudioContext.prototype.__own55)return;
+w.AudioContext.prototype.__dead55=1;
+w.AudioContext.prototype.createOscillator=function(){return null};
+}catch(e){}});
+/* 2) Свой чистый движок в новом iframe */
+var fr=document.createElement('iframe');
+fr.style.cssText='position:absolute;width:0;height:0;border:0;left:-9999px';
+document.body.appendChild(fr);
+var AC=null;
+try{var K=fr.contentWindow.AudioContext||fr.contentWindow.webkitAudioContext;AC=new K()}catch(e){}
+if(!AC)return;
+try{AC.__own55=1}catch(e){}
+var master=AC.createGain();master.gain.value=.6;master.connect(AC.destination);
+/* 3) Композиция: 64 такта (~3,5 мин) — тема, переливы, подъём, возврат */
+var CH={
+Am:{p:[57,60,64],r:45},F:{p:[53,57,60],r:41},C:{p:[55,60,64],r:48},
+G:{p:[55,59,62],r:43},Em:{p:[52,55,59],r:40},Dm:{p:[50,53,57],r:38}};
+var SEQ=['Am','Am','F','F','C','C','G','G',
+'Am','Am','F','F','C','G','Am','Am',
+'F','G','Em','Am','Dm','G','C','Am',
+'F','G','Em','Am','Dm','F','G','G',
+'C','G','Am','F','C','G','Am','F',
+'F','G','Am','Am','F','G','C','C',
+'Am','Am','F','F','C','C','G','G',
+'Am','F','C','G','Am','F','C','G'];
+var BEAT=60/74,BAR=BEAT*4,EIGHTH=BEAT/2,TOTAL=SEQ.length*8;
+function f(m){return 440*Math.pow(2,(m-69)/12)}
+function tone(m,t0,dur,type,vol,atk){var o=AC.createOscillator(),g=AC.createGain();
+o.type=type;o.frequency.value=f(m);
+g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+(atk||.02));
+g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+o.connect(g);g.connect(master);o.start(t0);o.stop(t0+dur+.1)}
+function bell(m,t0,vol){[1,2.01,2.99].forEach(function(h,i){
+var o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f(m)*h;
+g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol/(i+1),t0+.006);
+g.gain.exponentialRampToValueAtTime(.0001,t0+.5);
+o.connect(g);g.connect(master);o.start(t0);o.stop(t0+.6)})}
+/* 4) Планировщик: играет всегда, бесшовно, круг 64 такта повторяется без стыков */
+var step=0,nextT=AC.currentTime+.3,ARPC=[0,1,2,3,2,1,2,3];
+function pump(){
+try{
+while(nextT<AC.currentTime+1.2){
+var e=step%TOTAL,bar=Math.floor(e/8),ei=e%8,c=CH[SEQ[bar]],t0=nextT;
+if(ei===0)c.p.forEach(function(m,i){tone(m,t0,BAR+.8,'triangle',.075,.9)});
+if(ei===0)tone(c.r,t0,BEAT*2.2,'sine',.2,.05);
+if(ei===4)tone(c.r+7,t0,BEAT*1.9,'sine',.13,.05);
+var idx=ARPC[ei],m=c.p[idx%c.p.length]+((idx===3||idx===6)?12:0);
+tone(m,t0,EIGHTH*1.7,bar%8<4?'triangle':'sine',.2,.03);
+if(ei===6&&bar%2===1)bell(c.p[0]+24,t0,.06);
+if(bar%8===7&&ei===7)bell(c.p[2]+24,t0,.08);
+step++;nextT+=EIGHTH}
+}catch(e){}
+setTimeout(pump,180)}
+pump();
+/* 5) Браузер разрешает звук после первого касания — подхватываю */
+['pointerdown','touchstart','mousedown','keydown'].forEach(function(ev){
+document.addEventListener(ev,function(){try{if(AC.state==='suspended')AC.resume()}catch(e){}},true)});
+})();
+</script>
 </body>
 </html>
