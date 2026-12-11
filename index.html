@@ -6607,5 +6607,211 @@ if(n>=25)return 25;
 return Math.floor((n+(s-window.__crCum[n])/window.__crSegDur[n+1])*100)/100};
 })();
 </script>
+<script>
+// ПАКЕТ 67: фикс плюса, мгновенная смена музыки, стабильное меню, депозит 1-500
+(function(){
+"use strict";
+if(window.__p67)return;window.__p67=1;
+
+/* --- 1. ПЛЮС: шапка не едет при скролле --- */
+var css=document.createElement('style');
+css.textContent='#hud{position:fixed!important;top:calc(8px + env(safe-area-inset-top))!important;'+
+'left:8px!important;right:8px!important;z-index:60!important;pointer-events:none}'+
+'#hud .hud-box{pointer-events:auto}'+
+'#menu{justify-content:flex-start!important;padding-top:calc(70px + env(safe-area-inset-top))!important}'+
+'.rec-line{min-height:16px!important}';
+document.head.appendChild(css);
+setInterval(function(){try{
+  var hb=document.querySelector('#hud .hud-box');
+  if(hb&&hb.closest('#menu')){var hud=document.getElementById('hud');if(hud)hud.appendChild(hb)}
+}catch(e){}},500);
+
+/* --- 2. МЕНЮ без двойного съезжания --- */
+function scanMenu(){var m=document.getElementById('menu');if(!m)return;
+  m.querySelectorAll('button').forEach(function(b){
+    var tx=(b.textContent||'').trim();
+    if(/серия/i.test(tx)||(/бонус/i.test(tx)&&/·/.test(tx)))b.style.setProperty('display','none','important')});
+  if(!m.__show67){m.__show67=1;m.classList.add('m-show')}}
+scanMenu();
+function watchMenu(){var m=document.getElementById('menu');
+  if(m&&!m.__w67){m.__w67=1;
+    new MutationObserver(function(){scanMenu()}).observe(m,{childList:true,subtree:true})}}
+watchMenu();setInterval(watchMenu,1000);setInterval(scanMenu,700);
+
+/* --- 3. ЗВУК: гашу движки 64/65 и собираю свой с мгновенной остановкой музыки --- */
+document.querySelectorAll('iframe').forEach(function(fr){
+  try{var P=fr.contentWindow&&fr.contentWindow.AudioContext&&fr.contentWindow.AudioContext.prototype;
+    if(P&&(P.__own64||P.__own65))fr.remove()}catch(e){}});
+var fr2=document.createElement('iframe');
+fr2.style.cssText='position:absolute;width:0;height:0;border:0;left:-9999px';document.body.appendChild(fr2);
+var AC=null;try{var K=fr2.contentWindow.AudioContext||fr2.contentWindow.webkitAudioContext;AC=new K()}catch(e){}
+if(!AC)return;try{fr2.contentWindow.AudioContext.prototype.__own67=1}catch(e){}
+var MUSIC=AC.createGain();MUSIC.gain.value=.75;MUSIC.connect(AC.destination);
+var FX=AC.createGain();FX.gain.value=.6;FX.connect(AC.destination);
+var LIVE=[];
+function fq(m){return 440*Math.pow(2,(m-69)/12)}
+function tf(f0,t0,dur,type,vol,dest,slide,m){try{var o=AC.createOscillator(),g=AC.createGain();
+  o.type=type||'sine';o.frequency.setValueAtTime(Math.max(20,f0),t0);
+  if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,slide),t0+dur);
+  g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+.012);
+  g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+  o.connect(g);g.connect(dest||FX);o.start(t0);o.stop(t0+dur+.09);
+  if(m)LIVE.push({o:o,g:g,end:t0+dur+.09})}catch(e){}}
+function tn(mn,t0,dur,type,vol,dest,slide,m){tf(fq(mn),t0,dur,type,vol,dest,slide,m)}
+function nz(t0,vol,dur,fq,dest){try{var len=Math.max(1,Math.floor(AC.sampleRate*dur)),
+  buf=AC.createBuffer(1,len,AC.sampleRate),ch=buf.getChannelData(0);
+  for(var i=0;i<len;i++)ch[i]=(Math.random()*2-1)*(1-i/len);
+  var s=AC.createBufferSource();s.buffer=buf;
+  var fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=fq||1200;
+  var g=AC.createGain();g.gain.value=vol;s.connect(fl);fl.connect(g);g.connect(dest||FX);s.start(t0)}catch(e){}}
+function killMusic(){var n=AC.currentTime;
+  for(var i=0;i<LIVE.length;i++){var v=LIVE[i];
+    try{v.g.gain.cancelScheduledValues(n);v.g.gain.setValueAtTime(0,n);v.o.stop(n+.02)}catch(e){}}
+  LIVE=[]}
+/* звуки */
+function sTap(){var t=AC.currentTime+.005;
+  nz(t,.3,.06,1500);tf(1175,t,.08,'triangle',.3,FX,880);tf(1760,t+.05,.07,'sine',.18);tf(2637,t+.06,.05,'sine',.1)}
+function sErr(){var t=AC.currentTime+.005;
+  tf(150,t,.18,'sawtooth',.3,FX,110);tf(150,t+.2,.22,'sawtooth',.3,FX,90);nz(t,.12,.12,600);
+  tn(64,t+.46,.55,'sine',.22,FX,54)}
+function sLaunch(){var t=AC.currentTime;
+  nz(t,.26,.9,1000);tf(180,t,1,'sine',.28,FX,780);tf(360,t+.08,.8,'triangle',.15,FX,1200);
+  [1568,2093,2637].forEach(function(x,i){tf(x,t+.35+i*.07,.16,'sine',.12)})}
+function sTick(){var t=AC.currentTime+.004;tf(1046,t,.06,'triangle',.26);tf(1568,t+.012,.05,'sine',.14)}
+function sBoom(){var t=AC.currentTime;
+  nz(t,.65,.5,750);nz(t+.05,.45,.75,320);tf(120,t,.7,'sine',.45,FX,38);
+  tn(69,t+.5,.6,'triangle',.16,FX,60);tn(66,t+.75,.7,'sine',.14,FX,55);
+  try{if(typeof crBoomX!=='undefined'&&crBoomX<=1.02){
+    tn(70,t+.15,.9,'sine',.18,FX,50);tn(65,t+.55,1,'sine',.17,FX,45)}}catch(e){}}
+function sCellOk(){var t=AC.currentTime+.005;
+  tf(660,t,.08,'triangle',.26);tf(880,t+.06,.1,'triangle',.24);tf(1320,t+.12,.16,'sine',.18);nz(t,.14,.05,1700)}
+function sWin(){var t=AC.currentTime+.005;
+  [523,659,784,1046,1318].forEach(function(m,i){tn(m,t+i*.09,.3,'triangle',.26)});
+  tf(1760,t+.5,.4,'sine',.15);nz(t,.1,.2,1600)}
+function sAvatar(){var t=AC.currentTime+.005;
+  [523,659,784,988,1318].forEach(function(m,i){tn(m,t+i*.07,.25,'sine',.2)});
+  tf(2093,t+.4,.5,'sine',.13);nz(t,.08,.15,2000)}
+function sWheel(){var t=AC.currentTime+.01;
+  for(var i=0;i<14;i++){var d=.09+i*.19;tf(900+Math.random()*300,t+d,.05,'square',.11);tf(1976,t+d,.04,'sine',.07)}
+  nz(t,.18,.4,1300);tf(392,t,2.8,'triangle',.07,FX,523)}
+var LADDER=[0,2,4,7,9,12,14,16,19,21,24,25,26,28,29,31,33,34,36,37,38,40,41,43,45];
+function sMile(m){var t=AC.currentTime+.004,off=LADDER[Math.min(24,Math.max(0,m-1))],v=.16+Math.min(.12,m*.005);
+  tn(64+off,t,.28,'triangle',v);tn(64+off+12,t+.02,.2,'sine',v*.5);
+  if(m%5===0&&m<25){tn(64+off+7,t+.1,.3,'sine',v*.7);tn(64+off+12,t+.2,.4,'sine',v*.6)}
+  if(m===25){[0,4,7,12,16,19,24].forEach(function(s,i){tn(72+s,t+.15+i*.09,.5,'triangle',.24)});
+    tf(3136,t+.5,.5,'sine',.12);nz(t+.15,.14,.3,2000)}}
+window.sfx=function(k){try{
+  if(k==='click')return;
+  if(k==='tick')return sTick();
+  if(k==='launch')return sLaunch();
+  if(k==='boom')return sBoom();
+  if(k==='cash'||k==='win'||k==='gift')return sWin();
+  if(k==='cellok')return sCellOk();
+  if(k==='cellboom')return sBoom();
+}catch(e){}};
+/* мотор краша */
+var motor=null;
+setInterval(function(){try{
+  var run=(typeof isCrash!=='undefined'&&isCrash&&typeof crPhase!=='undefined'&&crPhase==='fly'&&crBoomAnim<=0);
+  if(run&&!motor){var o=AC.createOscillator(),g=AC.createGain(),fl=AC.createBiquadFilter();
+    o.type='triangle';fl.type='lowpass';fl.frequency.value=850;g.gain.value=0;
+    o.connect(fl);fl.connect(g);g.connect(FX);o.start();motor={o:o,g:g}}
+  if(run&&motor){motor.o.frequency.value=68+Math.min(90,(crMult-1)*9);
+    motor.g.gain.value=.11+Math.min(.13,(crMult-1)*.008)}
+  if(!run&&motor){try{motor.g.gain.value=0;motor.o.stop(AC.currentTime+.1)}catch(e){}motor=null}
+}catch(e){}},100);
+var lastMi=0;
+setInterval(function(){try{
+  if(isCrash&&crPhase==='fly'&&crBoomAnim<=0){var mi=Math.floor(crMult);
+    if(mi!==lastMi){if(mi>=1&&mi<=25)sMile(mi);lastMi=mi}}
+  else lastMi=0}catch(e){}},90);
+/* тосты-ошибки */
+window.__err67=0;
+function watchToast(){var t=document.getElementById('toast');if(!t||t.__w67)return;t.__w67=1;
+  new MutationObserver(function(){try{
+    if(getComputedStyle(t).display==='none')return;
+    if(t.classList.contains('err')){window.__err67=Date.now();sErr()}
+  }catch(e){}}).observe(t,{attributes:true,attributeFilter:['class','style'],childList:true,subtree:true,characterData:true})}
+watchToast();setInterval(watchToast,800);
+/* тап на клик (после отпускания) */
+document.addEventListener('click',function(e){try{
+  if(window.__err67&&Date.now()-window.__err67<450)return;
+  var el=e.target;if(!el||!el.closest)return;
+  var btn=el.closest('button,.btn,.card-btn,.bet-chip,.cr-chip,.ar-chip,.mn-mchip,.close-modal,#cr-action,#bet-submit,.card[onclick],[role=button]');
+  if(!btn||btn.disabled)return;
+  var modal=el.closest('.modal'),mtx=modal?(modal.textContent||''):'';
+  if(/крутить/i.test(btn.textContent||'')&&/колес|фортун/i.test(mtx)){setTimeout(sWheel,120);return}
+  if(/аватар/i.test(mtx)){setTimeout(sAvatar,120);return}
+  setTimeout(sTap,120);
+}catch(e){}},true);
+/* музыка по режимам — с МГНОВЕННОЙ остановкой при смене экрана */
+var CHD={Am:{p:[57,60,64],r:45},F:{p:[53,57,60],r:41},C:{p:[55,60,64],r:48},
+  G:{p:[55,59,62],r:43},Em:{p:[52,55,59],r:40},E:{p:[52,56,59],r:40},
+  Dm:{p:[50,53,57],r:38},Bb:{p:[46,50,53],r:46},Gm:{p:[43,46,50],r:43}};
+var MCFG={
+  menu:{bpm:76,seq:['Am','F','C','G','Am','F','C','G','F','G','Am','Am','F','G','C','C'],hat:false,bass8:false,pad:true},
+  mines:{bpm:64,seq:['Dm','Bb','F','C','Dm','Bb','Gm','E'],hat:false,bass8:false,pad:true},
+  crash:{bpm:100,seq:['Am','Am','F','G','Am','Am','F','E'],hat:true,bass8:true,pad:true},
+  arena:{bpm:104,seq:['Am','F','G','Em','Am','F','G','G'],hat:true,bass8:true,pad:false},
+  runner:{bpm:126,seq:['C','G','Am','F','C','G','F','G'],hat:true,bass8:true,pad:false}};
+var ARP=[0,1,2,1,2,0,1,2];
+function schedStep(cfg,e,t0){
+  var beat=60/cfg.bpm,bar=beat*4,e8=beat/2;
+  var c=CHD[cfg.seq[Math.floor(e/8)%cfg.seq.length]],ei=e%8;
+  if(ei===0){if(cfg.pad)c.p.forEach(function(m){tn(m,t0,bar+.6,'triangle',.05,MUSIC,null,1)});
+    tn(c.r,t0,beat*1.8,'sine',.22,MUSIC,null,1)}
+  if(ei===4)tn(c.r+7,t0,beat*1.6,'sine',.14,MUSIC,null,1);
+  if(cfg.bass8&&ei%2===1)tn(c.r+((ei===3||ei===7)?7:0),t0,e8*.9,'sine',.1,MUSIC,null,1);
+  var a=ARP[ei];tn(c.p[a]+((a===2&&ei>2)?12:0),t0,e8*1.7,ei<4?'triangle':'sine',.16,MUSIC,null,1);
+  if(cfg.hat)nz(t0,ei%2?.05:.08,.04,6000,MUSIC);
+  if(cfg.hat&&ei%4===0)tf(60,t0,.12,'sine',.2,MUSIC,45);
+  if(ei===7&&Math.floor(e/8)%2===1)tn(c.p[0]+24,t0,.4,'sine',.05,MUSIC,null,1)}
+var curMode=null,ST={};
+function vis(id){var el=document.getElementById(id);if(!el)return false;
+  if(el.style.display==='none')return false;
+  try{return getComputedStyle(el).display!=='none'}catch(e){return true}}
+function detect(){var m=null;
+  if(vis('crash-screen'))m='crash';
+  else if(vis('mines-screen'))m='mines';
+  else if(vis('arena-screen'))m='arena';
+  else if(vis('menu'))m='menu';
+  else if(vis('runner-hud')||vis('game-over'))m='runner';
+  if(!m)return;
+  if(m!==curMode){curMode=m;killMusic();ST[m]={step:0,nextT:AC.currentTime+.08};pumpM()}}
+function pumpM(){if(!curMode)return;
+  var S=ST[curMode],cfg=MCFG[curMode];
+  try{while(S.nextT<AC.currentTime+.9){schedStep(cfg,S.step,S.nextT);S.step++;S.nextT+=30/cfg.bpm/2}
+    setInterval(prune,1500)}catch(e){}
+  setTimeout(pumpM,120)}
+setInterval(detect,250);
+['pointerdown','click','touchstart'].forEach(function(ev){
+  document.addEventListener(ev,function(){try{if(AC.state==='suspended')AC.resume()}catch(e){}detect()},{capture:true,passive:true})});
+
+/* --- 4. ДЕПОЗИТ 1-500: перезаписываю окно пополнения --- */
+window.topUpStars=function(){try{if(typeof sfx==='function')sfx('click')}catch(e){}
+  var c=document.getElementById('topup-container'),m=document.getElementById('topup');
+  if(!c||!m)return;
+  var sub=m.querySelector('.modal-sub');if(sub)sub.textContent='От 1 до 500 ⭐ за раз. После оплаты звёзды зачислятся автоматически.';
+  var chips=[1,10,25,50,100,250,500].map(function(n){
+    return '<button class="bet-chip" onclick="tuSet('+n+')">'+n+'</button>'}).join('');
+  c.innerHTML='<div style="display:flex;gap:8px;align-items:center;justify-content:center;width:100%;max-width:350px;margin:16px 0">'+
+    '<input id="tu-input" inputmode="numeric" value="50" style="width:130px;background:#26262a;border:2px solid #3a3a3e;border-radius:14px;color:#fff;font-size:28px;font-weight:900;text-align:center;padding:8px;pointer-events:auto">'+
+    '<span style="font-size:26px">⭐</span></div>'+
+    '<div style="display:flex;gap:8px;justify-content:center;margin-bottom:14px;flex-wrap:wrap">'+chips+'</div>'+
+    '<button class="btn btn-stars" style="max-width:300px" onclick="doTopup()">Оплатить ⭐</button>';
+  m.style.display='flex'};
+window.tuSet=function(n){var i=document.getElementById('tu-input');
+  if(i){i.value=n;try{if(typeof sfx==='function')sfx('click')}catch(e){}}};
+window.doTopup=function(n){
+  if(n===undefined||n===null){var i=document.getElementById('tu-input');n=i?parseInt(i.value,10):0}
+  n=parseInt(n,10);
+  if(isNaN(n)||n<1||n>500){tg.showAlert('Можно от 1 до 500 ⭐ за раз');haptic('heavy');return}
+  apiPost('/api/topup',{initData:tg.initData||'',stars:n}).then(function(r){
+    if(r&&r.ok&&r.invoice){try{tg.openInvoice(r.invoice);
+      toast('⭐ После оплаты звёзды зачислятся автоматически');return}catch(e){}}
+    tg.showAlert('Сервер оплаты недоступен. Попробуй позже.');haptic('heavy');
+  }).catch(function(){tg.showAlert('Сервер оплаты недоступен. Попробуй позже.')})};
+})();
+</script>
 </body>
 </html>
