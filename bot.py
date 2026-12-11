@@ -55,8 +55,8 @@ CRASH_EPOCH = 1767225600000
 CRASH_BET_MS = 10000
 CRASH_K = 0.0099
 CRASH_EDGE = 0.10
-CRASH_A = 0.05
-CRASH_B = 0.0049
+CRASH_A = 0.20
+CRASH_B = 0.0
 CRASH_MAXX = 25.0
 CRASH_AUTO_MAX = 24.99
 CRASH_MIN_AMT = 1
@@ -298,16 +298,31 @@ def cr_hash(n):
 
 
 CRASH_BANDS = [
-    (0.60, 1.01, 1.99),
-    (0.80, 2.00, 5.99),
-    (0.90, 6.00, 10.99),
-    (0.96, 11.00, 15.99),
-    (0.998, 16.00, 20.99),
-    (1.00, 21.00, 25.00),
+    (0.50, 1.01, 2.00),
+    (0.75, 2.01, 4.99),
+    (0.90, 5.00, 9.99),
+    (0.97, 10.00, 14.99),
+    (1.00, 15.00, 25.00),
 ]
 
+CR_LOWS = {"set": set(), "last": None}
+
+def cr_is_low(idx):
+    """Детерминированные низкие раунды: каждые 6–15 раундов взрыв 1.01–1.05."""
+    if CR_LOWS["last"] is None:
+        CR_LOWS["last"] = 6 + int(cr_hash(4242) * 10)
+        CR_LOWS["set"].add(CR_LOWS["last"])
+    last = CR_LOWS["last"]
+    while last < idx:
+        last = last + 6 + int(cr_hash(((last + 9173) * 2654435761) & 0xFFFFFFFF) * 10)
+        CR_LOWS["set"].add(last)
+        CR_LOWS["last"] = last
+    return idx in CR_LOWS["set"]
 
 def cr_mult_of(idx):
+    if cr_is_low(idx):
+        h = int(cr_hash((idx * 2654435761 + 7777) & 0xFFFFFFFF) * 5)
+        return round(1.01 + h * 0.01, 2)
     r = cr_hash((idx * 2654435761) % 4294967296)
     prev = 0.0
     for top, lo, hi in CRASH_BANDS:
@@ -317,18 +332,17 @@ def cr_mult_of(idx):
             i = min(int(f * cnt), cnt - 1)
             return round(lo + i * 0.01, 2)
         prev = top
-    return 25.0
+    return 25.00
 
 
 def cr_fly_ms(m):
     if m <= 1.01:
         return 0
-    d = m - 1.01
-    return int(1000 * (-CRASH_A + math.sqrt(CRASH_A * CRASH_A + 4.0 * CRASH_B * d)) / (2.0 * CRASH_B))
+    return int((m - 1.01) / CRASH_A * 1000)
 
 
 def cr_rate_of(idx):
-    return CRASH_B
+    return CRASH_A
 
 
 def cr_round_dur(idx):
@@ -377,8 +391,7 @@ def cr_auto_cross_ms(idx, auto):
     cap = cr_mult_of(idx)
     if auto is None or auto <= 1.01 or auto >= cap:
         return None
-    d = auto - 1.01
-    return int(1000 * (-CRASH_A + math.sqrt(CRASH_A * CRASH_A + 4.0 * CRASH_B * d)) / (2.0 * CRASH_B))
+    return int((auto - 1.01) / CRASH_A * 1000)
 
 
 def cr_settle_auto(idx, ms):
