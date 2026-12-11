@@ -6227,5 +6227,71 @@ var t=e.target;
 if(t&&t.type==='range'){guard=true;setTimeout(function(){guard=false},30)}},true);
 })();
 </script>
+<script>
+// ПАКЕТ 60: громкость музыки — привязка ползунка ПО РАСПОЛОЖЕНИЮ на экране
+(function(){
+"use strict";
+if(window.__mus60)return;window.__mus60=1;
+function setMus(v){
+v=Math.max(0,Math.min(1,parseFloat(v)||0));
+window.MUS59V=v;
+try{if(window.__mus58master)window.__mus58master.gain.value=v}catch(e){}
+try{localStorage.setItem('mus58vol',v)}catch(e){}
+return v}
+window.setMusicVolume=setMus;
+function center(el){var r=el.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2,r:r}}
+/* Надпись «Музыка»: самый маленький элемент, текст которого содержит «Музыка» и не содержит «Эффекты» */
+function findLabel(word,anti){
+var best=null,all=document.querySelectorAll('div,span,label,b,p,td');
+all.forEach(function(e){
+if(e.children.length>3)return;
+var tx=(e.textContent||'').trim();
+if(tx.length>60)return;
+if(tx.indexOf(word)===-1)return;
+if(anti&&tx.indexOf(anti)!==-1)return;
+if(!best||tx.length<(best.textContent||'').trim().length)best=e});
+return best}
+function nearestSlider(label){
+if(!label)return null;
+var lc=center(label),best=null,bd=1e9;
+document.querySelectorAll('input[type=range]').forEach(function(s){
+var sc=center(s);
+/* ползунок ищем ниже надписи и не дальше 160px по вертикали */
+var dy=sc.y-lc.y;if(dy<-40||dy>160)return;
+var dx=Math.abs(sc.x-lc.x);
+var d=dy*2+dx;
+if(d<bd){bd=d;best=s}});
+return best}
+var bound=false;
+function bind(){
+var lab=findLabel('Музыка','Эффекты'),s=nearestSlider(lab);
+if(!s)return;
+if(s.__m60)return;s.__m60=1;bound=true;
+function apply(){var v=parseFloat(s.value)||0,mx=parseFloat(s.max)||100;
+if(mx>1)v=v/mx;setMus(v);
+/* обновляю проценты в ближайшей карточке */
+try{var card=lab.closest('div');if(!card)card=lab.parentElement;
+var pc=card.querySelector('*');
+if(pc){var cand=card.querySelectorAll('b,span,div');
+cand.forEach(function(e2){if(/%\s*$/.test(e2.textContent)&&e2.children.length===0)e2.textContent=Math.round(v*100)+'%'})}}catch(e){}}
+s.addEventListener('input',apply,{passive:true});
+s.addEventListener('change',apply,{passive:true});
+try{var sv=parseFloat(localStorage.getItem('mus58vol'));
+if(!isNaN(sv)){var mx=parseFloat(s.max)||100;s.value=mx>1?sv*mx:sv;apply()}}catch(e){}}
+/* страховка: если ползунок пересоздан при открытии настроек — перепривязываю */
+setInterval(bind,600);
+/* постоянный контроль громкости: всегда равна значению музыкального ползунка */
+setInterval(function(){
+try{if(window.__mus58master&&window.MUS59V!==undefined&&window.__mus58master.gain.value!==window.MUS59V)
+window.__mus58master.gain.value=window.MUS59V}catch(e){}},150);
+/* кнопка «Выключить звук» — только эффекты, музыку не трогает */
+setInterval(function(){
+document.querySelectorAll('button,.btn').forEach(function(b){
+if(b.__s60)return;
+if(/выключить звук/i.test(b.textContent||'')){b.__s60=1;
+b.addEventListener('click',function(){setTimeout(function(){
+try{if(window.__mus58master)window.__mus58master.gain.value=window.MUS59V}catch(e){}},0)},true)}})},700);
+})();
+</script>
 </body>
 </html>
