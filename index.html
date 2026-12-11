@@ -6813,5 +6813,50 @@ window.doTopup=function(n){
   }).catch(function(){tg.showAlert('Сервер оплаты недоступен. Попробуй позже.')})};
 })();
 </script>
+<script>
+// ПАКЕТ 68: депозит — ЛЮБОЕ число от 1 до 500, кнопки −/+ по единице
+(function(){
+"use strict";
+if(window.__p68)return;window.__p68=1;
+var css=document.createElement('style');
+css.textContent='.tu-row{display:flex;gap:8px;align-items:center;justify-content:center;width:100%;max-width:350px;margin:16px 0}'+
+'.tu-step{width:52px;height:52px;border-radius:16px;border:2px solid #3a3a3e;background:#26262a;color:#f1c40f;font-size:26px;font-weight:900;pointer-events:auto}'+
+'.tu-step:active{filter:brightness(1.4)}'+
+'#tu-input{width:130px;background:#26262a;border:2px solid #3a3a3e;border-radius:14px;color:#fff;font-size:28px;font-weight:900;text-align:center;padding:8px;pointer-events:auto;user-select:text;-webkit-user-select:text}';
+document.head.appendChild(css);
+window.tuClamp=function(){var i=document.getElementById('tu-input');if(!i)return;
+  var n=parseInt(i.value,10);if(isNaN(n))n=10;n=Math.max(1,Math.min(500,n));i.value=n};
+window.tuStep=function(d){var i=document.getElementById('tu-input');if(!i)return;
+  var n=parseInt(i.value,10);if(isNaN(n))n=10;
+  n=Math.max(1,Math.min(500,n+d));i.value=n;
+  try{if(typeof sfx==='function')sfx('click')}catch(e){}};
+window.tuSet=function(n){var i=document.getElementById('tu-input');
+  if(i){i.value=n;try{if(typeof sfx==='function')sfx('click')}catch(e){}}};
+window.topUpStars=function(){try{if(typeof sfx==='function')sfx('click')}catch(e){}
+  var c=document.getElementById('topup-container'),m=document.getElementById('topup');
+  if(!c||!m)return;
+  var sub=m.querySelector('.modal-sub');
+  if(sub)sub.textContent='Любая сумма от 1 до 500 ⭐. Введи число или крути кнопками − и +. Оплата — счёт Telegram.';
+  var chips=[1,5,10,25,50,100,250,500].map(function(n){
+    return '<button class="bet-chip" onclick="tuSet('+n+')">'+n+'</button>'}).join('');
+  c.innerHTML='<div class="tu-row">'+
+    '<button class="tu-step bet-chip" onclick="tuStep(-1)">−</button>'+
+    '<input id="tu-input" inputmode="numeric" value="10" onchange="tuClamp()" onblur="tuClamp()">'+
+    '<button class="tu-step bet-chip" onclick="tuStep(1)">+</button>'+
+    '<span style="font-size:26px">⭐</span></div>'+
+    '<div style="display:flex;gap:8px;justify-content:center;margin-bottom:14px;flex-wrap:wrap">'+chips+'</div>'+
+    '<button class="btn btn-stars" style="max-width:300px" onclick="doTopup()">Оплатить ⭐</button>';
+  m.style.display='flex'};
+window.doTopup=function(n){
+  if(n===undefined||n===null){var i=document.getElementById('tu-input');n=i?parseInt(i.value,10):0}
+  n=parseInt(n,10);
+  if(isNaN(n)||n<1||n>500){tg.showAlert('Можно от 1 до 500 ⭐ за раз');haptic('heavy');return}
+  apiPost('/api/topup',{initData:tg.initData||'',stars:n}).then(function(r){
+    if(r&&r.ok&&r.invoice){try{tg.openInvoice(r.invoice);
+      toast('⭐ После оплаты звёзды зачислятся автоматически');return}catch(e){}}
+    tg.showAlert('Сервер оплаты недоступен. Попробуй позже.');haptic('heavy');
+  }).catch(function(){tg.showAlert('Сервер оплаты недоступен. Попробуй позже.')})};
+})();
+</script>
 </body>
 </html>
