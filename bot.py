@@ -68,7 +68,7 @@ MINES_MIN = 1
 MINES_MAX = 24
 MINES_BET_MIN = 1
 MINES_BET_MAX = 500
-MINES_GRIDS = {"3": (9, 6), "5": (25, 24), "7": (49, 20)}
+MINES_GRIDS = {"3": (9, 8), "5": (25, 24), "7": (49, 48)}
 MINES_GAMES = {}
 
 GIFT_CATALOG = {
@@ -532,11 +532,12 @@ def mn_positions(seed, n_mines, cells=MINES_CELL):
 def mn_mult_of(mines, picks, cells=MINES_CELL):
     if picks <= 0:
         return 1.0
-    m = 0.99
-    for j in range(picks):
-        m *= (cells - j) / (cells - mines - j)
-    m = min(m, float(mines) * 10.0)
-    return math.floor(m * 100) / 100.0
+    safe_total = cells - mines
+    if safe_total <= 0:
+        return float(mines) * 10.0
+    k = min(int(picks), safe_total)
+    m = 10.0 * mines * k / safe_total
+    return math.floor(m * 10000) / 10000.0
 
 
 def player_level(p):
@@ -1548,7 +1549,28 @@ class ApiHandler(BaseHTTPRequestHandler):
                                                      "minesN": mmines, "bet": mbet}).encode("utf-8"))
                         return
                     g["picked"].append(cell)
-                    mult = mn_mult_of(g["mines"], len(g["picked"]), g.get("cells", MINES_CELL))
+                    cells_n = g.get("cells", MINES_CELL)
+                    safe_total = cells_n - g["mines"]
+                    mult = mn_mult_of(g["mines"], len(g["picked"]), cells_n)
+                    if len(g["picked"]) >= safe_total:
+                        mult = round(float(g["mines"]) * 10.0, 4)
+                        win = int(g["bet"] * mult)
+                        pos = mn_positions(g["seed"], g["mines"], cells_n)
+                        seed, ghash = g["seed"], g["hash"]
+                        me = PLAYERS.get(uid)
+                        if me:
+                            me["stars"] = int(me.get("stars", 0) or 0) + win
+                            me["ts"] = time.time()
+                            save_players()
+                            stars = me["stars"]
+                        else:
+                            stars = None
+                        qprog(uid, "mines", 1)
+                        MINES_GAMES.pop(uid, None)
+                        self._reply(200, json.dumps({"ok": True, "mult": mult, "win": win,
+                                                     "mines": pos, "seed": seed, "hash": ghash,
+                                                     "stars": stars, "auto": True}).encode("utf-8"))
+                        return
                     self._reply(200, json.dumps({"ok": True, "mult": mult}).encode("utf-8"))
                     return
 
