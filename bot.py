@@ -296,77 +296,29 @@ def cr_hash(n):
     h = (h ^ (h >> 16)) & 0xFFFFFFFF
     return h / 4294967296.0
 
-
-CRASH_BANDS = [
-    (0.50, 1.01, 2.00),
-    (0.75, 2.01, 4.99),
-    (0.90, 5.00, 9.99),
-    (0.97, 10.00, 14.99),
-    (1.00, 15.00, 25.00),
-]
-
-CR_LOWS = {"set": set(), "last": None}
-
-def cr_is_low(idx):
-    """Детерминированные низкие раунды: каждые 6-15 раундов взрыв 1.01-1.05."""
-    if CR_LOWS["last"] is None:
-        CR_LOWS["last"] = 6 + int(cr_hash(4242) * 10)
-        CR_LOWS["set"].add(CR_LOWS["last"])
-    last = CR_LOWS["last"]
-    while last < idx:
-        last = last + 6 + int(cr_hash(((last + 9173) * 2654435761) & 0xFFFFFFFF) * 10)
-        CR_LOWS["set"].add(last)
-        CR_LOWS["last"] = last
-    return idx in CR_LOWS["set"]
+CR_RTP = 0.95      # возврат игрокам 95% (house edge 5%)
 
 def cr_mult_of(idx):
-    if cr_is_low(idx):
-        h = int(cr_hash((idx * 2654435761 + 7777) & 0xFFFFFFFF) * 5)
-        return round(1.01 + h * 0.01, 2)
-    r = cr_hash((idx * 2654435761) % 4294967296)
-    prev = 0.0
-    for top, lo, hi in CRASH_BANDS:
-        if r < top:
-            cnt = int(round((hi - lo) * 100)) + 1
-            f = (r - prev) / (top - prev) if top > prev else 0.0
-            i = min(int(f * cnt), cnt - 1)
-            return round(lo + i * 0.01, 2)
-        prev = top
-    return 25.0
+    """Точка краша раунда: provably fair, известна до старта, неизменна.
+    point = 0.95/(1-r): мгновенный краш ~4.7% раундов, медиана ~x1.90."""
+    r = cr_hash((idx * 2654435761) & 0xFFFFFFFF)
+    p = CR_RTP / max(1e-9, 1.0 - r)
+    if p < 1.00:
+        p = 1.00
+    return min(math.floor(p * 100) / 100.0, CRASH_MAXX)
 
-# Скорость полёта: сегменты между целыми иксами (секунды).
-# Сумма = ровно 12.0 с: до x2 — 4,8 с, дальше ускорение до x25.
-CR_SEG_DUR = {
-    2: 4.8, 3: 1.8672, 4: 1.0752, 5: 0.7296, 6: 0.5376, 7: 0.4176,
-    8: 0.3408, 9: 0.2832, 10: 0.24, 11: 0.2112, 12: 0.1824, 13: 0.1632,
-    14: 0.144, 15: 0.1344, 16: 0.12, 17: 0.1104, 18: 0.1008, 19: 0.096,
-    20: 0.0864, 21: 0.0816, 22: 0.0768, 23: 0.072, 24: 0.0672, 25: 0.0624,
-}
-CR_CUM = {1: 0.0}
-_acc = 0.0
-for _k in range(2, 26):
-    _acc += CR_SEG_DUR[_k]
-    CR_CUM[_k] = _acc
+CR_K = math.log(2.0) / 3.0   # удвоение икса за 3 секунды
 
 def cr_mult_from_t(t):
-    """Икс по времени полёта t (мс): кусочно-линейно по таблице, шаг 0.01."""
-    s = t / 1000.0
-    n = 1
-    while n < 25 and s >= CR_CUM[n + 1]:
-        n += 1
-    if n >= 25:
-        return 25.0
-    m = n + (s - CR_CUM[n]) / CR_SEG_DUR[n + 1]
+    """Икс по времени полёта t (мс): экспоненциальный рост, шаг 0.01."""
+    m = math.exp(CR_K * (t / 1000.0))
     return math.floor(m * 100) / 100.0
 
-
 def cr_fly_ms(m):
-    if m <= 1.01:
+    if m <= 1.0:
         return 0
-    if m >= 25.0:
-        return int(CR_CUM[25] * 1000)
-    n = int(math.floor(m))
-    return int((CR_CUM[n] + (m - n) * CR_SEG_DUR[n + 1]) * 1000)
+    m = min(m, CRASH_MAXX)
+    return int(math.log(m) / CR_K * 1000)
 
 
 def cr_rate_of(idx):
