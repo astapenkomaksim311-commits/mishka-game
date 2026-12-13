@@ -216,10 +216,11 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 </style>
 </head>
 <body>
-<div id="loader" style="position:fixed;inset:0;background:#0a0a0f;z-index:999999;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;font-size:20px;">
-    🐻 Загрузка...
+<div id="hud">
+  <div class="hud-box"><span id="hud-ava"></span>⭐ <span id="stars">0</span></div>
 </div>
-<div id="hud" style="display:none;">
+
+<div id="menu" style="display:none;">
   <h1>🐻 Mishka</h1>
   <div class="tagline">Раннер 3D · краш · мины · арена · v35</div>
   <div class="rec-line" id="rec-line">Рекорд забега: 0</div>
@@ -573,8 +574,6 @@ async function syncToServer(){
     try {
         if(!tg.initData){
             document.getElementById('menu').style.display='flex';
-            document.getElementById('hud').style.display='flex';
-            const ld = document.getElementById('loader'); if(ld) ld.style.display='none';
             return;
         }
         const res = await fetch(API+'/api/sync',{
@@ -595,30 +594,22 @@ async function syncToServer(){
             if(d.you.best > (state.best || 0)) state.best = d.you.best;
             pendingRunStars = 0; syncDirty = false; saveState();
             
-            // Показываем меню и убираем загрузку
+            // Показываем меню, когда данные загрузились
             document.getElementById('menu').style.display='flex';
-            document.getElementById('hud').style.display='flex';
-            const ld = document.getElementById('loader'); if(ld) ld.style.display='none';
         }
     } catch(e) {
-        // Если ошибка сети, показываем меню и убираем загрузку
+        // Показываем меню, если произошла ошибка сети
         document.getElementById('menu').style.display='flex';
-        document.getElementById('hud').style.display='flex';
-        const ld = document.getElementById('loader'); if(ld) ld.style.display='none';
     }
 }
 
 setInterval(()=>{if(syncDirty)syncToServer()},15000);
 setInterval(()=>{if(!isCrash)syncToServer()},25000);
 
-// Страховка на случай зависания сервера
+// Страховка: если сервер тупит, через 2.5 секунды всё равно показываем меню
 setTimeout(()=>{
     const m = document.getElementById('menu');
-    const h = document.getElementById('hud');
-    const ld = document.getElementById('loader');
     if(m) m.style.display='flex';
-    if(h) h.style.display='flex';
-    if(ld) ld.style.display='none';
 }, 2500);
 
 function closeModal(id){$(id).style.display='none';sfx('click')}
