@@ -7011,5 +7011,74 @@ window.fetch=function(u,o){
  return p};
 })();
 </script>
+<script>
+// ПАКЕТ 74: мгновенная тишина при выходе из режима — обрыв всех звуков без затухания
+(function(){
+"use strict";
+if(window.__p74)return;window.__p74=1;
+
+/* 1. Реестр всех осцилляторов главного аудиоконтекста:
+      всё, что создано через tone/toneSlide/sfx/двигатель/ветер, попадает сюда */
+var LIVE=[];
+function patchCtx(c){
+ if(!c||c.__p74)return;
+ try{c.__p74=1;
+  var _o=c.createOscillator.bind(c);
+  c.createOscillator=function(){
+   var o=_o();
+   try{LIVE.push(o);if(LIVE.length>240)LIVE.splice(0,LIVE.length-240)}catch(e){}
+   return o};
+ }catch(e){}
+}
+try{if(typeof getAudio==='function'){
+ var _ga=getAudio;
+ window.getAudio=function(){var c=_ga.apply(this,arguments);try{patchCtx(c)}catch(e){}return c};
+ try{patchCtx(getAudio())}catch(e){}
+}}catch(e){}
+
+/* 2. Жёсткое мгновенное гашение: все осцилляторы + двигатель + ветер + таймер музыки */
+function killAll(){
+ for(var i=0;i<LIVE.length;i++){try{LIVE[i].stop(0)}catch(e){}}
+ LIVE=[];
+ try{window.engineStop()}catch(e){}
+ try{window.stopRainAudio()}catch(e){}
+ try{if(typeof music!=='undefined'&&music){
+  if(music.timer){clearInterval(music.timer);music.timer=null}
+  music.mode=null;music.step=0}}catch(e){}
+}
+window.__mishkaKillAudio=killAll;
+
+/* 3. Мгновенные версии остановки двигателя и ветра (вместо плавного затухания) */
+window.engineStop=function(){
+ try{if(crEngine){try{
+  var t=audioCtx?audioCtx.currentTime:0;
+  crEngine.g.gain.cancelScheduledValues(t);crEngine.g.gain.value=0;
+  crEngine.o.stop(0)
+ }catch(e){}crEngine=null}}catch(e){}};
+window.stopRainAudio=function(){
+ try{if(snowNode){try{
+  var t=audioCtx?audioCtx.currentTime:0;
+  snowNode.g.gain.cancelScheduledValues(t);snowNode.g.gain.value=0;
+  snowNode.s.stop(0)
+ }catch(e){}snowNode=null}}catch(e){}};
+
+/* 4. setMusic: перед ЛЮБЫМ переключением — полная тишина */
+try{
+ if(typeof window.setMusic==='function'&&!window.setMusic.__p74){
+  var _sm=window.setMusic;
+  window.setMusic=function(m){try{killAll()}catch(e){}return _sm(m)};
+  window.setMusic.__p74=1;
+ }
+}catch(e){}
+
+/* 5. Выходы из режимов: тишина ДО переключения на музыку меню */
+['exitCrash','exitRunner','exitMines','exitArena'].forEach(function(k){
+ if(typeof window[k]!=='function'||window[k].__p74)return;
+ var f=window[k];
+ window[k]=function(){try{killAll()}catch(e){}return f.apply(this,arguments)};
+ window[k].__p74=1;
+});
+})();
+</script>
 </body>
 </html>
