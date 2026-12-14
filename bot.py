@@ -2142,9 +2142,21 @@ def run_bot():
 
 
 if __name__ == "__main__":
-    load_all()
-    ensure_season()
-    threading.Thread(target=crash_auto_loop, daemon=True).start()
-    threading.Thread(target=arena_loop, daemon=True).start()
-    threading.Thread(target=run_api, daemon=True).start()
-    run_bot()
+    print("MISHKA: starting, token len =", len(BOT_TOKEN))
+    try:
+        load_all()
+        ensure_season()
+        threading.Thread(target=crash_auto_loop, daemon=True).start()
+        threading.Thread(target=arena_loop, daemon=True).start()
+        threading.Thread(target=run_api, daemon=True).start()
+        try:
+            me = bot.get_me()
+            print("MISHKA: connected as", me.username)
+        except Exception as e:
+            print("MISHKA: TOKEN ERROR:", e)
+        run_bot()
+    except Exception:
+        traceback.print_exc()
+        print("MISHKA: CRASHED — смотри traceback выше")
+        while True:
+            time.sleep(3600)
