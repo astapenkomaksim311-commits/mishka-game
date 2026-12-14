@@ -2131,11 +2131,6 @@ DICE_MIN = 1
 DICE_MAX = 100
 DICE_PAYOUT = 1.9
 def run_bot():
-    try:
-    bot.delete_webhook(drop_pending_updates=True)
-    print("MISHKA: webhook cleared")
-except Exception as e:
-    print("MISHKA: webhook delete error:", e)
     
     bot.infinity_polling(timeout=25, long_polling_timeout=25)
 
