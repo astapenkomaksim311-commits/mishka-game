@@ -1963,15 +1963,7 @@ class ApiHandler(BaseHTTPRequestHandler):
 
 
 def run_api():
-    ports = []
-    try:
-        env_port = int(os.environ.get("PORT", 0) or 0)
-        if env_port:
-            ports.append(env_port)
-    except Exception:
-        pass
-    ports += [8080, 5000, 80]
-    for port in ports:
+    for port in (8080,):
         try:
             ThreadingHTTPServer(("0.0.0.0", port), ApiHandler).serve_forever()
         except Exception as e:
