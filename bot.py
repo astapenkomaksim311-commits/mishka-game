@@ -13,7 +13,7 @@ from urllib.parse import parse_qsl
 import urllib.request
 from telebot.types import LabeledPrice, InlineKeyboardMarkup, InlineKeyboardButton
 
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
+BOT_TOKEN = "9174710090:AAFSKkENDuv-LYx2TJBaUl1lmTWu9o1ISts"
 ADMIN_ID = 8834515141
 APP_SHORT_NAME = "app"
 BOT_USERNAME = "MishkaRunGame_bot"
