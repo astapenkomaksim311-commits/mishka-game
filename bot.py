@@ -298,31 +298,15 @@ def cr_hash(n):
 
 
 CRASH_BANDS = [
-    (0.50, 1.01, 2.00),
-    (0.75, 2.01, 4.99),
-    (0.90, 5.00, 9.99),
-    (0.97, 10.00, 14.99),
-    (1.00, 15.00, 25.00),
+    (0.60, 1.01, 1.99),
+    (0.75, 2.00, 3.99),
+    (0.85, 4.00, 7.99),
+    (0.92, 8.00, 13.99),
+    (0.98, 14.00, 19.99),
+    (1.00, 20.00, 25.00),
 ]
 
-CR_LOWS = {"set": set(), "last": None}
-
-def cr_is_low(idx):
-    """Детерминированные низкие раунды: каждые 6-15 раундов взрыв 1.01-1.05."""
-    if CR_LOWS["last"] is None:
-        CR_LOWS["last"] = 6 + int(cr_hash(4242) * 10)
-        CR_LOWS["set"].add(CR_LOWS["last"])
-    last = CR_LOWS["last"]
-    while last < idx:
-        last = last + 6 + int(cr_hash(((last + 9173) * 2654435761) & 0xFFFFFFFF) * 10)
-        CR_LOWS["set"].add(last)
-        CR_LOWS["last"] = last
-    return idx in CR_LOWS["set"]
-
 def cr_mult_of(idx):
-    if cr_is_low(idx):
-        h = int(cr_hash((idx * 2654435761 + 7777) & 0xFFFFFFFF) * 5)
-        return round(1.01 + h * 0.01, 2)
     r = cr_hash((idx * 2654435761) % 4294967296)
     prev = 0.0
     for top, lo, hi in CRASH_BANDS:
