@@ -1964,5 +1964,37 @@ requestAnimationFrame(mainLoop);
 if(sound.on)setMusic('menu');
 try{if(tg.initData)syncToServer()}catch(e){}
 </script>
+<style>
+#menu{background:radial-gradient(ellipse at 50% 0%,#16224a 0%,#0a0f22 55%,#060912 100%)}
+h1{color:#bfe6ff}
+.rec-line{color:#ffd86b}
+.tagline{color:#8fd0ff}
+.btn{box-shadow:0 6px 18px rgba(20,40,90,.55),inset 0 1px 0 rgba(255,255,255,.25)}
+#toast{border-color:rgba(120,200,255,.9)}
+</style>
+<canvas id="snowfx" style="position:fixed;inset:0;pointer-events:none;z-index:21;display:none"></canvas>
+<script>
+(function(){
+const sc=document.getElementById('snowfx'),c=sc.getContext('2d');
+let flakes=[];
+function rs(){sc.width=innerWidth;sc.height=innerHeight;}
+rs();addEventListener('resize',rs);
+for(let i=0;i<70;i++)flakes.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:1+Math.random()*2.5,s:.4+Math.random()*1.2,d:Math.random()*Math.PI*2});
+(function loop(){
+const menu=document.getElementById('menu');
+const on=menu&&menu.style.display!=='none';
+sc.style.display=on?'block':'none';
+if(on){
+c.clearRect(0,0,sc.width,sc.height);
+c.fillStyle='rgba(255,255,255,.75)';
+for(const f of flakes){
+f.y+=f.s;f.d+=0.01;f.x+=Math.sin(f.d)*0.4;
+if(f.y>sc.height+5){f.y=-5;f.x=Math.random()*sc.width;}
+c.beginPath();c.arc(f.x,f.y,f.r,0,Math.PI*2);c.fill();
+}}
+requestAnimationFrame(loop);
+})();
+})();
+</script>
 </body>
 </html>
