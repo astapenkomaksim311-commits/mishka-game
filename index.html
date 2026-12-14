@@ -7080,5 +7080,83 @@ try{
 });
 })();
 </script>
+<script>
+// ПАКЕТ 75: мгновенная тишина при выходе из режима — все движки, включая iframe
+(function(){
+"use strict";
+if(window.__p75)return;window.__p75=1;
+var SRC=[];
+function reg(s){
+ try{
+  if(s.__p75reg)return s;
+  s.__p75reg=1;s.__started=false;
+  var os=s.start;
+  s.start=function(){s.__started=true;try{return os.apply(s,arguments)}catch(e){}};
+  s.__kill=function(){
+   if(s.__started){try{s.stop(0)}catch(e){}}
+   else{s.start=function(){try{os.apply(s,arguments)}catch(e){};try{s.stop(0)}catch(e){}}}}
+  };
+  SRC.push(s);
+  if(SRC.length>800)SRC.splice(0,SRC.length-800);
+ }catch(e){}
+ return s;
+}
+function patchCtx(C){
+ if(!C||!C.prototype||C.prototype.__p75)return;
+ try{
+  C.prototype.__p75=1;
+  var _o=C.prototype.createOscillator;
+  if(_o)C.prototype.createOscillator=function(){var o=_o.apply(this,arguments);try{reg(o)}catch(e){}return o};
+  var _b=C.prototype.createBufferSource;
+  if(_b)C.prototype.createBufferSource=function(){var s=_b.apply(this,arguments);try{reg(s)}catch(e){}return s};
+ }catch(e){}
+}
+patchCtx(window.AudioContext);patchCtx(window.webkitAudioContext);
+function patchFrames(){document.querySelectorAll('iframe').forEach(function(fr){
+ try{var w=fr.contentWindow;if(!w)return;patchCtx(w.AudioContext);patchCtx(w.webkitAudioContext)}catch(e){}})}
+patchFrames();setInterval(patchFrames,900);
+function killAll(){
+ try{if(window.__mishkaKillAudio)window.__mishkaKillAudio()}catch(e){}
+ for(var i=0;i<SRC.length;i++){try{SRC[i].__kill()}catch(e){}}
+ SRC=[];
+ try{if(typeof crEngine!=='undefined'&&crEngine){try{
+  var t=audioCtx?audioCtx.currentTime:0;
+  crEngine.g.gain.cancelScheduledValues(t);crEngine.g.gain.value=0;crEngine.o.stop(0)}catch(e){}
+  crEngine=null}}catch(e){}
+ try{if(typeof snowNode!=='undefined'&&snowNode){try{
+  var t2=audioCtx?audioCtx.currentTime:0;
+  snowNode.g.gain.cancelScheduledValues(t2);snowNode.g.gain.value=0;snowNode.s.stop(0)}catch(e){}
+  snowNode=null}}catch(e){}
+ try{if(typeof music!=='undefined'&&music){
+  if(music.timer){clearInterval(music.timer);music.timer=null}
+  music.mode=null;music.step=0}}catch(e){}
+}
+window.__mishkaKillAll75=killAll;
+/* двигатель краша: обрыв сразу, без setTargetAtTime и таймеров */
+try{window.engineStop=function(){
+ try{if(typeof crEngine!=='undefined'&&crEngine){var t=audioCtx?audioCtx.currentTime:0;
+  crEngine.g.gain.cancelScheduledValues(t);crEngine.g.gain.value=0;crEngine.o.stop(0)}}catch(e){}
+ crEngine=null;};}catch(e){}
+/* ветер раннера: обрыв сразу */
+try{window.stopRainAudio=function(){
+ try{if(typeof snowNode!=='undefined'&&snowNode){var t=audioCtx?audioCtx.currentTime:0;
+  snowNode.g.gain.cancelScheduledValues(t);snowNode.g.gain.value=0;snowNode.s.stop(0)}}catch(e){}
+ snowNode=null;};}catch(e){}
+/* setMusic: перед любым переключением — полная тишина */
+try{
+ if(typeof window.setMusic==='function'&&!window.setMusic.__p75){
+  var _sm=window.setMusic;
+  window.setMusic=function(m){try{killAll()}catch(e){}return _sm(m)};
+  window.setMusic.__p75=1;}
+}catch(e){}
+/* выходы из режимов: тишина ДО переключения на музыку меню */
+['exitCrash','exitRunner','exitMines','exitArena'].forEach(function(k){
+ try{if(typeof window[k]!=='function'||window[k].__p75)return;
+  var f=window[k];
+  window[k]=function(){try{killAll()}catch(e){}return f.apply(this,arguments)};
+  window[k].__p75=1;}catch(e){}
+});
+})();
+</script>
 </body>
 </html>
