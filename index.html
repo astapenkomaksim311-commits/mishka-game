@@ -7155,5 +7155,89 @@ tag();setInterval(tag,500);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 78 ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 79 · ФИКС ВЫСОТ КАРТОЧЕК ===== -->
+<style>
+/* Карточки: высота по содержимому — снимаем любые чужие фиксированные высоты */
+#menu .btn{height:auto!important;min-height:0!important;max-height:none!important;
+ line-height:1.3!important;margin-top:0!important;margin-bottom:0!important;
+ position:relative!important;overflow:hidden}
+/* Игровые баннеры и режимы — свои отступы без наложения */
+#menu .btn-runner,#menu .btn-crash,#menu .btn-mines,#menu .btn-arena{padding-top:22px!important;padding-bottom:22px!important}
+#menu .m-menu-btn5,#menu #m-case-btn,#menu #m-q-btn,#menu #m-dice-btn{padding-top:14px!important;padding-bottom:14px!important}
+/* Заголовку, подписи и строке рекорда — обычная высота, ничего не режем */
+#menu h1,#menu .tagline,#menu .rec-line{height:auto!important;min-height:0!important;max-height:none!important;overflow:visible}
+</style>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 79 ===== -->
+<script>
+// ПАКЕТ 80: без надписей пакетов, уровень растёт от игр, меню без мигания
+(function(){
+"use strict";
+if(window.__p80)return;window.__p80=1;
+
+/* 1. Надписи «Пакет vX активен» — удаляем и не даём вернуться */
+function isStatus(t){return /Пакет\s*v\d+\s*активен/.test(t)&&t.length<60}
+function sweep(){
+ var m=document.querySelector('#menu');if(!m)return;
+ [].slice.call(m.children).forEach(function(n){
+  if(n.nodeType!==1)return;
+  if(n.tagName==='BUTTON'||n.classList.contains('btn'))return;
+  if(isStatus((n.textContent||'').trim()))n.remove();
+ });
+}
+sweep();setInterval(sweep,600);
+
+/* 2. Уровень растёт от игр: XP хранится на устройстве */
+var STEP=300; /* 300 очков на уровень */
+function uid(){try{var u=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initDataUnsafe&&Telegram.WebApp.initDataUnsafe.user;return u?'u'+u.id:'me'}catch(e){return 'me'}}
+function getXp(){try{return parseInt(localStorage.getItem('m80xp_'+uid())||'0',10)||0}catch(e){return 0}}
+function paint(){
+ var m=document.querySelector('#menu');if(!m)return;
+ var xp=getXp(),lvl=1+Math.floor(xp/STEP),left=STEP-(xp%STEP);
+ [].slice.call(m.children).forEach(function(n){
+  if(n.nodeType!==1)return;
+  var t=(n.textContent||'').trim();
+  if(/^Уровень\s*\d+/.test(t)){n.textContent='Уровень '+lvl+' · до следующего: '+left+' очков'}
+  try{if(n.style&&/%\s*$/.test(n.style.width||'')&&n.offsetHeight<16){n.style.width=(xp%STEP)/STEP*100+'%'}}catch(e){}
+ });
+}
+paint();setInterval(paint,1000);
+function addXp(n){
+ if(!(n>0))return;
+ var before=Math.floor(getXp()/STEP);
+ try{localStorage.setItem('m80xp_'+uid(),String(getXp()+n))}catch(e){}
+ if(Math.floor(getXp()/STEP)>before){try{if(typeof sfx==='function')sfx('win')}catch(e){}}
+ paint();
+}
+
+/* 3. XP за каждую игровую сессию: база + бонус за результат */
+function num(v){try{var n=Number(v);return isFinite(n)&&n>0?n:0}catch(e){return 0}}
+['exitCrash','exitRunner','exitMines','exitArena'].forEach(function(name){
+ var f=window[name];if(typeof f!=='function'||f.__p80)return;
+ window[name]=function(){
+  var xp=8;
+  var s=num(window.score)+num(window.lastScore)+num(window.runScore);
+  if(s>0)xp+=Math.min(120,Math.round(s/5));
+  var x=num(window.crashX)+num(window.lastCashX)+num(window.cashX);
+  if(x>1)xp+=Math.min(150,Math.round(x*6));
+  try{addXp(xp)}catch(e){}
+  return f.apply(this,arguments);
+ };window[name].__p80=1;
+});
+
+/* 4. Меню без мигания: плавное появление при каждом показе */
+try{
+ var menu=document.querySelector('#menu');
+ if(menu){
+  menu.style.transition='opacity .18s ease';
+  var prev=menu.style.display;
+  new MutationObserver(function(){
+   var shown=menu.style.display!=='none';
+   if(shown&&prev==='none'){menu.style.opacity='0';requestAnimationFrame(function(){menu.style.opacity='1'})}
+   prev=menu.style.display;
+  }).observe(menu,{attributes:true,attributeFilter:['style']});
+ }
+}catch(e){}
+})();
+</script>
 </body>
 </html>
