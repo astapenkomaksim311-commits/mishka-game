@@ -216,6 +216,49 @@ h1{color:#7fd4ff;font-size:30px;margin:0 0 4px;animation:glowPulse 2.6s ease-in-
 </style>
 </head>
 <body>
+<!-- SPLASH START -->
+<div id="splash">
+  <div class="sp-rocket">🚀</div>
+  <div class="sp-title">МИШКА РАННЕР</div>
+  <div class="sp-mult" id="spMult">x1.00</div>
+  <div class="sp-bar"><div class="sp-fill" id="spFill"></div></div>
+</div>
+<style>
+#splash{position:fixed;inset:0;z-index:99999;
+  background:radial-gradient(circle at 50% 30%,#1b2a4a 0%,#0b1226 55%,#060a18 100%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  transition:opacity .5s ease}
+#splash.sp-hide{opacity:0;pointer-events:none}
+.sp-rocket{font-size:64px;animation:spFly 1.4s ease-in-out infinite}
+@keyframes spFly{0%,100%{transform:translateY(8px) rotate(45deg)}50%{transform:translateY(-12px) rotate(45deg)}}
+.sp-title{color:#fff;font-size:22px;font-weight:800;letter-spacing:3px;text-shadow:0 0 18px rgba(255,170,60,.6)}
+.sp-mult{color:#ffb347;font-size:42px;font-weight:900;text-shadow:0 0 24px rgba(255,170,60,.8)}
+.sp-bar{width:64%;max-width:280px;height:8px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.sp-fill{width:0%;height:100%;border-radius:99px;background:linear-gradient(90deg,#ffb347,#ff5e3a);transition:width .1s linear}
+</style>
+<script>
+(function(){
+  var s=document.getElementById('splash');
+  if(!s)return;
+  var m=document.getElementById('spMult'),f=document.getElementById('spFill');
+  var DUR=2200,t0=Date.now();
+  function tick(){
+    var p=Math.min(1,(Date.now()-t0)/DUR);
+    if(m)m.textContent='x'+(1+24*p).toFixed(2);
+    if(f)f.style.width=(p*100)+'%';
+    if(p<1){requestAnimationFrame(tick);}
+    else{
+      if(m){m.textContent='GO!';m.style.color='#7CFC00';}
+      setTimeout(function(){
+        s.classList.add('sp-hide');
+        setTimeout(function(){if(s.parentNode)s.parentNode.removeChild(s);},600);
+      },350);
+    }
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+<!-- SPLASH END -->
 <div id="hud">
   <div class="hud-box"><span id="hud-ava"></span>⭐ <span id="stars">0</span></div>
 </div>
