@@ -7057,5 +7057,33 @@ function killGameAudio(){
   window[k].__p76=1}catch(e){}});
 })();
 </script>
+<script>
+// ПАКЕТ 77: один хозяин музыки — глушу дублирующие движки + guard выхода в меню
+(function(){
+"use strict";
+if(window.__p77)return;window.__p77=1;
+function stub(){return{type:'sine',frequency:{value:0,setValueAtTime:function(){},exponentialRampToValueAtTime:function(){},linearRampToValueAtTime:function(){},cancelScheduledValues:function(){}},gain:{value:0,setValueAtTime:function(){},exponentialRampToValueAtTime:function(){},linearRampToValueAtTime:function(){},cancelScheduledValues:function(){}},connect:function(){return this},disconnect:function(){},start:function(){},stop:function(){},playbackRate:{value:1},buffer:null}}
+/* 1. Глушу музыкальные движки-дубли (67 и 69) навсегда: их ноты становятся немыми.
+      Клики (Пакет 63), двигатель, ветер, sfx — остаются. Музыка одна — от setMusic. */
+function muteDups(){
+ document.querySelectorAll('iframe').forEach(function(fr){
+  try{var P=fr.contentWindow&&fr.contentWindow.AudioContext&&fr.contentWindow.AudioContext.prototype;
+   if(P&&(P.__own67||P.__own69)&&!P.__silent77){
+    P.__silent77=1;
+    P.createOscillator=function(){return stub()};
+    P.createBufferSource=function(){return stub()}}}catch(e){}});}
+muteDups();setInterval(muteDups,1000);
+/* 2. Guard: меню видно, а режим ещё активен — делаем настоящий выход.
+      Это убирает наложение меню на работающую игру и её звуки. */
+setInterval(function(){
+ try{
+  var m=document.getElementById('menu');if(!m||m.style.display==='none')return;
+  if(window.isRunner){if(typeof window.exitRunner==='function')window.exitRunner();return}
+  if(window.isCrash){if(typeof window.exitCrash==='function')window.exitCrash();return}
+  if(window.isMines){if(typeof window.exitMines==='function')window.exitMines();return}
+  if(window.isArena){if(typeof window.exitArena==='function')window.exitArena();return}
+ }catch(e){}},400);
+})();
+</script>
 </body>
 </html>
