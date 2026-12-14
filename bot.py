@@ -1,3 +1,4 @@
+print("MISHKA BOOT v3", flush=True)
 import telebot
 import json
 import os
