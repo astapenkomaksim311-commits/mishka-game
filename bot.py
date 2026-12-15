@@ -2076,7 +2076,7 @@ def cmd_start(message):
     markup = InlineKeyboardMarkup()
     markup.add(InlineKeyboardButton(
         "🎮 Открыть игру",
-        url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}?v=20"
+        url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}?v=23"
     ))
 
     bot.send_message(
