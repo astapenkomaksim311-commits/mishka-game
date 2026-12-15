@@ -4783,10 +4783,11 @@ function detect(){var m=null;
   if(m!==curMode){curMode=m;killMusic();ST[m]={step:0,nextT:AC.currentTime+.08};pumpM()}}
 function pumpM(){if(!curMode)return;
   var S=ST[curMode],cfg=MCFG[curMode];
+  if(!cfg){setTimeout(pumpM,120);return}
   try{while(S.nextT<AC.currentTime+.9){schedStep(cfg,S.step,S.nextT);S.step++;S.nextT+=30/cfg.bpm/2}
-    setInterval(prune,1500)}catch(e){}
+    }}catch(e){}
   setTimeout(pumpM,120)}
-setInterval(detect,250);
+setInterval(prune,1500);setInterval(detect,250);window.__AC67=AC;window.__detect67=detect;
 ['pointerdown','click','touchstart'].forEach(function(ev){
   document.addEventListener(ev,function(){try{if(AC.state==='suspended')AC.resume()}catch(e){}detect()},{capture:true,passive:true})});
 
@@ -5226,5 +5227,24 @@ setInterval(function(){
 .modal{padding-bottom:60px!important}
 </style>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 105 ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 106 · СТРАХОВКА ЗВУКА ===== -->
+<script>
+(function(){
+"use strict";
+var iv=setInterval(function(){
+  try{var ac=window.__AC67;
+    if(ac&&ac.state==='suspended')ac.resume();
+    if(window.__detect67)window.__detect67();
+  }catch(e){}
+},400);
+['pointerdown','click','touchstart'].forEach(function(ev){
+  document.addEventListener(ev,function(){
+    try{var ac=window.__AC67;if(ac&&ac.state==='suspended')ac.resume()}catch(e){}
+    try{if(window.__detect67)window.__detect67()}catch(e){}
+  },{capture:true,passive:true});
+});
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 106 ===== -->
 </body>
 </html>
