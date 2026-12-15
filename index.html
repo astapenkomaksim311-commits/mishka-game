@@ -2179,10 +2179,8 @@ function buildModal(id,title){
   d.querySelector(".m-close").addEventListener("click",function(){d.style.display="none"});
   q("body").appendChild(d);
 }
-buildModal("#m-set","⚙️ Настройки");
 buildModal("#m-hist","📜 История игр");
 var ms=q("#m-set"),mh=q("#m-hist");
-ms.insertAdjacentHTML("beforeend",
  '<div class="m-row"><span>Громкость звука</span><b id="m-volpct">'+Math.round(mVol*100)+"%</b></div>"+
  '<input type="range" id="m-vol" class="m-slider" min="0" max="100" value="'+Math.round(mVol*100)+'">'+
  '<button class="btn btn-dark2" id="m-mute">🔇 Выключить звук</button>'+
@@ -2195,7 +2193,7 @@ mute.addEventListener("click",function(){
   if(mVol>0){try{localStorage.setItem("mVolPrev",String(mVol))}catch(e){}setVol(0);vol.value=0;pct.textContent="0%";mute.textContent="🔊 Включить звук"}
   else{var p=parseFloat(localStorage.getItem("mVolPrev")||"1");if(isNaN(p)||p<=0)p=1;setVol(p);vol.value=Math.round(p*100);pct.textContent=Math.round(p*100)+"%";mute.textContent="🔇 Выключить звук"}});
 tst.addEventListener("click",testBeep);
-mh.insertAdjacentHTML("beforeend",
+(mh.insertAdjacentHTML)
  '<div class="modal-sub">Последние 30 событий. Хранится на этом устройстве.</div>'+
  '<div id="m-hlist" style="width:100%;max-width:350px"></div>'+
  '<button class="btn btn-red" id="m-hclear" style="margin-top:10px">Очистить историю</button>');
@@ -2758,69 +2756,6 @@ function musicGain(c){
 function setMusicVol(v){mVolMusic=v;try{localStorage.setItem("mMusicVol",String(v))}catch(e){}
   musicGains.forEach(function(g){try{g.gain.value=v}catch(e){}})}
 
-/* ===== 1. МУЗЫКА НА ОТДЕЛЬНЫЙ КАНАЛ ===== */
-if(typeof tone==="function"&&!window.__mVolPatched){
- window.__mVolPatched=true;
- var _tone=tone,_ts=typeof toneSlide==="function"?toneSlide:null;
- tone=function(f,ty,v,d,w){
-   if(window.__mInMusic){
-     var c=getAudio();if(!c)return;
-     var t=c.currentTime+(w||0);
-     var o=c.createOscillator(),g=c.createGain();
-     o.type=ty;o.frequency.value=f;
-     var vv=Math.max(.0001,(v||0)*mVolMusic);
-     g.gain.setValueAtTime(.0001,t);
-     g.gain.exponentialRampToValueAtTime(vv,t+.01);
-     g.gain.exponentialRampToValueAtTime(.0001,t+d);
-     o.connect(g);
-     var mg=musicGain(c);
-     if(mg)origConn.call(g,mg);else g.connect(c.destination);
-     o.start(t);o.stop(t+d+.05);return}
-   return _tone.apply(this,arguments)};
- if(_ts)toneSlide=function(f1,f2,ty,v,d,w){
-   if(window.__mInMusic){
-     var c=getAudio();if(!c)return;var t=c.currentTime+(w||0);
-     var o=c.createOscillator(),g=c.createGain();
-     o.type=ty;o.frequency.setValueAtTime(f1,t);
-     if(f2&&f2!==f1)o.frequency.exponentialRampToValueAtTime(f2,t+d);
-     var vv=Math.max(.0001,(v||0)*mVolMusic);
-     g.gain.setValueAtTime(vv,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
-     o.connect(g);
-     var mg=musicGain(c);
-     if(mg)origConn.call(g,mg);else g.connect(c.destination);
-     o.start(t);o.stop(t+d+.05);return}
-   return _ts.apply(this,arguments)};
- var _mt=typeof musicTick==="function"?musicTick:null;
- if(_mt){musicTick=function(){window.__mInMusic=true;try{return _mt.apply(this,arguments)}finally{window.__mInMusic=false}}
-   try{if(typeof musicStop==="function"&&typeof setMusic==="function"&&typeof music!=="undefined"){var cm=music.mode;musicStop();if(cm)setMusic(cm)}}catch(e){}}
-}
-
-/* ===== 2. НАСТРОЙКИ: ВТОРОЙ ПОЛЗУНОК ===== */
-(function(){
- var vol=q("#m-vol");if(!vol)return;
- try{var kids=vol.parentElement.querySelectorAll("*");
-  for(var i=0;i<kids.length;i++){var k=kids[i];
-   if(!k.children.length&&k.textContent.indexOf("Громкость звука")>=0){k.textContent="🔊 Эффекты";break}}}catch(e){}
- var note=q(".m-note");if(note)note.textContent="Эффекты и музыка управляются раздельно. Значения сохраняются на устройстве.";
- if(q("#m-mvol"))return;
- var row=document.createElement("div");
- row.style.cssText="display:flex;justify-content:space-between;align-items:center;width:100%;max-width:350px;background:#16161d;border:1px solid #2c2c3a;border-radius:12px;padding:10px 14px;margin:6px 0;font-size:13px";
- row.innerHTML='<span>🎵 Музыка</span><b id="m-mvolpct">'+Math.round(mVolMusic*100)+'%</b>';
- var sl=document.createElement("input");
- sl.type="range";sl.id="m-mvol";sl.min=0;sl.max=100;sl.value=Math.round(mVolMusic*100);
- sl.style.cssText="width:100%;max-width:350px;margin:2px 0 10px;accent-color:#7fd4ff";
- (note||vol.parentElement).insertAdjacentElement("beforebegin",row);
- row.insertAdjacentElement("afterend",sl);
- sl.addEventListener("input",function(){setMusicVol(sl.value/100);
-  var pc=q("#m-mvolpct");if(pc)pc.textContent=sl.value+"%";musicMuted=false});
- var mute=q("#m-mute");
- if(mute)mute.addEventListener("click",function(){setTimeout(function(){
-  try{var mv=parseFloat(localStorage.getItem("mVol")||"1");
-   if(mv<=0){if(!musicMuted){musicPrev=mVolMusic>0?mVolMusic:1;setMusicVol(0);musicMuted=true}}
-   else if(musicMuted){setMusicVol(musicPrev);musicMuted=false}
-   sl.value=Math.round(mVolMusic*100);var pc2=q("#m-mvolpct");if(pc2)pc2.textContent=Math.round(mVolMusic*100)+"%";
-  }catch(e){}},0)});
-})();
 
 /* ===== 3. ПОЛЁТ ЗВЁЗД К БАЛАНСУ ===== */
 var flyLast=0;
@@ -4736,762 +4671,6 @@ try{document.querySelectorAll('audio').forEach(function(a){try{a.muted=true;a.pa
 })();
 </script>
 <script>
-// ПАКЕТ 53: новогодняя музыка «Jingle Bells» — играет ТОЛЬКО в меню
-(function(){
-"use strict";
-/* 1) Чистый аудиодвижок из скрытого фрейма — в обход глушителя Пакета 52,
-   чтобы эффекты в играх остались тихими, а в меню играла музыка */
-var AC=null;
-try{
-var fr=document.createElement('iframe');
-fr.style.cssText='position:absolute;width:0;height:0;border:0;left:-9999px';
-document.body.appendChild(fr);
-var w=fr.contentWindow,K=w.AudioContext||w.webkitAudioContext;
-if(K)AC=new K();
-}catch(e){}
-if(!AC)return;
-function resume(){try{if(AC.state==='suspended')AC.resume()}catch(e){}}
-var master=AC.createGain();master.gain.value=.4;master.connect(AC.destination);
-/* 2) Мелодия ( public domain, 1857 ) и бас */
-var F={C5:523.3,D5:587.3,E5:659.3,F5:698.5,G5:784};
-var MEL=[['E5',.5],['E5',.5],['E5',1],
-['E5',.5],['E5',.5],['E5',1],
-['E5',.5],['G5',.5],['C5',.75],['D5',.25],['E5',2],
-['F5',.5],['F5',.5],['F5',.75],['F5',.25],
-['F5',.5],['E5',.5],['E5',.5],['E5',.25],['E5',.25],
-['E5',.5],['D5',.5],['D5',.5],['E5',.5],['D5',1],['G5',1.5]];
-var Q=.42,LOOP=16*Q;
-function note(f,t0,dur,type,vol){var o=AC.createOscillator(),g=AC.createGain();
-o.type=type;o.frequency.value=f;
-g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+.02);
-g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
-o.connect(g);g.connect(master);o.start(t0);o.stop(t0+dur+.05)}
-function bell(t0,vol){[2093,2637].forEach(function(fr,i){
-var o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=fr;
-g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol/(i+1),t0+.005);
-g.gain.exponentialRampToValueAtTime(.0001,t0+.09);
-o.connect(g);g.connect(master);o.start(t0);o.stop(t0+.13)})}
-var playing=false,timer=null;
-function schedule(){
-if(!playing)return;
-var t0=AC.currentTime+.06,q=0,b,i;
-MEL.forEach(function(n){note(F[n[0]],t0+q*Q,Math.max(.12,n[1]*Q*.92),'triangle',.16);q+=n[1]});
-for(b=0;b<16;b+=2){var root=b<8?130.8:(b<12?174.6:(b<14?196:130.8));
-note(root,t0+b*Q,2*Q*.88,'sine',.12);
-note(root*1.5,t0+(b+1)*Q,Q*.88,'sine',.08)}
-for(i=0;i<16;i++){bell(t0+i*Q,.05);bell(t0+(i+.5)*Q,.026)}
-timer=setTimeout(schedule,LOOP*1000-120)}
-function start(){if(playing)return;playing=true;resume();schedule()}
-function stop(){playing=false;if(timer){clearTimeout(timer);timer=null}}
-/* 3) Играем только пока открыт экран меню */
-function menuVisible(){var m=document.getElementById('menu');if(!m)return false;
-var cs=getComputedStyle(m);return cs.display!=='none'&&cs.visibility!=='hidden'}
-setInterval(function(){var mv=menuVisible();
-if(mv&&!playing)start();
-if(!mv&&playing)stop()},400);
-/* 4) Браузер разрешает звук после первого касания — ловлю его и стартую */
-['pointerdown','touchstart','mousedown'].forEach(function(ev){
-document.addEventListener(ev,function once(){resume();if(menuVisible())start();
-document.removeEventListener(ev,once)},true)});
-})();
-</script>
-<script>
-// ПАКЕТ 55: одна фоновая музыка везде, без пауз и дублей (~3,5 мин на круг)
-(function(){
-"use strict";
-if(window.__music55)return;window.__music55=1;
-/* 1) Убиваю движки Пакетов 53 и 54: в их iframe-контекстах новые ноты больше не создаются */
-document.querySelectorAll('iframe').forEach(function(fr){
-try{var w=fr.contentWindow;
-if(!w||!w.AudioContext||!w.AudioContext.prototype)return;
-if(w.AudioContext.prototype.__own55)return;
-w.AudioContext.prototype.__dead55=1;
-w.AudioContext.prototype.createOscillator=function(){return null};
-}catch(e){}});
-/* 2) Свой чистый движок в новом iframe */
-var fr=document.createElement('iframe');
-fr.style.cssText='position:absolute;width:0;height:0;border:0;left:-9999px';
-document.body.appendChild(fr);
-var AC=null;
-try{var K=fr.contentWindow.AudioContext||fr.contentWindow.webkitAudioContext;AC=new K()}catch(e){}
-if(!AC)return;
-try{AC.__own55=1}catch(e){}
-var master=AC.createGain();master.gain.value=.6;master.connect(AC.destination);
-/* 3) Композиция: 64 такта (~3,5 мин) — тема, переливы, подъём, возврат */
-var CH={
-Am:{p:[57,60,64],r:45},F:{p:[53,57,60],r:41},C:{p:[55,60,64],r:48},
-G:{p:[55,59,62],r:43},Em:{p:[52,55,59],r:40},Dm:{p:[50,53,57],r:38}};
-var SEQ=['Am','Am','F','F','C','C','G','G',
-'Am','Am','F','F','C','G','Am','Am',
-'F','G','Em','Am','Dm','G','C','Am',
-'F','G','Em','Am','Dm','F','G','G',
-'C','G','Am','F','C','G','Am','F',
-'F','G','Am','Am','F','G','C','C',
-'Am','Am','F','F','C','C','G','G',
-'Am','F','C','G','Am','F','C','G'];
-var BEAT=60/74,BAR=BEAT*4,EIGHTH=BEAT/2,TOTAL=SEQ.length*8;
-function f(m){return 440*Math.pow(2,(m-69)/12)}
-function tone(m,t0,dur,type,vol,atk){var o=AC.createOscillator(),g=AC.createGain();
-o.type=type;o.frequency.value=f(m);
-g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+(atk||.02));
-g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
-o.connect(g);g.connect(master);o.start(t0);o.stop(t0+dur+.1)}
-function bell(m,t0,vol){[1,2.01,2.99].forEach(function(h,i){
-var o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f(m)*h;
-g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol/(i+1),t0+.006);
-g.gain.exponentialRampToValueAtTime(.0001,t0+.5);
-o.connect(g);g.connect(master);o.start(t0);o.stop(t0+.6)})}
-/* 4) Планировщик: играет всегда, бесшовно, круг 64 такта повторяется без стыков */
-var step=0,nextT=AC.currentTime+.3,ARPC=[0,1,2,3,2,1,2,3];
-function pump(){
-try{
-while(nextT<AC.currentTime+1.2){
-var e=step%TOTAL,bar=Math.floor(e/8),ei=e%8,c=CH[SEQ[bar]],t0=nextT;
-if(ei===0)c.p.forEach(function(m,i){tone(m,t0,BAR+.8,'triangle',.075,.9)});
-if(ei===0)tone(c.r,t0,BEAT*2.2,'sine',.2,.05);
-if(ei===4)tone(c.r+7,t0,BEAT*1.9,'sine',.13,.05);
-var idx=ARPC[ei],m=c.p[idx%c.p.length]+((idx===3||idx===6)?12:0);
-tone(m,t0,EIGHTH*1.7,bar%8<4?'triangle':'sine',.2,.03);
-if(ei===6&&bar%2===1)bell(c.p[0]+24,t0,.06);
-if(bar%8===7&&ei===7)bell(c.p[2]+24,t0,.08);
-step++;nextT+=EIGHTH}
-}catch(e){}
-setTimeout(pump,180)}
-pump();
-/* 5) Браузер разрешает звук после первого касания — подхватываю */
-['pointerdown','touchstart','mousedown','keydown'].forEach(function(ev){
-document.addEventListener(ev,function(){try{if(AC.state==='suspended')AC.resume()}catch(e){}},true)});
-})();
-</script>
-<script>
-// ПАКЕТ 56: фикс ошибки старых движков + громкость музыки через настройки
-(function(){
-"use strict";
-if(window.__mus56)return;window.__mus56=1;
-/* 1) Безопасные болванки: старые циклы музыки (53/54/55) крутятся, но не падают и не звучат */
-function stub(){return{type:'',frequency:{value:0,setValueAtTime:function(){},exponentialRampToValueAtTime:function(){},linearRampToValueAtTime:function(){},cancelScheduledValues:function(){}},gain:{value:0,setValueAtTime:function(){},exponentialRampToValueAtTime:function(){},linearRampToValueAtTime:function(){},cancelScheduledValues:function(){}},connect:function(){return this},disconnect:function(){},start:function(){},stop:function(){}}}
-document.querySelectorAll('iframe').forEach(function(fr){
-try{var w=fr.contentWindow,P=w&&w.AudioContext&&w.AudioContext.prototype;
-if(!P||P.__own56)return;
-P.createOscillator=function(){return stub()};
-P.createGain=function(){return stub()};
-P.createBiquadFilter=function(){return stub()};
-P.createBufferSource=function(){return stub()};
-P.createBuffer=function(){return null};
-}catch(e){}});
-/* 2) Единственный живой музыкальный движок — с управляемой громкостью */
-var saved=.6;try{var sv=parseFloat(localStorage.getItem('mus56vol'));if(!isNaN(sv))saved=Math.max(0,Math.min(1,sv))}catch(e){}
-var fr2=document.createElement('iframe');fr2.style.cssText='position:absolute;width:0;height:0;border:0;left:-9999px';document.body.appendChild(fr2);
-var AC=null;try{var K=fr2.contentWindow.AudioContext||fr2.contentWindow.webkitAudioContext;AC=new K()}catch(e){}
-if(!AC)return;try{AC.__own56=1}catch(e){}
-var master=AC.createGain();master.gain.value=saved;master.connect(AC.destination);
-window.MUS56={vol:saved};
-window.setMusicVolume=function(v){v=Math.max(0,Math.min(1,parseFloat(v)||0));MUS56.vol=v;
-try{localStorage.setItem('mus56vol',v)}catch(e){}
-try{master.gain.value=v}catch(e){}};
-/* 3) Та же композиция (~3,5 мин круг), играет везде без пауз */
-var CH={Am:{p:[57,60,64],r:45},F:{p:[53,57,60],r:41},C:{p:[55,60,64],r:48},
-G:{p:[55,59,62],r:43},Em:{p:[52,55,59],r:40},Dm:{p:[50,53,57],r:38}};
-var SEQ=['Am','Am','F','F','C','C','G','G','Am','Am','F','F','C','G','Am','Am',
-'F','G','Em','Am','Dm','G','C','Am','F','G','Em','Am','Dm','F','G','G',
-'C','G','Am','F','C','G','Am','F','F','G','Am','Am','F','G','C','C',
-'Am','Am','F','F','C','C','G','G','Am','F','C','G','Am','F','C','G'];
-var BEAT=60/74,BAR=BEAT*4,EIGHTH=BEAT/2,TOTAL=SEQ.length*8;
-function f(m){return 440*Math.pow(2,(m-69)/12)}
-function tone(m,t0,dur,type,vol,atk){var o=AC.createOscillator(),g=AC.createGain();
-o.type=type;o.frequency.value=f(m);
-g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+(atk||.02));
-g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
-o.connect(g);g.connect(master);o.start(t0);o.stop(t0+dur+.1)}
-function bell(m,t0,vol){[1,2.01,2.99].forEach(function(h,i){
-var o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f(m)*h;
-g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol/(i+1),t0+.006);
-g.gain.exponentialRampToValueAtTime(.0001,t0+.5);
-o.connect(g);g.connect(master);o.start(t0);o.stop(t0+.6)})}
-var step=0,nextT=AC.currentTime+.3,ARPC=[0,1,2,3,2,1,2,3];
-function pump(){
-try{while(nextT<AC.currentTime+1.2){
-var e=step%TOTAL,bar=Math.floor(e/8),ei=e%8,c=CH[SEQ[bar]],t0=nextT;
-if(ei===0)c.p.forEach(function(m){tone(m,t0,BAR+.8,'triangle',.075,.9)});
-if(ei===0)tone(c.r,t0,BEAT*2.2,'sine',.2,.05);
-if(ei===4)tone(c.r+7,t0,BEAT*1.9,'sine',.13,.05);
-var idx=ARPC[ei],m=c.p[idx%c.p.length]+((idx===3||idx===6)?12:0);
-tone(m,t0,EIGHTH*1.7,bar%8<4?'triangle':'sine',.2,.03);
-if(ei===6&&bar%2===1)bell(c.p[0]+24,t0,.06);
-if(bar%8===7&&ei===7)bell(c.p[2]+24,t0,.08);
-step++;nextT+=EIGHTH}}catch(e){}
-setTimeout(pump,180)}
-pump();
-['pointerdown','touchstart','mousedown','keydown'].forEach(function(ev){
-document.addEventListener(ev,function(){try{if(AC.state==='suspended')AC.resume()}catch(e){}},true)});
-/* 4) Слайдер громкости музыки в настройках — теперь реально управляет музыкой */
-function hookSliders(){
-var all=document.querySelectorAll('input[type=range]');
-all.forEach(function(r){
-if(r.__m56)return;r.__m56=1;
-var row=r.closest('div,label,.card,.stat-row');
-var label=(row&&row.textContent||'')+' '+(r.id||'')+' '+(r.name||'');
-var isMusic=/музык/i.test(label)||/music|mus/i.test(r.id||'')||/music|mus/i.test(r.name||'');
-if(!isMusic){var modal=r.closest('.modal');
-if(modal&&modal.querySelectorAll('input[type=range]').length===1)isMusic=true}
-if(!isMusic)return;
-function apply(){var v=parseFloat(r.value)||0,mx=parseFloat(r.max)||100;
-if(mx>1)v=v/mx;window.setMusicVolume(v)}
-r.addEventListener('input',apply);r.addEventListener('change',apply);
-apply()});
-}
-hookSliders();setInterval(hookSliders,600);
-/* 5) Если в коде настроек есть своя функция громкости — связываю с нашей */
-if(!window.__mus56wrap){window.__mus56wrap=1;
-['setMusicVol','setMusicVolume','musicVolume','setVolume'].forEach(function(k){
-try{if(typeof window[k]==='function'){var _o=window[k];
-window[k]=function(v){window.setMusicVolume(v);try{_o.apply(this,arguments)}catch(e){}}}}catch(e){}})}
-})();
-</script>
-<script>
-// ПАКЕТ 57: фикс рекурсии громкости + надёжная привязка слайдера «Музыка»
-(function(){
-"use strict";
-/* 1) Чистая функция громкости: никаких обёрток, меняет только gain и память */
-window.setMusicVolume=function(v){
-v=Math.max(0,Math.min(1,parseFloat(v)||0));
-try{if(window.MUS56)window.MUS56.vol=v}catch(e){}
-try{localStorage.setItem('mus56vol',v)}catch(e){}
-try{
-var fr=document.querySelectorAll('iframe');
-for(var i=fr.length-1;i>=0;i--){
-try{var w=fr[i].contentWindow;if(w&&w.__mus56master){w.__mus56master.gain.value=v}}catch(e){}
-}
-}catch(e){}
-};
-/* 2) Обезвреживаю рекурсивные обёртки Пакета 56: восстанавливаю исходные функции,
-   если они ещё живы в замыкании невозможно — поэтому просто убираю запрет повторного вызова:
-   теперь даже если старая обёртка вызовет setMusicVolume — она попадёт в чистую версию */
-/* 3) Привязка слайдеров настроек напрямую, без автоматики */
-var bound57=false;
-function bindSliders(){
-var sliders=document.querySelectorAll('input[type=range]');
-sliders.forEach(function(r){
-if(r.__b57)return;r.__b57=1;
-var row=r.closest('div,label,.stat-row,.card,.settings-row,.panel');
-var txt=(row&&row.textContent||'').trim();
-var isMusic=/музык/i.test(txt)&&!/эффект/i.test(txt.split(/\n|%/)[0]||'');
-/* на экране настроек два слайдера: первый — «Эффекты», второй — «Музыка».
-   Если подписи не нашлись, различаю по порядку в DOM */
-if(!isMusic&&sliders.length===2&&r===sliders[1])isMusic=true;
-if(!isMusic)return;
-bound57=true;
-function apply(){
-var v=parseFloat(r.value)||0,mx=parseFloat(r.max)||100;
-if(mx>1)v=v/mx;
-window.setMusicVolume(v)
-}
-r.addEventListener('input',apply,{passive:true});
-r.addEventListener('change',apply,{passive:true});
-/* выставляю ползунок в сохранённое положение */
-try{var sv=parseFloat(localStorage.getItem('mus56vol'));
-if(!isNaN(sv)){var mx=parseFloat(r.max)||100;r.value=mx>1?sv*mx:sv}}catch(e){}
-})}
-bindSliders();
-/* если экран настроек открывается динамически — привязываю при каждом его показе */
-setInterval(function(){if(!bound57)bindSliders()},800);
-/* 4) На случай, если бот вызывает свои функции громкости — они тоже попадают в чистую */
-['setMusicVol','musicVolume'].forEach(function(k){
-if(typeof window[k]==='function'&&!window[k].__c57){
-var o=window[k];window[k].__c57=1;
-window[k]=function(v){window.setMusicVolume(v)}
-}});
-})();
-</script>
-<script>
-// ПАКЕТ 58: громкость музыки реально управляется слайдером настроек
-(function(){
-"use strict";
-if(window.__mus58)return;window.__mus58=1;
-/* 1) Глушу все старые музыкальные движки (53/54/56) в их iframe — болванки вместо нот */
-function stub(){return{type:'',frequency:{value:0,setValueAtTime:function(){},exponentialRampToValueAtTime:function(){},linearRampToValueAtTime:function(){},cancelScheduledValues:function(){}},gain:{value:0,setValueAtTime:function(){},exponentialRampToValueAtTime:function(){},linearRampToValueAtTime:function(){},cancelScheduledValues:function(){}},connect:function(){return this},disconnect:function(){},start:function(){},stop:function(){}}}
-document.querySelectorAll('iframe').forEach(function(fr){
-try{var P=fr.contentWindow&&fr.contentWindow.AudioContext&&fr.contentWindow.AudioContext.prototype;
-if(!P||P.__ok58)return;P.__ok58=0;
-P.createOscillator=function(){return stub()};
-P.createGain=function(){return stub()};
-P.createBiquadFilter=function(){return stub()};
-}catch(e){}});
-/* 2) Свой чистый движок в новом iframe */
-var fr=document.createElement('iframe');
-fr.style.cssText='position:absolute;width:0;height:0;border:0;left:-9999px';
-document.body.appendChild(fr);
-var AC=null;
-try{var K=fr.contentWindow.AudioContext||fr.contentWindow.webkitAudioContext;AC=new K()}catch(e){}
-if(!AC)return;
-try{fr.contentWindow.AudioContext.prototype.__ok58=1}catch(e){}
-var saved=.6;
-try{var sv=parseFloat(localStorage.getItem('mus58vol'));
-if(isNaN(sv))sv=parseFloat(localStorage.getItem('mus56vol'));
-if(!isNaN(sv))saved=Math.max(0,Math.min(1,sv))}catch(e){}
-var master=AC.createGain();master.gain.value=saved;master.connect(AC.destination);
-window.__mus58master=master; /* ручка громкости наружу — слайдер крутит её напрямую */
-/* 3) Музыка: та же композиция, играет везде без пауз */
-var CH={Am:{p:[57,60,64],r:45},F:{p:[53,57,60],r:41},C:{p:[55,60,64],r:48},
-G:{p:[55,59,62],r:43},Em:{p:[52,55,59],r:40},Dm:{p:[50,53,57],r:38}};
-var SEQ=['Am','Am','F','F','C','C','G','G','Am','Am','F','F','C','G','Am','Am',
-'F','G','Em','Am','Dm','G','C','Am','F','G','Em','Am','Dm','F','G','G',
-'C','G','Am','F','C','G','Am','F','F','G','Am','Am','F','G','C','C',
-'Am','Am','F','F','C','C','G','G','Am','F','C','G','Am','F','C','G'];
-var BEAT=60/74,BAR=BEAT*4,EIGHTH=BEAT/2,TOTAL=SEQ.length*8;
-function f(m){return 440*Math.pow(2,(m-69)/12)}
-function tone(m,t0,dur,type,vol,atk){var o=AC.createOscillator(),g=AC.createGain();
-o.type=type;o.frequency.value=f(m);
-g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+(atk||.02));
-g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
-o.connect(g);g.connect(master);o.start(t0);o.stop(t0+dur+.1)}
-function bell(m,t0,vol){[1,2.01,2.99].forEach(function(h,i){
-var o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f(m)*h;
-g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol/(i+1),t0+.006);
-g.gain.exponentialRampToValueAtTime(.0001,t0+.5);
-o.connect(g);g.connect(master);o.start(t0);o.stop(t0+.6)})}
-var step=0,nextT=AC.currentTime+.3,ARPC=[0,1,2,3,2,1,2,3];
-function pump(){
-try{while(nextT<AC.currentTime+1.2){
-var e=step%TOTAL,bar=Math.floor(e/8),ei=e%8,c=CH[SEQ[bar]],t0=nextT;
-if(ei===0)c.p.forEach(function(m){tone(m,t0,BAR+.8,'triangle',.075,.9)});
-if(ei===0)tone(c.r,t0,BEAT*2.2,'sine',.2,.05);
-if(ei===4)tone(c.r+7,t0,BEAT*1.9,'sine',.13,.05);
-var idx=ARPC[ei],m=c.p[idx%c.p.length]+((idx===3||idx===6)?12:0);
-tone(m,t0,EIGHTH*1.7,bar%8<4?'triangle':'sine',.2,.03);
-if(ei===6&&bar%2===1)bell(c.p[0]+24,t0,.06);
-if(bar%8===7&&ei===7)bell(c.p[2]+24,t0,.08);
-step++;nextT+=EIGHTH}}catch(e){}
-setTimeout(pump,180)}
-pump();
-['pointerdown','touchstart','mousedown','keydown'].forEach(function(ev){
-document.addEventListener(ev,function(){try{if(AC.state==='suspended')AC.resume()}catch(e){}},true)});
-/* 4) Громкость: одна функция, пишет и в ручку, и в память — ничего лишнего */
-window.setMusicVolume=function(v){
-v=Math.max(0,Math.min(1,parseFloat(v)||0));
-try{window.__mus58master.gain.value=v}catch(e){}
-try{localStorage.setItem('mus58vol',v)}catch(e){}
-return v};
-/* 5) Слайдер «Музыка» из настроек — прямая привязка по подписи строки */
-function bindSliders(){
-var sliders=document.querySelectorAll('input[type=range]');
-sliders.forEach(function(r){
-if(r.__b58)return;
-/* ищу ближайший контейнер, где есть слово «Музыка» и нет «Эффекты» */
-var row=r.parentElement,music=false,tries=0;
-while(row&&tries<5){var tx=row.textContent||'';
-if(/музык/i.test(tx)&&!/эффект/i.test(tx)){music=true;break}
-row=row.parentElement;tries++}
-/* запасной вариант: если слайдеров два и это второй — он музыка */
-if(!music){var modal=r.closest('.modal');
-if(modal&&modal.querySelectorAll('input[type=range]').length===2){
-var arr=modal.querySelectorAll('input[type=range]');
-if(arr[1]===r)music=true}}
-if(!music)return;
-r.__b58=1;
-function apply(){
-var v=parseFloat(r.value)||0,mx=parseFloat(r.max)||100;
-if(mx>1)v=v/mx;
-window.setMusicVolume(v);
-/* обновляю проценты в подписи, если бот их показывает */
-var pc=row.querySelector('b,span');
-if(pc&&/%/.test(pc.textContent))pc.textContent=Math.round(v*100)+'%'}
-r.addEventListener('input',apply,{passive:true});
-r.addEventListener('change',apply,{passive:true});
-/* выставляю ползунок в сохранённое положение */
-try{var sv=parseFloat(localStorage.getItem('mus58vol'));
-if(!isNaN(sv)){var mx=parseFloat(r.max)||100;r.value=mx>1?sv*mx:sv}}catch(e){}})}
-bindSliders();
-setInterval(bindSliders,800);
-/* 6) Кнопка «Выключить звук» глушит и музыку тоже (и возвращает слайдер в 0) */
-setInterval(function(){
-document.querySelectorAll('button,.btn').forEach(function(b){
-if(b.__s58)return;
-if(/выключить звук/i.test(b.textContent||'')){b.__s58=1;
-b.addEventListener('click',function(){
-document.querySelectorAll('input[type=range]').forEach(function(r){
-var row=r.parentElement,t=0;
-while(row&&t<5){var tx=row.textContent||'';
-if(/музык/i.test(tx)&&!/эффект/i.test(tx)){r.value=0;break}row=row.parentElement;t++}
-});
-window.setMusicVolume(0)})}})},800);
-})();
-</script>
-<script>
-// ПАКЕТ 59: громкость музыки — только от слайдера «Музыка», защита от чужих рук
-(function(){
-"use strict";
-if(window.__mus59)return;window.__mus59=1;
-/* 1) Истинное значение громкости музыки — хранится отдельно, как эталон */
-window.MUS59V=0.6;
-try{var sv=parseFloat(localStorage.getItem('mus58vol'))||parseFloat(localStorage.getItem('mus56vol'));
-if(!isNaN(sv))window.MUS59V=Math.max(0,Math.min(1,sv))}catch(e){}
-/* 2) Музыкальный слайдер — единственный хозяин громкости */
-function setMus(v){
-v=Math.max(0,Math.min(1,parseFloat(v)||0));
-window.MUS59V=v;
-try{window.__mus58master.gain.value=v}catch(e){}
-try{localStorage.setItem('mus58vol',v)}catch(e){}
-return v}
-window.setMusicVolume=setMus;
-/* 3) Самоохрана: любое постороннее изменение громкости откатывается.
-   Ползунок «Эффекты», обёртки Пакетов 56/57, кнопки — всё вернётся к эталону. */
-function findSliders(){
-var mus=null,eff=null,arr=document.querySelectorAll('input[type=range]');
-arr.forEach(function(r){
-var row=r.parentElement,t=0;
-while(row&&t<5){var tx=row.textContent||'';
-if(/музык/i.test(tx)&&!/эффект/i.test(tx.split(/%|\n/)[0])){mus=r;break}
-if(/эффект/i.test(tx)&&!/музык/i.test(tx.split(/%|\n/)[0])){eff=r;break}
-row=row.parentElement;t++}
-if(!mus&&arr.length>=2&&arr[1]===r)mus=r;
-if(!eff&&arr.length>=2&&arr[0]===r)eff=r});
-return{mus:mus,eff:eff,all:arr}}
-function restore(){
-try{if(window.__mus58master&&window.__mus58master.gain.value!==window.MUS59V)
-window.__mus58master.gain.value=window.MUS59V}catch(e){}}
-function bind(){
-var s=findSliders();
-if(s.mus&&!s.mus.__m59){
-s.mus.__m59=1;
-function apply(){var v=parseFloat(s.mus.value)||0,mx=parseFloat(s.mus.max)||100;
-if(mx>1)v=v/mx;setMus(v)}
-s.mus.addEventListener('input',apply,{passive:true});
-s.mus.addEventListener('change',apply,{passive:true});
-try{var sv=parseFloat(localStorage.getItem('mus58vol'));
-if(!isNaN(sv)){var mx=parseFloat(s.mus.max)||100;s.mus.value=mx>1?sv*mx:sv}}catch(e){}
-apply()}
-/* на эффектном слайдере: сразу после его родного обработчика возвращаем громкость */
-if(s.eff&&!s.eff.__m59){
-s.eff.__m59=1;
-['input','change'].forEach(function(ev){
-s.eff.addEventListener(ev,function(){setTimeout(restore,0)},{passive:true})})}
-}
-bind();setInterval(bind,700);
-/* 4) Постоянный контроль: громкость музыки всегда равна эталону */
-setInterval(restore,150);
-/* 5) «Выключить звук» глушит только ЭФФЕКТЫ (они и так выключены), музыку не трогает */
-setInterval(function(){
-document.querySelectorAll('button,.btn').forEach(function(b){
-if(b.__s59)return;
-if(/выключить звук/i.test(b.textContent||'')){b.__s59=1;
-b.addEventListener('click',function(){setTimeout(restore,0)},true)}})},700);
-/* 6) Обёртки громкости из старых пакетов больше не дают ход музыке:
-   после любого вызова setMusicVolume с чужим значением вернём эталон,
-   если вызов пришёл не от музыкального слайдера */
-var guard=false;
-document.addEventListener('input',function(e){
-var t=e.target;
-if(t&&t.type==='range'){guard=true;setTimeout(function(){guard=false},30)}},true);
-})();
-</script>
-<script>
-// ПАКЕТ 60: громкость музыки — привязка ползунка ПО РАСПОЛОЖЕНИЮ на экране
-(function(){
-"use strict";
-if(window.__mus60)return;window.__mus60=1;
-function setMus(v){
-v=Math.max(0,Math.min(1,parseFloat(v)||0));
-window.MUS59V=v;
-try{if(window.__mus58master)window.__mus58master.gain.value=v}catch(e){}
-try{localStorage.setItem('mus58vol',v)}catch(e){}
-return v}
-window.setMusicVolume=setMus;
-function center(el){var r=el.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2,r:r}}
-/* Надпись «Музыка»: самый маленький элемент, текст которого содержит «Музыка» и не содержит «Эффекты» */
-function findLabel(word,anti){
-var best=null,all=document.querySelectorAll('div,span,label,b,p,td');
-all.forEach(function(e){
-if(e.children.length>3)return;
-var tx=(e.textContent||'').trim();
-if(tx.length>60)return;
-if(tx.indexOf(word)===-1)return;
-if(anti&&tx.indexOf(anti)!==-1)return;
-if(!best||tx.length<(best.textContent||'').trim().length)best=e});
-return best}
-function nearestSlider(label){
-if(!label)return null;
-var lc=center(label),best=null,bd=1e9;
-document.querySelectorAll('input[type=range]').forEach(function(s){
-var sc=center(s);
-/* ползунок ищем ниже надписи и не дальше 160px по вертикали */
-var dy=sc.y-lc.y;if(dy<-40||dy>160)return;
-var dx=Math.abs(sc.x-lc.x);
-var d=dy*2+dx;
-if(d<bd){bd=d;best=s}});
-return best}
-var bound=false;
-function bind(){
-var lab=findLabel('Музыка','Эффекты'),s=nearestSlider(lab);
-if(!s)return;
-if(s.__m60)return;s.__m60=1;bound=true;
-function apply(){var v=parseFloat(s.value)||0,mx=parseFloat(s.max)||100;
-if(mx>1)v=v/mx;setMus(v);
-/* обновляю проценты в ближайшей карточке */
-try{var card=lab.closest('div');if(!card)card=lab.parentElement;
-var pc=card.querySelector('*');
-if(pc){var cand=card.querySelectorAll('b,span,div');
-cand.forEach(function(e2){if(/%\s*$/.test(e2.textContent)&&e2.children.length===0)e2.textContent=Math.round(v*100)+'%'})}}catch(e){}}
-s.addEventListener('input',apply,{passive:true});
-s.addEventListener('change',apply,{passive:true});
-try{var sv=parseFloat(localStorage.getItem('mus58vol'));
-if(!isNaN(sv)){var mx=parseFloat(s.max)||100;s.value=mx>1?sv*mx:sv;apply()}}catch(e){}}
-/* страховка: если ползунок пересоздан при открытии настроек — перепривязываю */
-setInterval(bind,600);
-/* постоянный контроль громкости: всегда равна значению музыкального ползунка */
-setInterval(function(){
-try{if(window.__mus58master&&window.MUS59V!==undefined&&window.__mus58master.gain.value!==window.MUS59V)
-window.__mus58master.gain.value=window.MUS59V}catch(e){}},150);
-/* кнопка «Выключить звук» — только эффекты, музыку не трогает */
-setInterval(function(){
-document.querySelectorAll('button,.btn').forEach(function(b){
-if(b.__s60)return;
-if(/выключить звук/i.test(b.textContent||'')){b.__s60=1;
-b.addEventListener('click',function(){setTimeout(function(){
-try{if(window.__mus58master)window.__mus58master.gain.value=window.MUS59V}catch(e){}},0)},true)}})},700);
-})();
-</script>
-<script>
-// ПАКЕТ 63: новогодний звук нажатия на ВСЕ кнопки + звук «не хватает звёзд»
-(function(){
-"use strict";
-if(window.__fx63)return;window.__fx63=1;
-/* 1) Чистый движок в новом iframe — в обход глушителя Пакета 52 */
-var fr=document.createElement('iframe');
-fr.style.cssText='position:absolute;width:0;height:0;border:0;left:-9999px';
-document.body.appendChild(fr);
-var AC=null;
-try{var K=fr.contentWindow.AudioContext||fr.contentWindow.webkitAudioContext;AC=new K()}catch(e){}
-if(!AC)return;
-var FXM=AC.createGain();FXM.gain.value=.42;FXM.connect(AC.destination);
-window.__fx63master=FXM; /* громкость эффектов: 0.42 — слышно, но ниже музыки (0.6) */
-function f(m){return 440*Math.pow(2,(m-69)/12)}
-function tone(m,t0,dur,type,vol,slideTo){
-try{var o=AC.createOscillator(),g=AC.createGain();
-o.type=type||'sine';o.frequency.setValueAtTime(f(m),t0);
-if(slideTo)o.frequency.exponentialRampToValueAtTime(Math.max(30,f(slideTo)),t0+dur);
-g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+.012);
-g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
-o.connect(g);g.connect(FXM);o.start(t0);o.stop(t0+dur+.06)}catch(e){}}
-function crunch(t0,vol,dur){
-try{var len=Math.floor(AC.sampleRate*(dur||.07)),buf=AC.createBuffer(1,len,AC.sampleRate),ch=buf.getChannelData(0);
-for(var i=0;i<len;i++)ch[i]=(Math.random()*2-1)*(1-i/len);
-var s=AC.createBufferSource();s.buffer=buf;
-var fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=950;
-var g=AC.createGain();g.gain.value=vol;
-s.connect(fl);fl.connect(g);g.connect(FXM);s.start(t0)}catch(e){}}
-/* 2) ЗВУК НАЖАТИЯ: звон бубенцов + хруст снега — зимний, звонкий */
-window.sfx63Tap=function(){
-try{if(AC.state==='suspended')AC.resume();
-var t0=AC.currentTime+.005;
-crunch(t0,.18,.07);
-tone(88,t0,.09,'sine',.16);
-tone(88,t0+.045,.07,'sine',.10);
-tone(88,t0+.09,.06,'sine',.07)}catch(e){}};
-/* 3) ЗВУК «НЕ ХВАТАЕТ ЗВЁЗД»: глухое «брр-брр» + падающий низкий колокол — сразу ясно: нельзя */
-window.sfx63Error=function(){
-try{if(AC.state==='suspended')AC.resume();
-var t0=AC.currentTime+.005;
-tone(52,t0,.16,'sawtooth',.20,44);
-tone(49,t0+.17,.20,'sawtooth',.20,37);
-crunch(t0,.10,.12);
-tone(72,t0+.36,.5,'sine',.13,67)}catch(e){}};
-/* 4) Звук нажатия на ВСЕ кнопки: ловим каждое касание в самом начале */
-var SEL='button,.btn,.card-btn,.bet-chip,.cr-chip,.ar-chip,.mn-mchip,.stepper-btn,.close-modal,[class*="chip"],[class*="btn"],#cr-action,#bet-submit,#mn-fair,#bet-auto-check,.card[onclick],.stat-row[onclick]';
-document.addEventListener('pointerdown',function(e){
-try{
-if(AC.state==='suspended')AC.resume();
-var el=e.target;if(!el||!el.closest)return;
-if(el.closest(SEL))window.sfx63Tap();
-}catch(err){}},true);
-/* клавиатура тоже (на всякий случай) */
-document.addEventListener('keydown',function(e){
-try{if(e.key==='Enter'||e.key===' ')window.sfx63Tap()}catch(err){}},true);
-/* 5) Звук «не хватает звёзд»: ловлю всплывающие сообщения бота */
-function watchToast(){
-var t=document.getElementById('toast')||document.querySelector('#toast,.toast');
-if(!t||t.__w63)return;t.__w63=1;
-var lastTx='';
-new MutationObserver(function(){
-try{
-var vis=getComputedStyle(t).display!=='none'&&getComputedStyle(t).opacity!=='0';
-if(!vis)return;
-var tx=(t.textContent||'').trim();
-if(tx===lastTx)return;lastTx=tx;
-var isErr=t.classList&&t.classList.contains('err');
-var noMoney=/недостаточн|не хватает|хватает|звёзд|звезд|минимум|меньше/i.test(tx);
-if(isErr||noMoney)window.sfx63Error();
-setTimeout(function(){lastTx=''},1500);
-}catch(e){}}).observe(t,{attributes:true,childList:true,subtree:true,characterData:true})}
-watchToast();setInterval(watchToast,800);
-/* на случай, если бот показывает отказ не тостом, а модалкой */
-document.addEventListener('DOMNodeInserted',function(){watchToast()},false);
-})();
-</script>
-<script>
-// ПАКЕТ 65: все 18 пунктов — тапы, краш-звуки, иксы 1–25, музыка по режимам, без «Бонус · серия»
-(function(){
-"use strict";
-if(window.__p65)return;window.__p65=1;
-function stub(){return{type:'sine',frequency:{value:0,setValueAtTime:function(){},exponentialRampToValueAtTime:function(){},linearRampToValueAtTime:function(){},cancelScheduledValues:function(){}},gain:{value:0,setValueAtTime:function(){},exponentialRampToValueAtTime:function(){},linearRampToValueAtTime:function(){},cancelScheduledValues:function(){}},connect:function(){return this},disconnect:function(){},start:function(){},stop:function(){},playbackRate:{value:1},buffer:null}}
-/* 1) Глушу движок Пакета 64 (его контекст помечен __own64) — навсегда, без дублей */
-document.querySelectorAll('iframe').forEach(function(fr){
-try{var P=fr.contentWindow&&fr.contentWindow.AudioContext&&fr.contentWindow.AudioContext.prototype;
-if(P&&!P.__own65){P.createOscillator=function(){return stub()};
-P.createBufferSource=function(){return stub()};P.createBuffer=function(){return null}}}catch(e){}});
-/* 2) Свой чистый движок в новом iframe */
-var fr2=document.createElement('iframe');fr2.style.cssText='position:absolute;width:0;height:0;border:0;left:-9999px';document.body.appendChild(fr2);
-var AC=null;try{var K=fr2.contentWindow.AudioContext||fr2.contentWindow.webkitAudioContext;AC=new K()}catch(e){}
-if(!AC)return;try{fr2.contentWindow.AudioContext.prototype.__own65=1}catch(e){}
-var MUSIC=AC.createGain();MUSIC.gain.value=.75;MUSIC.connect(AC.destination);
-var FX=AC.createGain();FX.gain.value=.6;FX.connect(AC.destination); /* эффекты громче, но ниже музыки */
-function fq(m){return 440*Math.pow(2,(m-69)/12)}
-function tf(f0,t0,dur,type,vol,dest,slide){try{var o=AC.createOscillator(),g=AC.createGain();
-o.type=type||'sine';o.frequency.setValueAtTime(Math.max(20,f0),t0);
-if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,slide),t0+dur);
-g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+.012);
-g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
-o.connect(g);g.connect(dest||FX);o.start(t0);o.stop(t0+dur+.09)}catch(e){}}
-function tn(m,t0,dur,type,vol,dest,slide){tf(fq(m),t0,dur,type,vol,dest,slide)}
-function nz(t0,vol,dur,fqq,dest){try{var len=Math.max(1,Math.floor(AC.sampleRate*dur)),
-buf=AC.createBuffer(1,len,AC.sampleRate),ch=buf.getChannelData(0);
-for(var i=0;i<len;i++)ch[i]=(Math.random()*2-1)*(1-i/len);
-var s=AC.createBufferSource();s.buffer=buf;
-var fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=fqq||1200;
-var g=AC.createGain();g.gain.value=vol;s.connect(fl);fl.connect(g);g.connect(dest||FX);s.start(t0)}catch(e){}}
-/* 3) Звуки */
-function sTap(){var t=AC.currentTime+.005; /* играет ПОСЛЕ отпускания кнопки */
-nz(t,.3,.06,1500);tf(1175,t,.08,'triangle',.3,FX,880);tf(1760,t+.05,.07,'sine',.18);tf(2637,t+.06,.05,'sine',.1)}
-function sErr(){var t=AC.currentTime+.005;
-tf(150,t,.18,'sawtooth',.3,FX,110);tf(150,t+.2,.22,'sawtooth',.3,FX,90);nz(t,.12,.12,600);
-tn(64,t+.46,.55,'sine',.22,FX,54)}
-function sLaunch(){var t=AC.currentTime;
-nz(t,.26,.9,1000);tf(180,t,1,'sine',.28,FX,780);tf(360,t+.08,.8,'triangle',.15,FX,1200);
-[1568,2093,2637].forEach(function(x,i){tf(x,t+.35+i*.07,.16,'sine',.12)})}
-function sTick(){var t=AC.currentTime+.004;tf(1046,t,.06,'triangle',.26);tf(1568,t+.012,.05,'sine',.14)}
-function sBoom(){var t=AC.currentTime;
-nz(t,.65,.5,750);nz(t+.05,.45,.75,320);tf(120,t,.7,'sine',.45,FX,38);
-tn(69,t+.5,.6,'triangle',.16,FX,60);tn(66,t+.75,.7,'sine',.14,FX,55);
-try{if(typeof crBoomX!=='undefined'&&crBoomX<=1.02){ /* икс 1.01 — грустный оседающий провал */
-tn(70,t+.15,.9,'sine',.18,FX,50);tn(65,t+.55,1,'sine',.17,FX,45)}}catch(e){}}
-function sCellOk(){var t=AC.currentTime+.005;
-tf(660,t,.08,'triangle',.26);tf(880,t+.06,.1,'triangle',.24);tf(1320,t+.12,.16,'sine',.18);nz(t,.14,.05,1700)}
-function sWin(){var t=AC.currentTime+.005;
-[523,659,784,1046,1318].forEach(function(m,i){tn(m,t+i*.09,.3,'triangle',.26)});tf(1760,t+.5,.4,'sine',.15);nz(t,.1,.2,1600)}
-function sAvatar(){var t=AC.currentTime+.005;
-[523,659,784,988,1318].forEach(function(m,i){tn(m,t+i*.07,.25,'sine',.2)});
-tf(2093,t+.4,.5,'sine',.13);nz(t,.08,.15,2000)}
-function sWheel(){var t=AC.currentTime+.01;
-for(var i=0;i<14;i++){var d=.09+i*.19;tf(900+Math.random()*300,t+d,.05,'square',.11);tf(1976,t+d,.04,'sine',.07)}
-nz(t,.18,.4,1300);tf(392,t,2.8,'triangle',.07,FX,523)}
-/* 4) Звук на каждый целый икс 1–25: лесенка вверх, на 5/10/15/20 — искра, на 25 — фанфара */
-var LADDER=[0,2,4,7,9,12,14,16,19,21,24,25,26,28,29,31,33,34,36,37,38,40,41,43,45];
-function sMile(m){var t=AC.currentTime+.004;
-var off=LADDER[Math.min(24,Math.max(0,m-1))],base=64;
-var v=.16+Math.min(.12,m*.005);
-tn(base+off,t,.28,'triangle',v);
-tn(base+off+12,t+.02,.2,'sine',v*.5);
-if(m%5===0&&m<25){tn(base+off+7,t+.1,.3,'sine',v*.7);tn(base+off+12,t+.2,.4,'sine',v*.6);tf(2093,t+.1,.3,'sine',.09)}
-if(m===25){[0,4,7,12,16,19,24].forEach(function(s,i){tn(72+s,t+.15+i*.09,.5,'triangle',.24)});
-tf(3136,t+.5,.5,'sine',.12);nz(t+.15,.14,.3,2000)}}
-/* 5) Перенацеливаю штатные звуки бота */
-window.sfx=function(k){try{
-if(k==='click')return;
-if(k==='tick')return sTick();
-if(k==='launch')return sLaunch();
-if(k==='boom')return sBoom();
-if(k==='cash'||k==='win'||k==='gift')return sWin();
-if(k==='cellok')return sCellOk();
-if(k==='cellboom')return sBoom();
-}catch(e){}};
-/* 6) Мотор полёта: тон и громкость растут с иксом */
-var motor=null;
-setInterval(function(){try{
-var run=(typeof isCrash!=='undefined'&&isCrash&&typeof crPhase!=='undefined'&&crPhase==='fly'&&crBoomAnim<=0);
-if(run&&!motor){var o=AC.createOscillator(),g=AC.createGain(),fl=AC.createBiquadFilter();
-o.type='triangle';fl.type='lowpass';fl.frequency.value=850;g.gain.value=0;
-o.connect(fl);fl.connect(g);g.connect(FX);o.start();motor={o:o,g:g}}
-if(run&&motor){motor.o.frequency.value=68+Math.min(90,(crMult-1)*9);
-motor.g.gain.value=.11+Math.min(.13,(crMult-1)*.008)}
-if(!run&&motor){try{motor.g.gain.value=0;motor.o.stop(AC.currentTime+.1)}catch(e){}motor=null}
-}catch(e){}},100);
-/* 7) Вехи иксов: ровно на переходе через каждый целый икс 1..25 */
-var lastMi=0;
-setInterval(function(){try{
-if(isCrash&&crPhase==='fly'&&crBoomAnim<=0){var mi=Math.floor(crMult);
-if(mi!==lastMi){if(mi>=1&&mi<=25)sMile(mi);lastMi=mi}}
-else lastMi=0}catch(e){}},90);
-/* 8) Ошибки/нехватка звёзд: красный тост = звук отказа; тап в этот момент подавляется */
-window.__err65=0;
-function watchToast(){var t=document.getElementById('toast');if(!t||t.__w65)return;t.__w65=1;
-new MutationObserver(function(){try{
-if(getComputedStyle(t).display==='none')return;
-if(t.classList.contains('err')){window.__err65=Date.now();sErr()}
-}catch(e){}}).observe(t,{attributes:true,attributeFilter:['class','style'],childList:true,subtree:true,characterData:true})}
-watchToast();setInterval(watchToast,800);
-/* 9) Тап на кнопках — по click (после отпускания), громче прежнего */
-document.addEventListener('click',function(e){try{
-if(window.__err65&&Date.now()-window.__err65<450)return;
-var el=e.target;if(!el||!el.closest)return;
-var btn=el.closest('button,.btn,.card-btn,.bet-chip,.cr-chip,.ar-chip,.mn-mchip,.mn-cell,.close-modal,#cr-action,#bet-submit,#bet-auto-check,.card[onclick],[role=button]');
-if(!btn||btn.disabled)return;
-var modal=el.closest('.modal'),mtx=modal?(modal.textContent||''):'';
-if(/крутить/i.test(btn.textContent||'')&&/колес|фортун/i.test(mtx)){setTimeout(sWheel,120);return}
-if(/аватар/i.test(mtx)){setTimeout(sAvatar,120);return}
-setTimeout(sTap,120);
-}catch(e){}},true);
-/* 10) Музыка по режимам: только меню в покое, своя тема каждому режиму */
-var CHD={Am:{p:[57,60,64],r:45},F:{p:[53,57,60],r:41},C:{p:[55,60,64],r:48},
-G:{p:[55,59,62],r:43},Em:{p:[52,55,59],r:40},E:{p:[52,56,59],r:40},
-Dm:{p:[50,53,57],r:38},Bb:{p:[46,50,53],r:46},Gm:{p:[43,46,50],r:43}};
-var MCFG={
-menu:{bpm:76,seq:['Am','F','C','G','Am','F','C','G','F','G','Am','Am','F','G','C','C'],hat:false,bass8:false,pad:true},
-mines:{bpm:64,seq:['Dm','Bb','F','C','Dm','Bb','Gm','E'],hat:false,bass8:false,pad:true},
-crash:{bpm:100,seq:['Am','Am','F','G','Am','Am','F','E'],hat:true,bass8:true,pad:true},
-arena:{bpm:104,seq:['Am','F','G','Em','Am','F','G','G'],hat:true,bass8:true,pad:false},
-runner:{bpm:126,seq:['C','G','Am','F','C','G','F','G'],hat:true,bass8:true,pad:false}};
-var ARP=[0,1,2,1,2,0,1,2];
-function schedStep(cfg,e,t0){
-var beat=60/cfg.bpm,bar=beat*4,e8=beat/2;
-var c=CHD[cfg.seq[Math.floor(e/8)%cfg.seq.length]],ei=e%8;
-if(ei===0){if(cfg.pad)c.p.forEach(function(m){tn(m,t0,bar+.6,'triangle',.05,MUSIC)});
-tn(c.r,t0,beat*1.8,'sine',.22,MUSIC)}
-if(ei===4)tn(c.r+7,t0,beat*1.6,'sine',.14,MUSIC);
-if(cfg.bass8&&ei%2===1)tn(c.r+((ei===3||ei===7)?7:0),t0,e8*.9,'sine',.1,MUSIC);
-var a=ARP[ei];tn(c.p[a]+((a===2&&ei>2)?12:0),t0,e8*1.7,ei<4?'triangle':'sine',.16,MUSIC);
-if(cfg.hat)nz(t0,ei%2?.05:.08,.04,6000,MUSIC);
-if(cfg.hat&&ei%4===0)tf(60,t0,.12,'sine',.2,MUSIC,45);
-if(ei===7&&Math.floor(e/8)%2===1)tn(c.p[0]+24,t0,.4,'sine',.05,MUSIC)}
-var curMode=null,ST={};
-function vis(id){var el=document.getElementById(id);if(!el)return false;
-if(el.style.display==='none')return false;
-try{return getComputedStyle(el).display!=='none'}catch(e){return true}}
-function detect(){var m=null;
-if(vis('crash-screen'))m='crash';
-else if(vis('mines-screen'))m='mines';
-else if(vis('arena-screen'))m='arena';
-else if(vis('menu'))m='menu';
-else if(vis('runner-hud')||vis('game-over'))m='runner';
-if(!m)return;
-if(m!==curMode){curMode=m;
-if(!ST[m])ST[m]={step:0,nextT:AC.currentTime+.06};
-pumpM()}}
-function pumpM(){if(!curMode)return;
-var S=ST[curMode],cfg=MCFG[curMode];
-try{while(S.nextT<AC.currentTime+1.2){schedStep(cfg,S.step,S.nextT);S.step++;S.nextT+=30/cfg.bpm/2}}catch(e){}
-setTimeout(pumpM,150)}
-setInterval(detect,250);
-['pointerdown','click','touchstart'].forEach(function(ev){
-document.addEventListener(ev,function(){try{if(AC.state==='suspended')AC.resume()}catch(e){}detect()},{capture:true,passive:true})});
-/* 11) Кнопка «Бонус · серия» удалена из меню */
-setInterval(function(){
-document.querySelectorAll('#menu button,.menu .btn,.btn').forEach(function(b){
-var tx=(b.textContent||'').trim();
-if(/серия/i.test(tx)||(/бонус/i.test(tx)&&/·|7\s*\/\s*7/i.test(tx)))
-b.style.setProperty('display','none','important')})},700);
-})();
-</script>
-<script>
 // ПАКЕТ 66: скорость икса — зеркальная таблица с сервера (кусочно-линейно, без рывков)
 (function(){
 "use strict";
@@ -5650,16 +4829,18 @@ document.addEventListener('click',function(e){try{
 var CHD={Am:{p:[57,60,64],r:45},F:{p:[53,57,60],r:41},C:{p:[55,60,64],r:48},
   G:{p:[55,59,62],r:43},Em:{p:[52,55,59],r:40},E:{p:[52,56,59],r:40},
   Dm:{p:[50,53,57],r:38},Bb:{p:[46,50,53],r:46},Gm:{p:[43,46,50],r:43}};
+  var CHD_LO={Am:[45,48,52],F:[41,45,48],C:[43,48,52],G:[43,47,50],Dm:[38,41,45],Bb:[34,38,41],Em:[40,43,47],E:[40,44,47],Gm:[31,34,38]};
 var MCFG={
-  menu:{bpm:76,seq:['Am','F','C','G','Am','F','C','G','F','G','Am','Am','F','G','C','C'],hat:false,bass8:false,pad:true},
+  menu:{bpm:52,seq:['Dm','Bb','F','C','Dm','Bb','Gm','E'],hat:false,bass8:false,pad:true,tab:1},
   mines:{bpm:64,seq:['Dm','Bb','F','C','Dm','Bb','Gm','E'],hat:false,bass8:false,pad:true},
-  crash:{bpm:100,seq:['Am','Am','F','G','Am','Am','F','E'],hat:true,bass8:true,pad:true},
-  arena:{bpm:104,seq:['Am','F','G','Em','Am','F','G','G'],hat:true,bass8:true,pad:false},
-  runner:{bpm:126,seq:['C','G','Am','F','C','G','F','G'],hat:true,bass8:true,pad:false}};
+  crash:{bpm:64,seq:['Dm','Bb','F','C','Dm','Bb','Gm','E'],hat:false,bass8:false,pad:true},
+  arena:{bpm:64,seq:['Dm','Bb','F','C','Dm','Bb','Gm','E'],hat:false,bass8:false,pad:true},
+  runner:{bpm:64,seq:['Dm','Bb','F','C','Dm','Bb','Gm','E'],hat:false,bass8:false,pad:true},
+  upgrade:{bpm:64,seq:['Dm','Bb','F','C','Dm','Bb','Gm','E'],hat:false,bass8:false,pad:true}};
 var ARP=[0,1,2,1,2,0,1,2];
 function schedStep(cfg,e,t0){
   var beat=60/cfg.bpm,bar=beat*4,e8=beat/2;
-  var c=CHD[cfg.seq[Math.floor(e/8)%cfg.seq.length]],ei=e%8;
+  var c=(cfg.tab?CHD_LO:CHD)[cfg.seq[Math.floor(e/8)%cfg.seq.length]],ei=e%8;
   if(ei===0){if(cfg.pad)c.p.forEach(function(m){tn(m,t0,bar+.6,'triangle',.05,MUSIC,null,1)});
     tn(c.r,t0,beat*1.8,'sine',.22,MUSIC,null,1)}
   if(ei===4)tn(c.r+7,t0,beat*1.6,'sine',.14,MUSIC,null,1);
@@ -5676,6 +4857,7 @@ function detect(){var m=null;
   if(vis('crash-screen'))m='crash';
   else if(vis('mines-screen'))m='mines';
   else if(vis('arena-screen'))m='arena';
+  else if(vis('upg2-screen'))m='upgrade';
   else if(vis('menu'))m='menu';
   else if(vis('runner-hud')||vis('game-over'))m='runner';
   if(!m)return;
@@ -5777,59 +4959,6 @@ setTimeout(function(){var m=q('#menu');if(m)try{m.scrollTop=0}catch(e){}},1000);
 document.querySelectorAll('iframe').forEach(function(fr){
 try{var P=fr.contentWindow&&fr.contentWindow.AudioContext&&fr.contentWindow.AudioContext.prototype;
 if(P&&(P.__own55||P.__own64||P.__own65))fr.remove()}catch(e){}});
-/* 4. Своя музыка режимов в чистом iframe: смена экрана = мгновенный обрыв */
-var fr2=document.createElement('iframe');
-fr2.style.cssText='position:absolute;width:0;height:0;border:0;left:-9999px';document.body.appendChild(fr2);
-var AC=null;try{var K=fr2.contentWindow.AudioContext||fr2.contentWindow.webkitAudioContext;AC=new K()}catch(e){}
-if(!AC)return;try{fr2.contentWindow.AudioContext.prototype.__own69=1}catch(e){}
-var LIVE=[];var MUSIC=AC.createGain();MUSIC.gain.value=.7;MUSIC.connect(AC.destination);
-function tn(m,t0,dur,type,vol){try{var o=AC.createOscillator(),g=AC.createGain();o.type=type;
-o.frequency.value=440*Math.pow(2,(m-69)/12);
-g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+.02);
-g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
-o.connect(g);g.connect(MUSIC);o.start(t0);o.stop(t0+dur+.05);
-LIVE.push({o:o,g:g})}catch(e){}}
-function kill(){var n=AC.currentTime;
-for(var i=0;i<LIVE.length;i++){var v=LIVE[i];
-try{v.g.gain.cancelScheduledValues(n);v.g.gain.setValueAtTime(0,n);v.o.stop(n+.02)}catch(e){}}
-LIVE=[]}
-function nz(t0){try{var len=Math.max(1,Math.floor(AC.sampleRate*.04)),
-b=AC.createBuffer(1,len,AC.sampleRate),d=b.getChannelData(0);
-for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
-var s=AC.createBufferSource();s.buffer=b;var f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=6000;
-var g=AC.createGain();g.gain.value=.05;s.connect(f);f.connect(g);g.connect(MUSIC);s.start(t0)}catch(e){}}
-var CHD={Am:[57,60,64],F:[53,57,60],C:[55,60,64],G:[55,59,62],Dm:[50,53,57],
-Bb:[46,50,53],Em:[52,55,59],E:[52,56,59],Gm:[43,46,50]};
-var MCFG={menu:{bpm:76,seq:['Am','F','C','G'],hat:false},
-mines:{bpm:64,seq:['Dm','Bb','F','C'],hat:false},
-crash:{bpm:100,seq:['Am','Am','F','G'],hat:true},
-arena:{bpm:104,seq:['Am','F','G','Em'],hat:true},
-runner:{bpm:126,seq:['C','G','Am','F'],hat:true}};
-var ARP=[0,1,2,1,2,0,1,2];
-var curMode=null,ST={};
-function vis(id){var el=document.getElementById(id);if(!el)return false;
-if(el.style.display==='none')return false;
-try{return getComputedStyle(el).display!=='none'}catch(e){return true}}
-function sched(cfg,e,t0){var beat=60/cfg.bpm,bar=beat*4,e8=beat/2;
-var c=CHD[cfg.seq[Math.floor(e/8)%cfg.seq.length]],ei=e%8;
-if(ei===0){c.forEach(function(m){tn(m,t0,bar+.6,'triangle',.05)});tn(c[0]-12,t0,beat*1.8,'sine',.2)}
-if(ei===4)tn(c[0]+7,t0,beat*1.6,'sine',.12);
-var a=ARP[ei];tn(c[a]+(a===2?12:0),t0,e8*1.7,ei<4?'triangle':'sine',.14);
-if(cfg.hat&&ei%2===1)nz(t0)}
-function pump(){if(!curMode)return;var S=ST[curMode],cfg=MCFG[curMode];
-try{while(S.nextT<AC.currentTime+.9){sched(cfg,S.step,S.nextT);S.step++;S.nextT+=30/cfg.bpm/2}}catch(e){}
-setTimeout(pump,120)}
-function detect(){var m=null;
-if(vis('crash-screen'))m='crash';
-else if(vis('mines-screen'))m='mines';
-else if(vis('arena-screen'))m='arena';
-else if(vis('runner-hud')||vis('game-over'))m='runner';
-else if(vis('menu'))m='menu';
-if(!m)return;
-if(m!==curMode){curMode=m;kill();ST[m]={step:0,nextT:AC.currentTime+.08};pump()}}
-setInterval(detect,250);
-['pointerdown','click','touchstart'].forEach(function(ev){
-document.addEventListener(ev,function(){try{if(AC.state==='suspended')AC.resume();detect()}catch(e){}},{capture:true,passive:true})});
 })();
 </script>
 <script>
@@ -5888,9 +5017,8 @@ window.fetch=function(u,o){
 @keyframes u2Pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
 #u2-win .ttl{font-size:18px;font-weight:900;color:#ffd76a;text-align:center;padding:0 20px}
 #u2-win .sub{font-size:13px;color:#9fb3d8;text-align:center;padding:0 24px}
-#u2-wbtn,#u2-later{width:240px;padding:12px;border:none;border-radius:14px;font-weight:900;font-size:15px}
+#u2-wbtn{width:240px;padding:12px;border:none;border-radius:14px;font-weight:900;font-size:15px}
 #u2-wbtn{background:linear-gradient(135deg,#ffd76a,#e67e22);color:#2a1a04}
-#u2-later{background:#2a2a35;color:#cfe0ff}
 #u2-flash{position:fixed;inset:0;pointer-events:none;opacity:0;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;color:#fff;text-align:center;z-index:60;text-shadow:0 0 20px rgba(0,0,0,.8)}
 #u2-flash.win{background:radial-gradient(circle,rgba(255,215,120,.5),rgba(127,231,255,.22) 55%,transparent 75%);opacity:1;animation:u2Fade 1.4s forwards}
 #u2-flash.lose{background:radial-gradient(circle,rgba(231,76,60,.45),rgba(120,180,255,.15) 55%,transparent 75%);opacity:1;animation:u2Fade 1.4s forwards}
@@ -5931,7 +5059,7 @@ window.fetch=function(u,o){
   <div class="ttl" id="u2-wttl"></div>
   <div class="sub">Этот подарок можно только вывести — он придёт тебе в Telegram от админа.</div>
   <button id="u2-wbtn" onclick="u2Withdraw()">🎁 Вывести подарок</button>
-  <button id="u2-later" onclick="u2Later()">Оставить в инвентаре</button>
+  <button id="u2-later" onclick="u2Later()"></button>
 </div>
 <div id="u2-flash"></div>
 <script>
@@ -5950,7 +5078,7 @@ var UG=[{id:"5170233102089322756",n:"Мишка",e:"🧸",p:18},
 {id:"5170690322832818290",n:"Кольцо",e:"💍",p:120},
 {id:"5168043875654172773",n:"Кубок",e:"🏆",p:120},
 {id:"5170521118301225164",n:"Бриллиант",e:"💎",p:120}];
-var U2={stake:10,gift:UG[0].id,busy:false,raf:null,pend:null};
+var U2={stake:10,gift:UG[0].id,busy:false,raf:null,pend:null,ang:0,lt:0};
 try{if(typeof MUSIC_CFG!=="undefined"){MUSIC_CFG.upgrade={step:460,
   chords:[[349,415,494],[392,466,587],[311,392,466],[440,523,659]],
   lead:"sine",lv:.04,ld:.5,kick:false}}}catch(e){}
@@ -6014,18 +5142,21 @@ function settle(res){
   var ch=u2Chance(),S=ch*3.6,a;
   if(res.win){a=-S/2+Math.random()*(S-4)+2}
   else{a=S/2+3+Math.random()*(360-S-6)}
-  var from=1080,to=1080+((a-1080)%360+360)%360,t0=performance.now(),D=650;
+  var from=(U2.ang||0)%360,to=from+((a-from)%360+360)%360+360,t0=performance.now(),D=800;
+  try{cancelAnimationFrame(U2.raf)}catch(e){}
   U2.raf=requestAnimationFrame(function f(now){
     var p=Math.min(1,(now-t0)/D),e=1-Math.pow(1-p,3);
-    q("#u2-needle").setAttribute("transform","rotate("+(from+(to-from)*e).toFixed(2)+" 110 110)");
+    U2.ang=from+(to-from)*e;
+    q("#u2-needle").setAttribute("transform","rotate("+(U2.ang%360).toFixed(2)+" 110 110)");
     if(p<1)U2.raf=requestAnimationFrame(f);else u2Result(res)})}
 function u2Run(){
-  var t0=performance.now(),D=2400;
+  var SPD=.3;
   U2.raf=requestAnimationFrame(function f(now){
-    var p=Math.min(1,(now-t0)/D),e=1-Math.pow(1-p,3);
-    q("#u2-needle").setAttribute("transform","rotate("+(1080*e).toFixed(2)+" 110 110)");
-    if(p<1)U2.raf=requestAnimationFrame(f);
-    else if(U2.pend)settle(U2.pend)})}
+    if(!U2.lt)U2.lt=now;
+    U2.ang=(U2.ang||0)+SPD*(now-U2.lt);U2.lt=now;
+    q("#u2-needle").setAttribute("transform","rotate("+(U2.ang%360).toFixed(2)+" 110 110)");
+    if(U2.pend)settle(U2.pend);
+    else if(U2.busy)U2.raf=requestAnimationFrame(f)})}
 function u2Result(res){
   scr.classList.remove("rolling");
   var g=gObj(U2.gift),fl=q("#u2-flash");
@@ -6038,10 +5169,6 @@ function u2Result(res){
   state.stars=res.stars;saveState();updateHUD();
   q("#u2-go").disabled=false;U2.busy=false;U2.pend=null;
   if(res.win){
-    if(!Array.isArray(state.inv))state.inv=[];
-    var dup=state.inv.some(function(x){return x&&x.g===res.gift.id});
-    if(!dup)state.inv.push({g:res.gift.id,name:res.gift.name,price:res.gift.price});
-    saveState();
     q("#u2-wic").textContent=res.gift.emoji;
     q("#u2-wttl").textContent="🎉 Ты выиграл: "+res.gift.name+"!";
     q("#u2-win").style.display="flex";
@@ -6052,25 +5179,19 @@ function u2Result(res){
 window.u2Withdraw=async function(){
   var g=gObj(U2.gift);
   q("#u2-wbtn").disabled=true;
-  var idx=-1;
-  for(var i=0;i<state.inv.length;i++)if(state.inv[i]&&state.inv[i].g===g.id){idx=i;break}
-  if(idx>=0){state.inv.splice(idx,1);saveState()}
   var r=await apiPost("/api/request",{initData:tg.initData||"",
     req:{type:"gift",id:g.id,gift:g.n,stars:g.p}});
   q("#u2-wbtn").disabled=false;
   if(r&&r.ok){q("#u2-win").style.display="none";
     toast("💸 Заявка на вывод отправлена! Админ отправит подарок вручную.");sfx("cash")}
-  else{if(idx>=0){state.inv.splice(idx,0,{g:g.id,name:g.n,price:g.p});saveState()}
-    toast("Не удалось отправить заявку — сервер недоступен",true);haptic("heavy")}};
-window.u2Later=function(){q("#u2-win").style.display="none";
-  toast("Подарок ждёт тебя в инвентаре 🎁")};
+  else{toast("Не удалось отправить заявку — сервер недоступен",true);haptic("heavy")}};
 window.u2Go=async function(){
   if(U2.busy)return;
   var st=parseInt(q("#u2-bet").value,10);
   if(isNaN(st))st=U2.stake;
   st=Math.max(1,Math.min(100,st));q("#u2-bet").value=String(st);U2.stake=st;
   if(st>(state.stars||0)){toast("Не хватает звёзд",true);haptic("heavy");return}
-  U2.busy=true;U2.pend=null;
+  U2.busy=true;U2.pend=null;U2.ang=0;U2.lt=0;
   q("#u2-go").disabled=true;q("#u2-go").textContent="Крутим… ❄️";
   scr.classList.add("rolling");sfx("go");haptic("light");
   u2Run();
@@ -6110,5 +5231,22 @@ addBtn();setInterval(addBtn,1500);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 102 · АПГРЕЙД v2 ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 103 · НОВОГОДНИЙ ФОН МЕНЮ ===== -->
+<style>
+#menu{background:radial-gradient(ellipse at 20% 10%,rgba(30,60,140,.55),transparent 55%),
+ radial-gradient(ellipse at 80% 20%,rgba(120,40,120,.35),transparent 50%),
+ radial-gradient(ellipse at 50% 100%,rgba(20,90,140,.4),transparent 55%),
+ linear-gradient(180deg,#0b1030 0%,#101a3c 40%,#0a0f26 100%)!important;
+ animation:nyAurora 9s ease-in-out infinite alternate}
+@keyframes nyAurora{0%{filter:hue-rotate(0deg) brightness(1)}50%{filter:hue-rotate(18deg) brightness(1.12)}100%{filter:hue-rotate(-12deg) brightness(1)}}
+#menu::before,#menu::after{content:"";position:fixed;inset:0;pointer-events:none;
+ background-image:radial-gradient(circle,rgba(255,255,255,.55) 1.5px,transparent 2px),radial-gradient(circle,rgba(255,255,255,.3) 1px,transparent 1.5px);
+ background-size:120px 140px,70px 90px}
+#menu::before{animation:nySnow 26s linear infinite;opacity:.5}
+#menu::after{animation:nySnow2 17s linear infinite;opacity:.35}
+@keyframes nySnow{from{background-position:0 -140px,0 -90px}to{background-position:0 100vh,0 100vh}}
+@keyframes nySnow2{from{background-position:0 -90px,0 -140px}to{background-position:0 100vh,0 100vh}}
+</style>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 103 ===== -->
 </body>
 </html>
