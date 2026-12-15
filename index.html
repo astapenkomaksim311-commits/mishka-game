@@ -4995,7 +4995,7 @@ var UG=[{id:"5170233102089322756",n:"Мишка",e:"🧸",p:18},
 {id:"5170690322832818290",n:"Кольцо",e:"💍",p:120},
 {id:"5168043875654172773",n:"Кубок",e:"🏆",p:120},
 {id:"5170521118301225164",n:"Бриллиант",e:"💎",p:120}];
-var U2={stake:10,gift:UG[0].id,busy:false,raf:null,pend:null,ang:0,lt:0};
+var U2={stake:10,gift:UG[0].id,busy:false,raf:null,pend:null,ang:0,lt:0,spinUntil:0};
 try{if(typeof MUSIC_CFG!=="undefined"){MUSIC_CFG.upgrade={step:460,
   chords:[[349,415,494],[392,466,587],[311,392,466],[440,523,659]],
   lead:"sine",lv:.04,ld:.5,kick:false}}}catch(e){}
@@ -5070,9 +5070,12 @@ function u2Run(){
   var SPD=.3;
   U2.raf=requestAnimationFrame(function f(now){
     if(!U2.lt)U2.lt=now;
-    U2.ang=(U2.ang||0)+SPD*(now-U2.lt);U2.lt=now;
+    if(U2.pend&&!U2.spinUntil)U2.spinUntil=now+4000;
+    var go=!U2.pend||now>=U2.spinUntil;
+    if(go)U2.ang=(U2.ang||0)+SPD*(now-U2.lt);
+    U2.lt=now;
     q("#u2-needle").setAttribute("transform","rotate("+(U2.ang%360).toFixed(2)+" 110 110)");
-    if(U2.pend)settle(U2.pend);
+    if(U2.pend&&now>=U2.spinUntil)settle(U2.pend);
     else if(U2.busy)U2.raf=requestAnimationFrame(f)})}
 function u2Result(res){
   scr.classList.remove("rolling");
@@ -5165,5 +5168,62 @@ addBtn();setInterval(addBtn,1500);
 @keyframes nySnow2{from{background-position:0 -90px,0 -140px}to{background-position:0 100vh,0 100vh}}
 </style>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 103 ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 104 · ЗАГРУЗКА МЕЖДУ РЕЖИМАМИ ===== -->
+<div id="load104" style="position:fixed;inset:0;z-index:9999;background:linear-gradient(180deg,#0b1030,#0a0f26);display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;pointer-events:none">
+  <div style="font-size:54px;animation:ld104spin 1s linear infinite">🐻</div>
+  <div style="color:#7fd4ff;font-weight:900;font-size:15px">Загрузка…</div>
+</div>
+<style>
+@keyframes ld104spin{to{transform:rotate(360deg)}}
+#load104{transition:opacity .18s ease;opacity:0}
+#load104.on{opacity:1}
+</style>
+<script>
+(function(){
+"use strict";
+var box=document.getElementById('load104'),cur=null,tm=null;
+function idvis(id){var el=document.getElementById(id);if(!el)return false;
+  if(el.style.display==='none')return false;
+  try{return getComputedStyle(el).display!=='none'}catch(e){return true}}
+function flash(){box.classList.add('on');clearTimeout(tm);
+  tm=setTimeout(function(){box.classList.remove('on')},600)}
+setInterval(function(){
+  var m=null;
+  if(idvis('crash-screen'))m='crash';
+  else if(idvis('mines-screen'))m='mines';
+  else if(idvis('arena-screen'))m='arena';
+  else if(idvis('upg2-screen'))m='upgrade';
+  else if(idvis('menu'))m='menu';
+  else if(idvis('runner-hud')||idvis('game-over'))m='runner';
+  if(m===null)return;
+  if(cur===null){cur=m;return}
+  if(m!==cur){cur=m;flash()}
+},150);
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 104 ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 105 · КОМПАКТНОЕ МЕНЮ ПОД ЛЮБОЙ ЭКРАН ===== -->
+<style>
+#menu{padding-top:calc(52px + env(safe-area-inset-top))!important;padding-bottom:16px!important;gap:0!important}
+#menu h1{font-size:24px!important;margin:0 0 2px!important}
+#menu .tagline{font-size:11px!important;margin-bottom:2px!important}
+#menu .rec-line{font-size:11px!important;margin-bottom:8px!important}
+#menu .btn{padding:9px!important;font-size:14px!important;margin:2px 0!important;border-radius:12px!important}
+#menu .btn-row{gap:5px!important;margin:2px 0!important}
+#menu .btn-row .btn{font-size:11px!important;padding:9px 4px!important}
+@media (max-height:700px){
+  #menu h1{font-size:20px!important}
+  #menu .btn{padding:8px!important;font-size:13px!important}
+  #menu .rec-line{margin-bottom:5px!important}
+}
+@media (max-height:620px){
+  #menu h1{font-size:18px!important}
+  #menu .tagline{display:none!important}
+  #menu .btn{padding:7px!important;font-size:12px!important;margin:1px 0!important}
+  #menu .btn-row .btn{font-size:10px!important;padding:7px 3px!important}
+}
+.modal{padding-bottom:60px!important}
+</style>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 105 ===== -->
 </body>
 </html>
