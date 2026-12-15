@@ -2180,20 +2180,8 @@ function buildModal(id,title){
   q("body").appendChild(d);
 }
 buildModal("#m-hist","📜 История игр");
-var ms=q("#m-set"),mh=q("#m-hist");
- '<div class="m-row"><span>Громкость звука</span><b id="m-volpct">'+Math.round(mVol*100)+"%</b></div>"+
- '<input type="range" id="m-vol" class="m-slider" min="0" max="100" value="'+Math.round(mVol*100)+'">'+
- '<button class="btn btn-dark2" id="m-mute">🔇 Выключить звук</button>'+
- '<button class="btn btn-dark2" id="m-test" style="margin-top:6px">🔊 Проверить звук</button>'+
- '<p class="m-note">Ползунок управляет всеми звуками игры — и эффектами, и музыкой. Значение сохраняется на устройстве.</p>');
-var vol=q("#m-vol"),pct=q("#m-volpct"),mute=q("#m-mute"),tst=q("#m-test");
-vol.addEventListener("input",function(){setVol(vol.value/100);pct.textContent=vol.value+"%";
-  if(vol.value>0)mute.textContent="🔇 Выключить звук";else mute.textContent="🔊 Включить звук"});
-mute.addEventListener("click",function(){
-  if(mVol>0){try{localStorage.setItem("mVolPrev",String(mVol))}catch(e){}setVol(0);vol.value=0;pct.textContent="0%";mute.textContent="🔊 Включить звук"}
-  else{var p=parseFloat(localStorage.getItem("mVolPrev")||"1");if(isNaN(p)||p<=0)p=1;setVol(p);vol.value=Math.round(p*100);pct.textContent=Math.round(p*100)+"%";mute.textContent="🔇 Выключить звук"}});
-tst.addEventListener("click",testBeep);
-(mh.insertAdjacentHTML)
+var mh=q("#m-hist");
+mh.insertAdjacentHTML('beforeend',
  '<div class="modal-sub">Последние 30 событий. Хранится на этом устройстве.</div>'+
  '<div id="m-hlist" style="width:100%;max-width:350px"></div>'+
  '<button class="btn btn-red" id="m-hclear" style="margin-top:10px">Очистить историю</button>');
@@ -2224,10 +2212,7 @@ function addMenuButtons(){
   if(!anchor)return;
   var b1=document.createElement("button");b1.className="btn btn-dark2 m-menu-btn";b1.textContent="📜 История";
   b1.addEventListener("click",function(){mh.style.display="flex";renderHist()});
-  var b2=document.createElement("button");b2.className="btn btn-dark2 m-menu-btn";b2.textContent="⚙️ Настройки";
-  b2.addEventListener("click",function(){ms.style.display="flex"});
   anchor.insertAdjacentElement("afterend",b1);
-  b1.insertAdjacentElement("afterend",b2);
 }
 addMenuButtons();setInterval(addMenuButtons,1500);
 })();
@@ -2742,19 +2727,6 @@ if(chips7&&!q("#m-crgraph")){
 (function(){
 "use strict";
 function q(s){return document.querySelector(s)}
-var musicMuted=false,musicPrev=1;
-var mVolMusic=parseFloat(localStorage.getItem("mMusicVol"));
-if(isNaN(mVolMusic)||mVolMusic<0)mVolMusic=1;if(mVolMusic>1)mVolMusic=1;
-var musicGains=new Map();
-var origConn=window.__mOrigConnect||null;
-function musicGain(c){
-  if(!origConn)return null;
-  var g=musicGains.get(c);
-  if(!g){try{g=c.createGain();g.gain.value=mVolMusic;origConn.call(g,c.destination);musicGains.set(c,g)}catch(e){return null}}
-  return g;
-}
-function setMusicVol(v){mVolMusic=v;try{localStorage.setItem("mMusicVol",String(v))}catch(e){}
-  musicGains.forEach(function(g){try{g.gain.value=v}catch(e){}})}
 
 
 /* ===== 3. ПОЛЁТ ЗВЁЗД К БАЛАНСУ ===== */
@@ -5059,7 +5031,6 @@ window.fetch=function(u,o){
   <div class="ttl" id="u2-wttl"></div>
   <div class="sub">Этот подарок можно только вывести — он придёт тебе в Telegram от админа.</div>
   <button id="u2-wbtn" onclick="u2Withdraw()">🎁 Вывести подарок</button>
-  <button id="u2-later" onclick="u2Later()"></button>
 </div>
 <div id="u2-flash"></div>
 <script>
