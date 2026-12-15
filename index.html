@@ -7251,5 +7251,262 @@ setInterval(fix,2000);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 101 · ФИКС ВСПЫШКИ ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 102 · АПГРЕЙД v2 · РЕАЛЬНЫЕ ПОДАРКИ ===== -->
+<style>
+#upg2-screen{background:radial-gradient(ellipse at 50% 0%,#141a3f 0%,#0c0a28 45%,#060a18 100%)}
+#u2-wrap{width:100%;max-width:360px;display:flex;flex-direction:column;align-items:center;gap:10px}
+#u2-ringwrap{position:relative;width:220px;height:220px;flex-shrink:0}
+#u2-ring{width:220px;height:220px;display:block}
+#u2-arc{filter:drop-shadow(0 0 9px rgba(255,215,120,.75))}
+#u2-needle{filter:drop-shadow(0 0 6px rgba(127,231,255,.9))}
+#u2-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+#u2-chance{font-size:34px;font-weight:900;color:#fff;text-shadow:0 0 16px rgba(127,231,255,.7)}
+#u2-mult{font-size:14px;font-weight:800;color:#7fe7ff}
+#u2-sparks{position:absolute;inset:-18px;pointer-events:none;opacity:0;transition:opacity .3s}
+#upg2-screen.rolling #u2-sparks{opacity:1}
+.u2-spark{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:radial-gradient(circle,#dff8ff,rgba(127,231,255,0) 70%);animation:u2Orb 1.2s linear infinite}
+@keyframes u2Orb{from{transform:rotate(0deg) translateX(126px)}to{transform:rotate(360deg) translateX(126px)}}
+.u2-flake{position:absolute;top:-26px;color:rgba(190,235,255,.8);pointer-events:none;animation:u2Fall linear infinite}
+@keyframes u2Fall{to{transform:translateY(112vh) rotate(240deg)}}
+#u2-gifts{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;width:100%}
+.u2-g{background:rgba(18,22,44,.92);border:1px solid #2c3554;border-radius:12px;padding:8px 2px;text-align:center;cursor:pointer;pointer-events:auto;transition:.15s}
+.u2-g.sel{border-color:#ffd76a;box-shadow:0 0 16px rgba(255,215,120,.5);background:rgba(44,36,74,.95)}
+.u2-g .ic{font-size:24px}
+.u2-g .nm{font-size:10px;font-weight:800;color:#dff0ff;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.u2-g .pr{font-size:11px;color:#f1c40f;font-weight:900}
+.u2-chips{display:flex;gap:6px;justify-content:center;width:100%}
+.u2-chip{background:#161a2c;border:1px solid #2c3554;border-radius:10px;color:#fff;padding:8px 0;flex:1;font-weight:800;font-size:13px;pointer-events:auto}
+#u2-bet{width:100%;background:#161a2c;border:1px solid #2c3554;border-radius:12px;color:#fff;padding:10px;font-size:18px;text-align:center;font-weight:800;pointer-events:auto}
+#u2-go{width:100%;padding:13px;border:none;border-radius:14px;font-weight:900;font-size:16px;color:#04202b;background:linear-gradient(135deg,#7fe7ff,#ffd76a);box-shadow:0 4px 18px rgba(127,231,255,.35)}
+#u2-go:disabled{filter:grayscale(.6);opacity:.65}
+@keyframes u2Crack{0%,100%{filter:none}25%{filter:brightness(2.2) hue-rotate(-40deg)}50%{filter:brightness(.7)}75%{filter:brightness(1.6)}}
+#u2-ringwrap.crack{animation:u2Crack .5s, mShake .4s}
+#u2-win{position:fixed;inset:0;background:rgba(4,6,16,.9);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:70;animation:fadeIn .25s ease}
+#u2-win .big{font-size:64px;filter:drop-shadow(0 0 20px rgba(255,215,120,.8));animation:u2Pop .6s ease}
+@keyframes u2Pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+#u2-win .ttl{font-size:18px;font-weight:900;color:#ffd76a;text-align:center;padding:0 20px}
+#u2-win .sub{font-size:13px;color:#9fb3d8;text-align:center;padding:0 24px}
+#u2-wbtn,#u2-later{width:240px;padding:12px;border:none;border-radius:14px;font-weight:900;font-size:15px}
+#u2-wbtn{background:linear-gradient(135deg,#ffd76a,#e67e22);color:#2a1a04}
+#u2-later{background:#2a2a35;color:#cfe0ff}
+#u2-flash{position:fixed;inset:0;pointer-events:none;opacity:0;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;color:#fff;text-align:center;z-index:60;text-shadow:0 0 20px rgba(0,0,0,.8)}
+#u2-flash.win{background:radial-gradient(circle,rgba(255,215,120,.5),rgba(127,231,255,.22) 55%,transparent 75%);opacity:1;animation:u2Fade 1.4s forwards}
+#u2-flash.lose{background:radial-gradient(circle,rgba(231,76,60,.45),rgba(120,180,255,.15) 55%,transparent 75%);opacity:1;animation:u2Fade 1.4s forwards}
+@keyframes u2Fade{from{opacity:1}to{opacity:0}}
+.u2-burst{position:fixed;left:50%;top:38%;pointer-events:none;font-size:22px;z-index:61;animation:u2Fly 1.1s ease-out forwards}
+@keyframes u2Fly{from{transform:translate(0,0) scale(.5);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(1.4);opacity:0}}
+</style>
+<div id="upg2-screen" class="modal">
+  <button class="close-modal" onclick="exitUpgrade()">✕</button>
+  <div class="hud-box">⭐ <span id="u2-stars">0</span></div>
+  <div id="u2-wrap">
+    <div id="u2-ringwrap">
+      <svg id="u2-ring" viewBox="0 0 220 220">
+        <defs><linearGradient id="u2Grad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#7fe7ff"/><stop offset="1" stop-color="#ffd76a"/></linearGradient></defs>
+        <circle cx="110" cy="110" r="92" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="14"/>
+        <circle id="u2-arc" cx="110" cy="110" r="92" fill="none" stroke="url(#u2Grad)" stroke-width="14" stroke-linecap="round"/>
+        <g id="u2-needle"><polygon points="110,6 104,22 116,22" fill="#fff"/></g>
+      </svg>
+      <div id="u2-sparks"></div>
+      <div id="u2-center"><div id="u2-chance">—</div><div id="u2-mult"></div></div>
+    </div>
+    <div class="u2-chips">
+      <button class="u2-chip" onclick="u2SetStake(1)">1</button>
+      <button class="u2-chip" onclick="u2SetStake(5)">5</button>
+      <button class="u2-chip" onclick="u2SetStake(10)">10</button>
+      <button class="u2-chip" onclick="u2SetStake(25)">25</button>
+      <button class="u2-chip" onclick="u2SetStake(50)">50</button>
+      <button class="u2-chip" onclick="u2SetStake(100)">100</button>
+    </div>
+    <input id="u2-bet" inputmode="numeric" value="10" oninput="u2Clamp()">
+    <div id="u2-gifts"></div>
+    <button id="u2-go" onclick="u2Go()">⬆️ Апгрейд за 10 ⭐</button>
+  </div>
+</div>
+<div id="u2-win">
+  <div class="big" id="u2-wic">🎁</div>
+  <div class="ttl" id="u2-wttl"></div>
+  <div class="sub">Этот подарок можно только вывести — он придёт тебе в Telegram от админа.</div>
+  <button id="u2-wbtn" onclick="u2Withdraw()">🎁 Вывести подарок</button>
+  <button id="u2-later" onclick="u2Later()">Оставить в инвентаре</button>
+</div>
+<div id="u2-flash"></div>
+<script>
+(function(){
+"use strict";
+if(window.__upg102)return;window.__upg102=1;
+function q(s){return document.querySelector(s)}
+var UG=[{id:"5170233102089322756",n:"Мишка",e:"🧸",p:18},
+{id:"5170145012310081615",n:"Сердечко",e:"💝",p:18},
+{id:"5168103777563050263",n:"Роза",e:"🌹",p:30},
+{id:"5170250947678437525",n:"Подарок",e:"🎁",p:30},
+{id:"5170144170496491616",n:"Торт",e:"🎂",p:60},
+{id:"6028601630662853006",n:"Шампанское",e:"🍾",p:60},
+{id:"5170314324215857265",n:"Букет",e:"💐",p:60},
+{id:"5170564780938756245",n:"Ракета",e:"🚀",p:60},
+{id:"5170690322832818290",n:"Кольцо",e:"💍",p:120},
+{id:"5168043875654172773",n:"Кубок",e:"🏆",p:120},
+{id:"5170521118301225164",n:"Бриллиант",e:"💎",p:120}];
+var U2={stake:10,gift:UG[0].id,busy:false,raf:null,pend:null};
+try{if(typeof MUSIC_CFG!=="undefined"){MUSIC_CFG.upgrade={step:460,
+  chords:[[349,415,494],[392,466,587],[311,392,466],[440,523,659]],
+  lead:"sine",lv:.04,ld:.5,kick:false}}}catch(e){}
+var scr=q("#upg2-screen"),CIRC=2*Math.PI*92;
+for(var i=0;i<12;i++){
+  var f=document.createElement("span");f.className="u2-flake";
+  f.textContent=["❄️","✨","❄️","🌟"][i%4];
+  f.style.left=(Math.random()*100)+"%";f.style.fontSize=(11+Math.random()*12)+"px";
+  f.style.animationDuration=(6+Math.random()*7)+"s";f.style.animationDelay=(-Math.random()*8)+"s";
+  scr.appendChild(f)}
+var sp=q("#u2-sparks");
+for(var j=0;j<7;j++){
+  var s=document.createElement("div");s.className="u2-spark";
+  s.style.animationDelay=(-j*0.17)+"s";sp.appendChild(s)}
+function gObj(id){for(var k=0;k<UG.length;k++)if(UG[k].id===id)return UG[k];return UG[0]}
+function u2Chance(){var g=gObj(U2.gift);
+  return Math.min(95,Math.max(1,Math.round(U2.stake/g.p*0.92*100)))}
+function u2Render(){
+  var g=gObj(U2.gift),ch=u2Chance();
+  var S=ch*3.6,dash=S/360*CIRC;
+  var arc=q("#u2-arc");
+  arc.setAttribute("stroke-dasharray",Math.max(2,dash).toFixed(1)+" "+CIRC.toFixed(1));
+  arc.style.transformOrigin="110px 110px";
+  arc.style.transform="rotate("+(-90-S/2)+"deg)";
+  q("#u2-chance").textContent=ch+"%";
+  q("#u2-mult").textContent="x"+(g.p/Math.max(1,U2.stake)).toFixed(2);
+  q("#u2-stars").textContent=state.stars||0;
+  q("#u2-go").textContent="⬆️ Апгрейд за "+U2.stake+" ⭐";
+  q("#u2-go").disabled=U2.busy;
+  var box=q("#u2-gifts");box.innerHTML="";
+  UG.forEach(function(x){
+    var d=document.createElement("div");
+    d.className="u2-g"+(x.id===U2.gift?" sel":"");
+    d.innerHTML='<div class="ic">'+x.e+'</div><div class="nm">'+x.n+'</div><div class="pr">'+x.p+' ⭐</div>';
+    d.addEventListener("click",function(){u2Sel(x.id)});
+    box.appendChild(d)})}
+window.u2Clamp=function(){var el=q("#u2-bet");
+  var v=el.value.replace(/[^0-9]/g,"");if(v!==el.value)el.value=v;
+  var n=parseInt(v||"0",10)||0;
+  if(n>100){n=100;el.value="100"}
+  U2.stake=n>0?n:1;u2Render()};
+window.u2SetStake=function(n){if(U2.busy)return;U2.stake=n;q("#u2-bet").value=String(n);
+  sfx("click");haptic("light");u2Render()};
+function u2Sel(id){if(U2.busy)return;U2.gift=id;sfx("click");haptic("light");u2Render()}
+window.u2SelGift=u2Sel;
+function burst(win){
+  for(var i=0;i<14;i++){
+    var b=document.createElement("span");b.className="u2-burst";
+    b.textContent=win?(i%3===0?"🎁":(i%3===1?"✨":"❄️")):"❄️";
+    var a=Math.random()*Math.PI*2,d=90+Math.random()*130;
+    b.style.setProperty("--dx",(Math.cos(a)*d).toFixed(0)+"px");
+    b.style.setProperty("--dy",(Math.sin(a)*d).toFixed(0)+"px");
+    document.body.appendChild(b);
+    setTimeout(function(el){return function(){el.remove()}}(b),1200)}}
+function u2Abort(msg){
+  try{cancelAnimationFrame(U2.raf)}catch(e){}
+  scr.classList.remove("rolling");U2.busy=false;U2.pend=null;
+  q("#u2-go").disabled=false;
+  if(msg)toast(msg,true);haptic("heavy")}
+function settle(res){
+  var ch=u2Chance(),S=ch*3.6,a;
+  if(res.win){a=-S/2+Math.random()*(S-4)+2}
+  else{a=S/2+3+Math.random()*(360-S-6)}
+  var from=1080,to=1080+((a-1080)%360+360)%360,t0=performance.now(),D=650;
+  U2.raf=requestAnimationFrame(function f(now){
+    var p=Math.min(1,(now-t0)/D),e=1-Math.pow(1-p,3);
+    q("#u2-needle").setAttribute("transform","rotate("+(from+(to-from)*e).toFixed(2)+" 110 110)");
+    if(p<1)U2.raf=requestAnimationFrame(f);else u2Result(res)})}
+function u2Run(){
+  var t0=performance.now(),D=2400;
+  U2.raf=requestAnimationFrame(function f(now){
+    var p=Math.min(1,(now-t0)/D),e=1-Math.pow(1-p,3);
+    q("#u2-needle").setAttribute("transform","rotate("+(1080*e).toFixed(2)+" 110 110)");
+    if(p<1)U2.raf=requestAnimationFrame(f);
+    else if(U2.pend)settle(U2.pend)})}
+function u2Result(res){
+  scr.classList.remove("rolling");
+  var g=gObj(U2.gift),fl=q("#u2-flash");
+  fl.className=res.win?"win":"lose";
+  fl.textContent=res.win?("УСПЕХ! "+g.e):"❄ ЛЁД РАСКОЛОЛСЯ";
+  setTimeout(function(){fl.className="";fl.textContent=""},1500);
+  if(!res.win){var rw=q("#u2-ringwrap");rw.classList.add("crack");
+    setTimeout(function(){rw.classList.remove("crack")},900)}
+  burst(res.win);
+  state.stars=res.stars;saveState();updateHUD();
+  q("#u2-go").disabled=false;U2.busy=false;U2.pend=null;
+  if(res.win){
+    if(!Array.isArray(state.inv))state.inv=[];
+    var dup=state.inv.some(function(x){return x&&x.g===res.gift.id});
+    if(!dup)state.inv.push({g:res.gift.id,name:res.gift.name,price:res.gift.price});
+    saveState();
+    q("#u2-wic").textContent=res.gift.emoji;
+    q("#u2-wttl").textContent="🎉 Ты выиграл: "+res.gift.name+"!";
+    q("#u2-win").style.display="flex";
+    sfx("cash");haptic("success");
+    if(!marketGifts.length){apiPost("/api/gifts",{initData:tg.initData||""}).then(function(r){
+      if(r&&r.ok&&r.gifts)marketGifts=r.gifts}).catch(function(){})}}
+  else{sfx("cellboom");haptic("heavy");toast("Не повезло. Ставка сгорела",true)}}
+window.u2Withdraw=async function(){
+  var g=gObj(U2.gift);
+  q("#u2-wbtn").disabled=true;
+  var idx=-1;
+  for(var i=0;i<state.inv.length;i++)if(state.inv[i]&&state.inv[i].g===g.id){idx=i;break}
+  if(idx>=0){state.inv.splice(idx,1);saveState()}
+  var r=await apiPost("/api/request",{initData:tg.initData||"",
+    req:{type:"gift",id:g.id,gift:g.n,stars:g.p}});
+  q("#u2-wbtn").disabled=false;
+  if(r&&r.ok){q("#u2-win").style.display="none";
+    toast("💸 Заявка на вывод отправлена! Админ отправит подарок вручную.");sfx("cash")}
+  else{if(idx>=0){state.inv.splice(idx,0,{g:g.id,name:g.n,price:g.p});saveState()}
+    toast("Не удалось отправить заявку — сервер недоступен",true);haptic("heavy")}};
+window.u2Later=function(){q("#u2-win").style.display="none";
+  toast("Подарок ждёт тебя в инвентаре 🎁")};
+window.u2Go=async function(){
+  if(U2.busy)return;
+  var st=parseInt(q("#u2-bet").value,10);
+  if(isNaN(st))st=U2.stake;
+  st=Math.max(1,Math.min(100,st));q("#u2-bet").value=String(st);U2.stake=st;
+  if(st>(state.stars||0)){toast("Не хватает звёзд",true);haptic("heavy");return}
+  U2.busy=true;U2.pend=null;
+  q("#u2-go").disabled=true;q("#u2-go").textContent="Крутим… ❄️";
+  scr.classList.add("rolling");sfx("go");haptic("light");
+  u2Run();
+  apiPost("/api/upgrade/roll",{initData:tg.initData||"",stake:st,gift_id:U2.gift}).then(function(r){
+    if(!r||!r.ok){
+      var msg=(r&&r.error==="stars")?"Не хватает звёзд (сервер)"
+        :(r&&r.error==="range")?"Ставка от 1 до 100 ⭐"
+        :(r&&r.error==="gift")?"Подарок не найден":"Сервер недоступен";
+      u2Abort(msg);return}
+    U2.pend=r}).catch(function(){u2Abort("Сервер недоступен")})};
+window.openUpgrade=function(){
+  if(U2.busy)u2Abort("");sfx("click");
+  q("#menu").style.display="none";scr.style.display="flex";
+  try{setMusic("upgrade")}catch(e){}
+  u2Render()};
+window.exitUpgrade=function(){
+  try{cancelAnimationFrame(U2.raf)}catch(e){}
+  U2.busy=false;U2.pend=null;
+  scr.classList.remove("rolling");scr.style.display="none";
+  q("#u2-win").style.display="none";
+  q("#menu").style.display="flex";
+  try{setMusic("menu")}catch(e){}
+  updateHUD();try{syncToServer()}catch(e){}};
+function addBtn(){
+  var menu=q("#menu");if(!menu)return;
+  var old=menu.querySelector("#m-upg-btn");
+  if(old){old.textContent="⬆️ Апгрейд — реальные подарки";
+    old.onclick=function(){openUpgrade()};return}
+  var b=document.createElement("button");b.className="btn";b.id="m-upg-btn";
+  b.style.background="linear-gradient(135deg,#1a8f6e,#7fe7ff)";
+  b.style.boxShadow="0 4px 15px rgba(127,231,255,.4)";
+  b.textContent="⬆️ Апгрейд — реальные подарки";
+  b.addEventListener("click",function(){openUpgrade()});
+  var anc=menu.querySelector("#m-dice-btn");
+  if(anc)anc.insertAdjacentElement("afterend",b);else menu.appendChild(b)}
+addBtn();setInterval(addBtn,1500);
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 102 · АПГРЕЙД v2 ===== -->
 </body>
 </html>
