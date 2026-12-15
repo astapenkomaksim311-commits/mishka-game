@@ -5247,29 +5247,45 @@ var iv=setInterval(function(){
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 106 ===== -->
-<!-- ===== MISHKA UPGRADES · ПАКЕТ 107 · МГНОВЕННАЯ ЗАГРУЗКА + ГРОМКОСТЬ ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 107 · МУЗЫКА + МГНОВЕННАЯ ЗАГРУЗКА ===== -->
 <script>
 (function(){
 "use strict";
-/* 1) Загрузка мгновенно: перехватываю сами переключатели режимов */
+/* --- 1) Загрузка мгновенно + музыка переключается в момент нажатия --- */
 var box=document.getElementById('load104'),tm=null;
 function flash(){if(!box)return;clearTimeout(tm);
   box.style.display='flex';void box.offsetWidth;box.classList.add('on');
   tm=setTimeout(function(){box.classList.remove('on');box.style.display='none'},700)}
+function switchMusic(){try{
+  if(window.__detect67)window.__detect67();
+  if(window.__pumpM67)window.__pumpM67();
+}catch(e){}}
 ['openCrash','exitCrash','openMines','exitMines','openArena','exitArena','startRunner','exitRunner'].forEach(function(n){
   if(typeof window[n]!=='function')return;
   var f=window[n];
-  window[n]=function(){try{flash()}catch(e){}return f.apply(this,arguments)};
+  window[n]=function(){try{flash()}catch(e){}
+    try{if(window.__AC67&&window.__AC67.state==='suspended')window.__AC67.resume()}catch(e){}
+    setTimeout(switchMusic,0);
+    return f.apply(this,arguments)};
 });
-/* 2) Громкость всегда 100% */
+/* --- 2) Громкость всегда 100% --- */
 try{localStorage.setItem('mVol','1')}catch(e){}
-/* 3) Страховка звука: будим движок сами */
-function fixAC(){try{var ac=window.__AC67;if(ac&&ac.state==='suspended')ac.resume()}catch(e){}
-  try{if(window.__detect67)window.__detect67()}catch(e){}
-  try{if(window.__pumpM67)window.__pumpM67()}catch(e){}}
+/* --- 3) Звук включаем сразу и не даём заглохнуть --- */
+function wake(){try{var ac=window.__AC67;
+  if(ac&&ac.state==='suspended')ac.resume();
+}catch(e){}}
+function ensureMusic(){try{
+  if(window.__detect67)window.__detect67();
+  if(window.__pumpM67)window.__pumpM67();
+}catch(e){}}
 ['pointerdown','click','touchstart'].forEach(function(ev){
-  document.addEventListener(ev,fixAC,{capture:true,passive:true})});
-setInterval(fixAC,400);
+  document.addEventListener(ev,function(){wake();ensureMusic()},{capture:true,passive:true});
+});
+document.addEventListener('visibilitychange',function(){
+  if(!document.hidden){wake();ensureMusic()}});
+window.addEventListener('focus',function(){wake();ensureMusic()});
+[0,300,1000,2500].forEach(function(d){setTimeout(ensureMusic,d)});
+setInterval(function(){wake();ensureMusic()},400);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 107 ===== -->
