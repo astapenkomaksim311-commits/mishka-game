@@ -853,7 +853,7 @@ def got_payment(message):
         notify_admin(f"💰 ПОКУПКА! Игрок {esc(name)} купил {esc(item_id)}.")
         markup = InlineKeyboardMarkup()
         markup.add(InlineKeyboardButton("🎮 Открыть игру",
-                                        url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}?startapp=menu&v=21"))
+                                        url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}?startapp=menu&v=23"))
         bot.send_message(message.chat.id, text, reply_markup=markup)
         return
 
@@ -861,7 +861,7 @@ def got_payment(message):
     notify_admin(f"💰 ПОПОЛНЕНИЕ! Игрок {esc(name)} купил {amount} звёзд — начислено на сервере.")
     markup = InlineKeyboardMarkup()
     markup.add(InlineKeyboardButton("🎮 Открыть игру",
-                                    url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}?startapp=menu&v=21"))
+                                    url=f"https://t.me/{BOT_USERNAME}/{APP_SHORT_NAME}?startapp=menu&v=23"))
     bot.send_message(message.chat.id,
                      f"✅ Оплата прошла! {amount} ⭐ уже зачислены.\n"
                      "Открой игру — звёзды будут на месте (перезайди, если она уже открыта):",
