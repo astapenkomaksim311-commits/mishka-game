@@ -2217,6 +2217,7 @@ function boomSound(){beep(180,40,.7,"sawtooth",.5,0);beep(90,30,.9,"triangle",.4
 function fanfare(){beep(523,523,.18,"square",.15,0);beep(659,659,.18,"square",.15,.18);beep(784,784,.18,"square",.15,.36);beep(1047,1047,.5,"square",.18,.54)}
 function tick(){beep(1200,1200,.05,"square",.08,0)}
 function whoosh(){beep(200,640,.35,"sine",.12,0)}
+boomSound=function(){};fanfare=function(){};tick=function(){};whoosh=function(){};
 var curMult=1;
 var mult=q("#cr-mult");
 if(mult){
@@ -3839,6 +3840,7 @@ function sTickX(n){var f=560*Math.pow(1.045,Math.min(24,n));tone27(f,f,.09,"tria
 function bellsCash(){[1046,1318,1568].forEach(function(f,i){tone27(f,f,.35,"sine",.12,i*.09)})}
 function fanfare27(){[784,988,1175,1568].forEach(function(f,i){tone27(f,f,.3,"triangle",.11,i*.11)})}
 function bellsGo(){[659,784,1046].forEach(function(f,i){tone27(f,f,.15,"triangle",.12,i*.07)})}
+tone27=function(){};
 
 /* колокольчики ПОВЕРХ родных звуков: cash/win/gift/go */
 if(typeof window.sfx==="function"&&!window.sfx.__a27){
@@ -4567,54 +4569,25 @@ var m51=music.mode;musicStop();setMusic(m51)}
 </script>
 <script>
 // ПАКЕТ 52: ПОЛНОЕ ОТКЛЮЧЕНИЕ ВСЕГО ЗВУКА В БОТЕ (музыка, эффекты, тики — всё)
-(function(){
 "use strict";
-/* 1) Главное: любой звук идёт через соединение с выходом (destination).
-   Отныне такое соединение просто не происходит — звук не сыгрывается никогда,
-   ни в одном режиме. Цепочки кода при этом не ломаются. */
-if(!window.__noAudio52){window.__noAudio52=1;
-if(window.AudioNode&&AudioNode.prototype&&AudioNode.prototype.connect){
-AudioNode.prototype.connect=function(){
-try{for(var i=0;i<arguments.length;i++){var a=arguments[i];
-if(a&&a.constructor&&/AudioDestination/i.test(a.constructor.name))return a;
-}}catch(e){}
-return AudioNode.prototype.__c52?AudioNode.prototype.__c52.apply(this,arguments):undefined};
-try{AudioNode.prototype.__c52=AudioNode.prototype.__oldConnect||null}catch(e){}
-try{if(!AudioNode.prototype.__oldConnect){/* базовый connect заменён выше; повторные втыкания не нужны */}}catch(e){}
-}
-/* 2) Будущие AudioContext тоже рождаются «немыми» */
-["AudioContext","webkitAudioContext"].forEach(function(K){
-var C=window[K];if(!C||C.__dead52)return;
-try{C.prototype.__dead52=1}catch(e){}
-window[K]=function(){
-var c=new C();
-try{
-var g=c.createGain();g.gain.value=0;
-Object.defineProperty(c,'destination',{get:function(){return g},configurable:true});
-}catch(e){}
-return c};
-window[K].prototype=C.prototype});
-}
-/* 3) Останавливаю музыку прямо сейчас и запрещаю её запускать снова */
+/* Глушим только родные звуки бота. Музыка и эффекты — у Пакета 67. */
 try{if(typeof musicStop==='function')musicStop()}catch(e){}
 window.setMusic=function(){};
 window.musicStop=function(){};
 window.startMusic=function(){};
-try{if(typeof music!=='undefined'&&music){music.mode='';music.playing=false;if(typeof music.stop==='function')try{music.stop()}catch(e){}}}catch(e){}
+try{if(typeof musicTick!=='undefined')window.musicTick=function(){}}catch(e){}
+try{if(typeof music!=='undefined'&&music){music.mode='';music.playing=false;
+  if(typeof music.stop==='function')try{music.stop()}catch(e){}}}catch(e){}
 try{if(typeof MUSIC_CFG!=='undefined')MUSIC_CFG._disabled=true}catch(e){}
-/* 4) Все звуковые эффекты — в заглушку (включая мои прежние winter-звуки) */
 window.sfx=function(){};
 window.cr51LaunchS=function(){};
 window.cr51TickS=function(){};
 window.cr51FinishS=function(){};
 window.playSound=function(){};
 window.beep=function(){};
-/* 5) Если где-то остались аудиофайлы (new Audio / <audio>) — они тоже молчат */
 try{if(window.HTMLAudioElement&&HTMLAudioElement.prototype&&HTMLAudioElement.prototype.play){
-HTMLAudioElement.prototype.play=function(){return Promise.resolve()}}}catch(e){}
+  HTMLAudioElement.prototype.play=function(){return Promise.resolve()}}}catch(e){}
 try{document.querySelectorAll('audio').forEach(function(a){try{a.muted=true;a.pause()}catch(e){}})}catch(e){}
-/* 6) Контекст, созданный до этого блока, тоже глохнет: всё новое будет неслышно,
-   а уже звучащие ноты остановим выключением музыки выше */
 })();
 </script>
 <script>
@@ -4670,10 +4643,8 @@ watchMenu();setInterval(watchMenu,1000);setInterval(scanMenu,700);
 document.querySelectorAll('iframe').forEach(function(fr){
   try{var P=fr.contentWindow&&fr.contentWindow.AudioContext&&fr.contentWindow.AudioContext.prototype;
     if(P&&(P.__own64||P.__own65))fr.remove()}catch(e){}});
-var fr2=document.createElement('iframe');
-fr2.style.cssText='position:absolute;width:0;height:0;border:0;left:-9999px';document.body.appendChild(fr2);
-var AC=null;try{var K=fr2.contentWindow.AudioContext||fr2.contentWindow.webkitAudioContext;AC=new K()}catch(e){}
-if(!AC)return;try{fr2.contentWindow.AudioContext.prototype.__own67=1}catch(e){}
+var AC=null;try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}
+if(!AC)return;
 var MUSIC=AC.createGain();MUSIC.gain.value=.75;MUSIC.connect(AC.destination);
 var FX=AC.createGain();FX.gain.value=.6;FX.connect(AC.destination);
 var LIVE=[];
@@ -5137,7 +5108,7 @@ window.u2Go=async function(){
   if(isNaN(st))st=U2.stake;
   st=Math.max(1,Math.min(100,st));q("#u2-bet").value=String(st);U2.stake=st;
   if(st>(state.stars||0)){toast("Не хватает звёзд",true);haptic("heavy");return}
-  U2.busy=true;U2.pend=null;U2.ang=0;U2.lt=0;
+  U2.busy=true;U2.pend=null;U2.ang=0;U2.lt=0;U2.spinUntil=0;
   q("#u2-go").disabled=true;q("#u2-go").textContent="Крутим… ❄️";
   scr.classList.add("rolling");sfx("go");haptic("light");
   u2Run();
