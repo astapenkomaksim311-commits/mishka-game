@@ -7234,5 +7234,22 @@ addBtn();setInterval(addBtn,1500);
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 100 · АПГРЕЙД ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 101 · ФИКС ВСПЫШКИ ===== -->
+<script>
+(function(){
+"use strict";
+if(window.__upg101)return;window.__upg101=1;
+function q(s){return document.querySelector(s)}
+function fix(){
+  if(q("#upg-flash"))return;
+  var d=document.createElement("div");
+  d.id="upg-flash";
+  document.body.appendChild(d);
+}
+fix();
+setInterval(fix,2000);
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 101 · ФИКС ВСПЫШКИ ===== -->
 </body>
 </html>
