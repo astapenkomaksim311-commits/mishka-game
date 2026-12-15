@@ -4785,7 +4785,7 @@ function pumpM(){if(!curMode)return;
   var S=ST[curMode],cfg=MCFG[curMode];
   if(!cfg){setTimeout(pumpM,120);return}
   try{while(S.nextT<AC.currentTime+.9){schedStep(cfg,S.step,S.nextT);S.step++;S.nextT+=30/cfg.bpm/2}
-    }}catch(e){}
+    }catch(e){}
   setTimeout(pumpM,120)}
 setInterval(prune,1500);setInterval(detect,250);window.__AC67=AC;window.__detect67=detect;
 ['pointerdown','click','touchstart'].forEach(function(ev){
