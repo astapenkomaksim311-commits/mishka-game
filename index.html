@@ -5073,13 +5073,12 @@ function u2Run(){
   var SPD=.3;
   U2.raf=requestAnimationFrame(function f(now){
     if(!U2.lt)U2.lt=now;
-    if(U2.pend&&!U2.spinUntil)U2.spinUntil=now+4000;
-    var go=!U2.pend||now>=U2.spinUntil;
-    if(go)U2.ang=(U2.ang||0)+SPD*(now-U2.lt);
+    if(!U2.spinUntil)U2.spinUntil=now+4000;
+    U2.ang=(U2.ang||0)+SPD*(now-U2.lt);
     U2.lt=now;
     q("#u2-needle").setAttribute("transform","rotate("+(U2.ang%360).toFixed(2)+" 110 110)");
     if(U2.pend&&now>=U2.spinUntil)settle(U2.pend);
-    else if(U2.busy)U2.raf=requestAnimationFrame(f)})}
+    else U2.raf=requestAnimationFrame(f)})}
 function u2Result(res){
   scr.classList.remove("rolling");
   var g=gObj(U2.gift),fl=q("#u2-flash");
@@ -5260,7 +5259,7 @@ function switchMusic(){try{
   if(window.__detect67)window.__detect67();
   if(window.__pumpM67)window.__pumpM67();
 }catch(e){}}
-['openCrash','exitCrash','openMines','exitMines','openArena','exitArena','startRunner','exitRunner'].forEach(function(n){
+['openCrash','exitCrash','openMines','exitMines','openArena','exitArena','startRunner','exitRunner','openUpgrade','exitUpgrade'].forEach(function(n){
   if(typeof window[n]!=='function')return;
   var f=window[n];
   window[n]=function(){try{flash()}catch(e){}
