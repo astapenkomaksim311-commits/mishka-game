@@ -5186,8 +5186,8 @@ var box=document.getElementById('load104'),cur=null,tm=null;
 function idvis(id){var el=document.getElementById(id);if(!el)return false;
   if(el.style.display==='none')return false;
   try{return getComputedStyle(el).display!=='none'}catch(e){return true}}
-function flash(){box.classList.add('on');clearTimeout(tm);
-  tm=setTimeout(function(){box.classList.remove('on')},600)}
+function flash(){clearTimeout(tm);box.style.display='flex';void box.offsetWidth;box.classList.add('on');
+  tm=setTimeout(function(){box.classList.remove('on');box.style.display='none'},600)}
 setInterval(function(){
   var m=null;
   if(idvis('crash-screen'))m='crash';
