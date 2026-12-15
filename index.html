@@ -4787,6 +4787,7 @@ function pumpM(){if(!curMode)return;
   try{while(S.nextT<AC.currentTime+.9){schedStep(cfg,S.step,S.nextT);S.step++;S.nextT+=30/cfg.bpm/2}
     }catch(e){}
   setTimeout(pumpM,120)}
+function prune(){try{var n=AC.currentTime;LIVE=LIVE.filter(function(v){return v.end>n})}catch(e){}}
 setInterval(prune,1500);setInterval(detect,250);window.__AC67=AC;window.__detect67=detect;
 ['pointerdown','click','touchstart'].forEach(function(ev){
   document.addEventListener(ev,function(){try{if(AC.state==='suspended')AC.resume()}catch(e){}detect()},{capture:true,passive:true})});
