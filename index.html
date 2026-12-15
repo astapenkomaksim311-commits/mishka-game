@@ -5058,17 +5058,25 @@ function u2Abort(msg){
   scr.classList.remove("rolling");U2.busy=false;U2.pend=null;
   q("#u2-go").disabled=false;
   if(msg)toast(msg,true);haptic("heavy")}
-function settle(res){
+function u2Plan(res){
   var ch=u2Chance(),S=ch*3.6,a;
   if(res.win){a=-S/2+Math.random()*(S-4)+2}
   else{a=S/2+3+Math.random()*(360-S-6)}
-  var from=(U2.ang||0)%360,to=from+((a-from)%360+360)%360+360,t0=performance.now(),D=800;
-  try{cancelAnimationFrame(U2.raf)}catch(e){}
+  var v0=U2.v||.9,ang=U2.ang||0,raw=((a-ang)%360+360)%360,dist=raw+360,D=3*dist/v0,t0d=performance.now();
   U2.raf=requestAnimationFrame(function f(now){
-    var p=Math.min(1,(now-t0)/D),e=1-Math.pow(1-p,3);
-    U2.ang=from+(to-from)*e;
-    q("#u2-needle").setAttribute("transform","rotate("+(U2.ang%360).toFixed(2)+" 110 110)");
+    var p=Math.min(1,(now-t0d)/D);
+    U2.ang=ang+dist*(1-Math.pow(1-p,3));
+    q("#u2-needle").setAttribute("transform","rotate("+((U2.ang||0)%360).toFixed(2)+" 110 110)");
     if(p<1)U2.raf=requestAnimationFrame(f);else u2Result(res)})}
+function u2Run(){
+  U2.v=.9;var t0=performance.now();
+  U2.raf=requestAnimationFrame(function f(now){
+    if(!U2.lt)U2.lt=now;
+    U2.ang=(U2.ang||0)+U2.v*(now-U2.lt);
+    U2.lt=now;
+    q("#u2-needle").setAttribute("transform","rotate("+((U2.ang||0)%360).toFixed(2)+" 110 110)");
+    if(U2.pend&&now-t0>=2000)u2Plan(U2.pend);
+    else U2.raf=requestAnimationFrame(f)})}
 function u2Run(){
   var t0=0,DUR=4000,FROM=0,TO=FROM+1440;
   U2.raf=requestAnimationFrame(function f(now){
