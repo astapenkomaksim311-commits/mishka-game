@@ -3587,8 +3587,6 @@ addBtn();setInterval(addBtn,1500);
   color:#ffd54a;text-shadow:0 0 10px rgba(255,210,80,.8);will-change:transform,opacity,left,top}
 
 
-[data-screen="inventory"],#inventory,#inventory-screen,.inventory-screen,
-[id*="nvent" i],[class*="nvent" i]{display:none!important}
 </style>
 
 <script>
@@ -3899,7 +3897,6 @@ try{fixObs.observe(document.body,{childList:true,subtree:true,characterData:true
 <style>
 /* --- краш: тёмно-синий космос --- */
 #crash-screen{background:radial-gradient(ellipse at 50% 14%,#13264a 0%,#0b1330 50%,#050816 100%)!important}
-#m-crgraph{display:none!important}
 #cr-cvwrap{background:transparent!important}
 #cr-mult{font-size:56px!important;transition:color .2s,text-shadow .2s}
 
@@ -5770,8 +5767,6 @@ window.doTopup=function(n){
 if(window.__p69)return;window.__p69=1;
 /* 1. Кнопки «Бонус дня» и «Инвентарь» прячутся CSS-ом ДО первой отрисовки — мигания нет */
 var css=document.createElement('style');
-css.textContent='#menu .btn[onclick*="dailyBonus"]{display:none!important}'+
-'#menu .btn[onclick*="renderInventory"]{display:none!important}'+
 '#hud{position:fixed!important;top:calc(8px + env(safe-area-inset-top))!important;left:8px;right:8px;z-index:60!important;pointer-events:none}'+
 '#hud .hud-box{pointer-events:auto}'+
 '#menu{justify-content:flex-start!important;padding-top:calc(70px + env(safe-area-inset-top))!important}';
