@@ -70,7 +70,16 @@ MINES_BET_MIN = 1
 MINES_BET_MAX = 500
 MINES_GRIDS = {"3": (9, 8), "5": (25, 24), "7": (49, 48)}
 MINES_GAMES = {}
-
+# ===== АПГРЕЙД =====
+UPG_MIN = 1
+UPG_MAX = 500
+UPG_EDGE = 0.92
+UPGRADE_TARGETS = {
+    "gift18":  {"price": 18,  "gifts": 2, "name": "Зимний дубль",   "emoji": "🎁"},
+    "gift30":  {"price": 30,  "gifts": 2, "name": "Морозный вьюга", "emoji": "🧸"},
+    "gift60":  {"price": 60,  "gifts": 3, "name": "Снежная тройка", "emoji": "❄️"},
+    "gift120": {"price": 120, "gifts": 3, "name": "Полярная тройка", "emoji": "🎄"},
+}
 GIFT_CATALOG = {
     "tg15": {"name": "Мишка", "price": 15},
     "tg25": {"name": "Подарочек", "price": 25},
@@ -1276,7 +1285,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                                    "skins": rec.get("skins", []), "currentSkin": rec.get("currentSkin"),
                                    "avatar": rec.get("avatar") or "snow",
                                    "boostUntil": rec.get("boostUntil", 0), "level": lvl,
-                                   "seasonPts": rec.get("seasonPts", 0)},
+                                   "seasonPts": rec.get("seasonPts", 0),
+                                   "upgWins": rec.get("upgWins", [])},
                            "minesActive": mines_active,
                            "grant": [],
                            "online": online, "total": len(PLAYERS),
@@ -1720,6 +1730,58 @@ class ApiHandler(BaseHTTPRequestHandler):
                     except Exception:
                         pass
                 self._reply(200, json.dumps({"ok": True, "win": win, "stars": stars}).encode("utf-8"))
+            elif self.path.startswith("/api/upgrade/roll"):
+                user = validate_init_data(data.get("initData", ""))
+                if not user:
+                    self._reply(401, b'{"ok": false, "error": "auth"}')
+                    return
+                uid = str(user.get("id", ""))
+                try:
+                    stake = int(data.get("stake") or 0)
+                except Exception:
+                    stake = 0
+                target_id = str(data.get("target") or "")
+                tgt = UPGRADE_TARGETS.get(target_id)
+                if not tgt:
+                    self._reply(200, b'{"ok": false, "error": "target"}')
+                    return
+                if stake < UPG_MIN or stake > UPG_MAX:
+                    self._reply(200, b'{"ok": false, "error": "range"}')
+                    return
+                with LOCK:
+                    me = PLAYERS.get(uid)
+                    if not me:
+                        self._reply(200, b'{"ok": false, "error": "nouser"}')
+                        return
+                    if int(me.get("stars", 0) or 0) < stake:
+                        self._reply(200, b'{"ok": false, "error": "stars"}')
+                        return
+                    chance = min(0.95, max(0.01, (stake / float(tgt["price"])) * UPG_EDGE))
+                    seed = os.urandom(8).hex()
+                    roll = int(hashlib.sha256(f"{uid}:{time.time_ns()}:{seed}".encode()).hexdigest()[:12], 16) % 1000000 / 1000000.0
+                    win = roll < chance
+                    me["stars"] = int(me.get("stars", 0) or 0) - stake
+                    if win:
+                        me.setdefault("upgWins", []).append({
+                            "t": int(time.time() * 1000), "target": target_id,
+                            "name": tgt["name"], "gifts": tgt["gifts"], "stake": stake})
+                    me["ts"] = time.time()
+                    save_players()
+                    stars = me["stars"]
+                    ghash = hashlib.sha256(seed.encode()).hexdigest()
+                if win:
+                    try:
+                        notify_admin(f"⬆️ Апгрейд: {esc(display_name(user))} выиграл «{tgt['name']}» "
+                                     f"({tgt['gifts']} подарка, ставка {stake} ⭐, шанс {round(chance*100,2)}%)")
+                    except Exception:
+                        pass
+                self._reply(200, json.dumps({"ok": True, "win": win,
+                                             "chance": round(chance * 100, 2),
+                                             "mult": round(tgt["price"] / stake, 2),
+                                             "target": {"id": target_id, "name": tgt["name"],
+                                                        "gifts": tgt["gifts"], "price": tgt["price"]},
+                                             "stars": stars, "seed": seed, "hash": ghash},
+                                            ensure_ascii=False).encode("utf-8"))
             elif self.path.startswith("/api/wd_history"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
