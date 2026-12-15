@@ -2028,7 +2028,7 @@ if(mult){var boomWas=false;new MutationObserver(function(){
 function q(s){return document.querySelector(s)}
 
 /* ===== 1. МАСТЕР-ГРОМКОСТЬ ЗВУКА ===== */
-var mVol=parseFloat(localStorage.getItem("mVol")||"1");
+var mVol=1;
 if(isNaN(mVol)||mVol<0)mVol=1;if(mVol>1)mVol=1;
 var masters=new Map(),origConnect=null;
 try{
@@ -4788,7 +4788,7 @@ function pumpM(){if(!curMode)return;
     }catch(e){}
   setTimeout(pumpM,120)}
 function prune(){try{var n=AC.currentTime;LIVE=LIVE.filter(function(v){return v.end>n})}catch(e){}}
-setInterval(prune,1500);setInterval(detect,250);window.__AC67=AC;window.__detect67=detect;
+setInterval(prune,1500);setInterval(detect,250);window.__AC67=AC;window.__detect67=detect;window.__pumpM67=pumpM;
 ['pointerdown','click','touchstart'].forEach(function(ev){
   document.addEventListener(ev,function(){try{if(AC.state==='suspended')AC.resume()}catch(e){}detect()},{capture:true,passive:true})});
 
@@ -5247,5 +5247,31 @@ var iv=setInterval(function(){
 })();
 </script>
 <!-- ===== /MISHKA UPGRADES · ПАКЕТ 106 ===== -->
+<!-- ===== MISHKA UPGRADES · ПАКЕТ 107 · МГНОВЕННАЯ ЗАГРУЗКА + ГРОМКОСТЬ ===== -->
+<script>
+(function(){
+"use strict";
+/* 1) Загрузка мгновенно: перехватываю сами переключатели режимов */
+var box=document.getElementById('load104'),tm=null;
+function flash(){if(!box)return;clearTimeout(tm);
+  box.style.display='flex';void box.offsetWidth;box.classList.add('on');
+  tm=setTimeout(function(){box.classList.remove('on');box.style.display='none'},700)}
+['openCrash','exitCrash','openMines','exitMines','openArena','exitArena','startRunner','exitRunner'].forEach(function(n){
+  if(typeof window[n]!=='function')return;
+  var f=window[n];
+  window[n]=function(){try{flash()}catch(e){}return f.apply(this,arguments)};
+});
+/* 2) Громкость всегда 100% */
+try{localStorage.setItem('mVol','1')}catch(e){}
+/* 3) Страховка звука: будим движок сами */
+function fixAC(){try{var ac=window.__AC67;if(ac&&ac.state==='suspended')ac.resume()}catch(e){}
+  try{if(window.__detect67)window.__detect67()}catch(e){}
+  try{if(window.__pumpM67)window.__pumpM67()}catch(e){}}
+['pointerdown','click','touchstart'].forEach(function(ev){
+  document.addEventListener(ev,fixAC,{capture:true,passive:true})});
+setInterval(fixAC,400);
+})();
+</script>
+<!-- ===== /MISHKA UPGRADES · ПАКЕТ 107 ===== -->
 </body>
 </html>
