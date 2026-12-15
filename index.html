@@ -4759,7 +4759,7 @@ var MCFG={
 var ARP=[0,1,2,1,2,0,1,2];
 function schedStep(cfg,e,t0){
   var beat=60/cfg.bpm,bar=beat*4,e8=beat/2;
-  var c=(cfg.tab?CHD_LO:CHD)[cfg.seq[Math.floor(e/8)%cfg.seq.length]],ei=e%8;
+  var c=(cfg.tab?CHD_LO:CHD)[cfg.seq[Math.floor(e/8)%cfg.seq.length]];if(Array.isArray(c))c={p:c,r:c[0]};var ei=e%8;
   if(ei===0){if(cfg.pad)c.p.forEach(function(m){tn(m,t0,bar+.6,'triangle',.05,MUSIC,null,1)});
     tn(c.r,t0,beat*1.8,'sine',.22,MUSIC,null,1)}
   if(ei===4)tn(c.r+7,t0,beat*1.6,'sine',.14,MUSIC,null,1);
