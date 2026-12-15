@@ -4569,6 +4569,7 @@ var m51=music.mode;musicStop();setMusic(m51)}
 </script>
 <script>
 // ПАКЕТ 52: ПОЛНОЕ ОТКЛЮЧЕНИЕ ВСЕГО ЗВУКА В БОТЕ (музыка, эффекты, тики — всё)
+(function(){
 "use strict";
 /* Глушим только родные звуки бота. Музыка и эффекты — у Пакета 67. */
 try{if(typeof musicStop==='function')musicStop()}catch(e){}
