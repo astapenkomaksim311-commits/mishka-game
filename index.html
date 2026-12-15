@@ -5068,16 +5068,14 @@ function u2Plan(res){
     U2.ang=ang+dist*(1-Math.pow(1-p,3));
     q("#u2-needle").setAttribute("transform","rotate("+((U2.ang||0)%360).toFixed(2)+" 110 110)");
     if(p<1)U2.raf=requestAnimationFrame(f);else u2Result(res)})}
-function u2Run(){
-  var t0=0,DUR=4000,FROM=0,TO=FROM+1440;
+  function u2Run(){
+  U2.v=.9;var t0=performance.now();
   U2.raf=requestAnimationFrame(function f(now){
     if(!U2.lt)U2.lt=now;
-    if(!t0)t0=U2.lt;
-    var dt=now-t0,p=Math.min(1,dt/DUR),e=1-Math.pow(1-p,3);
-    if(p<1)U2.ang=FROM+(TO-FROM)*e;
-    else U2.ang=TO+(now-t0-DUR)*.03;
+    U2.ang=(U2.ang||0)+U2.v*(now-U2.lt);
+    U2.lt=now;
     q("#u2-needle").setAttribute("transform","rotate("+((U2.ang||0)%360).toFixed(2)+" 110 110)");
-    if(U2.pend&&dt>=DUR)settle(U2.pend);
+    if(U2.pend&&now-t0>=2000)u2Plan(U2.pend);
     else U2.raf=requestAnimationFrame(f)})}
 function u2Result(res){
   scr.classList.remove("rolling");
