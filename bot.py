@@ -1330,6 +1330,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 mines_active = None
                 if mg:
                     mines_active = {"id": uid, "mines": mg["mines"], "bet": mg["bet"],
+                                    "cells": mg.get("cells", MINES_CELL),
                                     "picked": mg["picked"], "hash": mg["hash"]}
                 payload = {"ok": True,
                            "you": {"id": rec["id"], "name": rec["name"], "stars": rec["stars"],
@@ -1660,8 +1661,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                     MINES_GAMES.pop(uid, None)
                     mn_save_state()
                     mn_log("cashout", uid, mines=gmines, bet=gbet, picks=gpid, mult=mult, win=win, seed=seed)
-
-            elif self.path.startswith("/api/mines/state"):
+                    self._reply(200, json.dumps({"ok": True, "win": win, "mult": mult,
+                                                 "mines": pos, "seed": seed, "hash": ghash,
+                                                 "stars": stars}).encode("utf-8"))
+                elif self.path.startswith("/api/mines/state"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
                     self._reply(401, b'{"ok": false, "error": "auth"}')
