@@ -1664,7 +1664,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     self._reply(200, json.dumps({"ok": True, "win": win, "mult": mult,
                                                  "mines": pos, "seed": seed, "hash": ghash,
                                                  "stars": stars}).encode("utf-8"))
-                elif self.path.startswith("/api/mines/state"):
+            elif self.path.startswith("/api/mines/state"):
                 user = validate_init_data(data.get("initData", ""))
                 if not user:
                     self._reply(401, b'{"ok": false, "error": "auth"}')
