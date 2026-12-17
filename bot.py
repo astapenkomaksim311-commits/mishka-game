@@ -1588,7 +1588,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if me:
                         me["ts"] = time.time()
                         save_players()
-                        if cell in mines:
+                    if cell in mines:
                         seed = g["seed"]
                         ghash = g["hash"]
                         mmines, mbet = g["mines"], g["bet"]
